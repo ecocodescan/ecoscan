@@ -16,4 +16,4 @@ Use `ecoscan doctor --online` with the standalone API URL and trusted CA in the 
 
 ## API settings
 
-This profile reads `JWT_PREVIOUS_SECRET`, `RATE_LIMIT_RPS` and `INGEST_QUEUE_CAPACITY` from Compose. The last setting limits concurrent in-process work. Persisted jobs are stored in PostgreSQL. Use [the API operations guide](../ARCHITECTURE.md) for authentication and queue semantics. Deploy Liquibase through 009 before updating an existing API.
+This profile reads `JWT_PREVIOUS_SECRET`, `RATE_LIMIT_RPS` and `INGEST_QUEUE_CAPACITY` from Compose. The last setting limits concurrent in-process work. Persisted jobs are stored in PostgreSQL. Use [the API operations guide](../ARCHITECTURE.md) for authentication and queue semantics. Deploy Liquibase through 010 before updating an existing API.
