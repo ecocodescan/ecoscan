@@ -43,7 +43,7 @@ tree-sitter-sequel = "0.3.13"
 chrono = {version="0.4.46", features=["serde"]}
 
 [dev-dependencies]
-rcgen = "0.13"
+rcgen = "0.14"
 tempfile = "3.14"
 
 [profile.release]
