@@ -1,0 +1,40 @@
+name: Workspace checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reject private files in Git
+        shell: bash
+        run: |
+          if git ls-files | grep -Ei '(^|/)(\.env|\.env\.local|\.ecoscan-certs/.*|\.pgpass|[^/]+\.(key|pem|p12|pfx|dump|local|local\.md))$'; then
+            echo "::error::Remove sensitive files and rotate any exposed credentials"
+            exit 1
+          fi
+          if git grep -IlE -e '^-{5}BEGIN (RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-{5}' -- .; then
+            echo "::error::Remove and rotate private keys"
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: dashboard/.nvmrc
+          package-manager-cache: false
+      - name: Install Rust tools
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - name: Check both Rust crates, contracts and dashboard
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: bash tests/check.sh

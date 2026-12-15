@@ -1,0 +1,43 @@
+# EcoScan Custom Sustainability Rules Example (ecoCode Engine v0.0.1)
+# Usage:
+#   ecoscan scan . -r rules/custom-rules.example.toml
+# Or embed [[custom_rules]] directly inside your project's .ecoscan.toml
+
+[[rules]]
+id = "ORG-GREEN-001"
+title = "Avoid blocking sleep inside request handlers or loops"
+severity = "major"
+category = "algorithm-cpu"
+languages = ["python", "js", "ts", "java"]
+pattern = "\\b(time\\.sleep|Thread\\.sleep)\\s*\\("
+impact = "Blocking threads under synchronous polling wastes allocated server RAM and idle capacity."
+recommendation = "Replace synchronous sleep polling with async timers, webhooks, or event-driven callbacks."
+remediation_cost = "15min"
+remediation_minutes = 15
+tags = ["custom", "cpu", "async"]
+
+[[rules]]
+id = "ORG-GREEN-002"
+title = "Avoid console debug logging left in production bundles"
+severity = "minor"
+category = "network-payload"
+languages = ["js", "ts"]
+pattern = "\\bconsole\\.(log|debug|trace)\\s*\\("
+impact = "Verbose browser/server console logging increases JS bundle size, serialization CPU, and log storage ingestion."
+recommendation = "Remove debug logs before bundling or gate logs behind an environment-stripped structured logger."
+remediation_cost = "5min"
+remediation_minutes = 5
+tags = ["custom", "web", "logging"]
+
+[[rules]]
+id = "ORG-GREEN-003"
+title = "Prefer streaming Parquet readers over uncompressed CSV downloads"
+severity = "minor"
+category = "database-sql"
+languages = ["python", "sql"]
+pattern = "(?i)export_full_csv|to_csv\\("
+impact = "Uncompressed text CSV exports multiply storage footprint and transfer bandwidth compared to Parquet/Zstd."
+recommendation = "Write columnar compressed Parquet files (`to_parquet`) for analytical exports."
+remediation_cost = "20min"
+remediation_minutes = 20
+tags = ["custom", "storage", "data"]

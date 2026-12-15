@@ -1,0 +1,1 @@
+# Pages serves SPA routes from index.html when no top-level 404.html is present.

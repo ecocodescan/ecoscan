@@ -1,0 +1,14 @@
+.git/
+.env
+.env.*
+!.env.example
+liquibase.properties
+certs/
+.ecoscan-certs/
+logs/
+*.key
+*.pem
+*.crt
+*.srl
+*.log
+.DS_Store

@@ -1,0 +1,117 @@
+name: Deploy pilot
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Apply schema only, deploy all services or extend monthly partitions
+        type: choice
+        required: true
+        options: [migrate, release, partitions]
+      revision:
+        description: Paste the full reviewed main commit SHA
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecoscan-pilot
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require main and an explicitly reviewed commit
+        env:
+          REVIEWED_SHA: ${{ inputs.revision }}
+          CURRENT_SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref }}
+        run: '[[ "$BRANCH" == refs/heads/main && "$REVIEWED_SHA" == "$CURRENT_SHA" ]]'
+  checks:
+    needs: authorize
+    if: inputs.operation != 'partitions'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: [authorize, checks]
+    if: >-
+      ${{ !cancelled() && needs.authorize.result == 'success' &&
+          (needs.checks.result == 'success' || inputs.operation == 'partitions') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OPERATION: ${{ inputs.operation }}
+      PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.operation == 'release'
+        with:
+          node-version-file: dashboard/.nvmrc
+          package-manager-cache: false
+      - name: Prepare live Pages bundle before changing data
+        if: inputs.operation == 'release'
+        working-directory: dashboard
+        env:
+          VITE_DATA_MODE: api
+          VITE_API_BASE_URL: /
+          VITE_API_TIMEOUT_MS: "90000"
+          VITE_ENABLE_MOCK_FALLBACK: "false"
+          VITE_ENFORCE_HTTPS: "true"
+        run: |
+          npm ci --no-fund
+          npm run build
+          npm run test:budget
+          node scripts/pages.mjs
+      - name: Confirm Render service
+        if: inputs.operation == 'release'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          ECOSCAN_ORIGIN_TOKEN: ${{ secrets.ECOSCAN_ORIGIN_TOKEN }}
+        run: node deploy/cloud/render.mjs preflight
+      - name: Install database tools
+        run: |
+          if ! command -v podman || ! command -v psql; then
+            sudo apt-get update
+            sudo apt-get install -y podman postgresql-client
+          fi
+      - name: Build immutable migration inputs from this checkout
+        if: inputs.operation != 'partitions'
+        run: podman build -t localhost/ecoscan-migrations:ci ecoscan-liquibase
+      - name: Check main has not advanced while waiting
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          [[ "$latest" == "$GITHUB_SHA" ]]
+      - name: Apply migrations and grants or extend partitions
+        env:
+          DB_HOST: ${{ vars.NEON_HOST }}
+          DB_NAME: ${{ vars.NEON_DATABASE }}
+          DB_USER: ${{ vars.NEON_MIGRATOR }}
+          DB_PASSWORD: ${{ secrets.NEON_MIGRATION_PASSWORD }}
+        run: bash deploy/cloud/database.sh "$OPERATION"
+      - name: Deploy this commit to Render and check readiness
+        if: inputs.operation == 'release'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          ECOSCAN_ORIGIN_TOKEN: ${{ secrets.ECOSCAN_ORIGIN_TOKEN }}
+        run: node deploy/cloud/render.mjs deploy
+      - name: Publish static UI and Pages Function
+        if: inputs.operation == 'release'
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.136.3"
+          command: pages deploy dashboard/dist --project-name=${{ vars.PAGES_PROJECT }} --branch=main --commit-hash=${{ github.sha }}
+      - name: Check public version and API routing
+        if: inputs.operation == 'release'
+        run: node deploy/cloud/verify-pages.mjs

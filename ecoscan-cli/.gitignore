@@ -1,0 +1,44 @@
+# Rust build & Cargo artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# IDE & Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Generated TLS certs, keys & secrets
+certs/
+.ecoscan-certs/
+*.key
+*.pem
+*.crt
+*.srl
+.env
+.env.*
+!.env.example
+
+# Scan outputs & SQLite history databases
+*.sarif
+*.sarif.json
+scan-report.json
+ecoscan-report.html
+.ecoscan/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.ecoscan.toml.bak
+
+# Logs
+logs/
+*.log

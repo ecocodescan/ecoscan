@@ -1,0 +1,3611 @@
+[
+  {
+    "id": "ES-RS-04",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Compiling a literal regex on every iteration repeats compilation",
+    "fix": "Construct the regex once outside the loop.",
+    "examples": [
+      "fn f(){for x in xs {Regex::new(\"a\");}}",
+      "fn f(){let re=Regex::new(\"a\"); for x in xs {re.find(x);}}"
+    ]
+  },
+  {
+    "id": "ES-RS-05",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Rebuilding HTTP clients discards connection pools",
+    "fix": "Reuse a reqwest client across iterations where settings match.",
+    "examples": [
+      "fn f(){for x in xs {reqwest::Client::new();}}",
+      "fn f(){let c=reqwest::Client::new(); for x in xs {c.get(x);}}"
+    ]
+  },
+  {
+    "id": "ES-RS-06",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Continuous nonblocking receives can spin on an empty channel",
+    "fix": "Await recv or introduce bounded backoff on empty polls.",
+    "examples": [
+      "fn f(){loop {rx.try_recv();}}",
+      "fn f(){loop {rx.try_recv(); tokio::task::yield_now().await;}}"
+    ]
+  },
+  {
+    "id": "ES-RS-07",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Collecting a range into a vector just to iterate allocates memory",
+    "fix": "Iterate the range directly if owned storage is unnecessary.",
+    "examples": [
+      "fn f(){(0..n).collect::<Vec<_>>().into_iter();}",
+      "fn f(){(0..n).into_iter();}"
+    ]
+  },
+  {
+    "id": "ES-RS-08",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Cloning a collection before borrowing its iterator can copy every element",
+    "fix": "Borrow the original collection when no snapshot is needed.",
+    "examples": [
+      "fn f(){items.clone().iter();}",
+      "fn f(){items.iter();}"
+    ]
+  },
+  {
+    "id": "ES-RS-09",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Repeated serialization of the same literal adds CPU work",
+    "fix": "Serialize the constant once before iteration.",
+    "examples": [
+      "fn f(){for x in xs {serde_json::to_vec(&\"fixed\");}}",
+      "fn f(){for x in xs {serde_json::to_vec(&x);}}"
+    ]
+  },
+  {
+    "id": "ES-RS-10",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Reading an entire file to count lines increases peak memory",
+    "fix": "Use a buffered reader and preserve read error handling.",
+    "examples": [
+      "fn f(){std::fs::read_to_string(p)?.lines().count();}",
+      "fn f(){reader.lines().count();}"
+    ]
+  },
+  {
+    "id": "ES-RS-11",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Spawning a task per item can exceed available concurrency",
+    "fix": "Review fan-out and use bounded concurrency for unbounded inputs.",
+    "examples": [
+      "fn f(){for x in jobs {tokio::spawn(async move {run(x)});}}",
+      "fn f(){for x in jobs {run(x).await;}}"
+    ]
+  },
+  {
+    "id": "ES-RS-12",
+    "family": "Native rule examples",
+    "language": "rust",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Allocating a fixed large scratch buffer per iteration increases churn",
+    "fix": "Reuse a buffer when ownership and clearing requirements permit.",
+    "examples": [
+      "fn f(){for x in xs {let buf=vec![0;65536];}}",
+      "fn f(){let buf=vec![0;65536]; for x in xs {use_buf(&buf);}}"
+    ]
+  },
+  {
+    "id": "ES-VUE-01",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Filtering or mapping a list in v-for repeats work on render",
+    "fix": "Move the derived list to a computed property.",
+    "examples": [
+      "<template><p v-for=\"x in xs.filter(ok)\"></p></template>",
+      "<template><p v-for=\"x in visible\"></p></template>"
+    ]
+  },
+  {
+    "id": "ES-VUE-02",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Sorting or reversing the source in v-for mutates render state",
+    "fix": "Derive a sorted copy with a computed property.",
+    "examples": [
+      "<template><p v-for=\"x in xs.sort()\"></p></template>",
+      "<template><p v-for=\"x in xs.toSorted()\"></p></template>"
+    ]
+  },
+  {
+    "id": "ES-VUE-03",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Deep watchers can traverse large object graphs on every change",
+    "fix": "Watch narrow projections or bound traversal depth.",
+    "examples": [
+      "<script setup>watch(state, fn, {deep:true})</script>",
+      "<script setup>watch(state, fn, {deep:2})</script>"
+    ]
+  },
+  {
+    "id": "ES-VUE-04",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "A mounted interval can outlive its component",
+    "fix": "Store the timer handle and clear it during unmount.",
+    "examples": [
+      "<script setup>onMounted(()=>setInterval(tick,5000))</script>",
+      "<script setup>onMounted(()=>setInterval(tick,5000));onUnmounted(()=>clearInterval(id))</script>"
+    ]
+  },
+  {
+    "id": "ES-VUE-05",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Global event subscriptions can survive unmount",
+    "fix": "Remove the handler on unmount or pass a lifecycle-bound abort signal.",
+    "examples": [
+      "<script setup>window.addEventListener(\"resize\",fn)</script>",
+      "<script setup>window.addEventListener(\"resize\",fn,{once:true})</script>"
+    ]
+  },
+  {
+    "id": "ES-VUE-06",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "JSON serialization inside a bound attribute repeats on render",
+    "fix": "Cache serialization until the data changes.",
+    "examples": [
+      "<template><div :title=\"JSON.stringify(data)\"></div></template>",
+      "<template><div :title=\"summary\"></div></template>"
+    ]
+  },
+  {
+    "id": "ES-VUE-07",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Rendering thousands of literal list items creates a large DOM",
+    "fix": "Paginate or virtualize large lists after measuring render cost.",
+    "examples": [
+      "<template><p v-for=\"x in 5000\"></p></template>",
+      "<template><p v-for=\"x in 50\"></p></template>"
+    ]
+  },
+  {
+    "id": "ES-VUE-10",
+    "family": "Native rule examples",
+    "language": "vue",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Chart instances may retain buffers after a component unmounts",
+    "fix": "Dispose the chart or destroy the instance on unmount.",
+    "examples": [
+      "<script setup>const x=new Chart(canvas,opts)</script>",
+      "<script setup>const x=new Chart(canvas,opts);onUnmounted(()=>x.destroy())</script>"
+    ]
+  },
+  {
+    "id": "ES-SQL-01",
+    "family": "Native rule examples",
+    "language": "sql",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Deep OFFSET pagination can scan many discarded rows",
+    "fix": "Consider keyset pagination with stable ordering and a unique tie breaker.",
+    "examples": [
+      "SELECT id FROM t ORDER BY id LIMIT 10 OFFSET 20000;",
+      "SELECT id FROM t WHERE id > 20000 ORDER BY id LIMIT 10;"
+    ]
+  },
+  {
+    "id": "ES-SQL-02",
+    "family": "Native rule examples",
+    "language": "sql",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Random ordering for a small sample can sort the entire dataset",
+    "fix": "Consider sampling when approximate results and the distribution are acceptable.",
+    "examples": [
+      "SELECT id FROM users ORDER BY random() LIMIT 5;",
+      "SELECT id FROM users ORDER BY id LIMIT 5;"
+    ]
+  },
+  {
+    "id": "ES-SQL-04",
+    "family": "Native rule examples",
+    "language": "sql",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Duplicate elimination on the same grouped key can repeat work",
+    "fix": "Review DISTINCT when the same key is already grouped.",
+    "examples": [
+      "SELECT DISTINCT id FROM t GROUP BY id;",
+      "SELECT DISTINCT id FROM t;"
+    ]
+  },
+  {
+    "id": "ES-SQL-07",
+    "family": "Native rule examples",
+    "language": "sql",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Ordering by a constant creates unnecessary sorting intent",
+    "fix": "Use a deterministic key for ordering or remove the clause.",
+    "examples": [
+      "SELECT id FROM t ORDER BY (SELECT NULL);",
+      "SELECT id FROM t ORDER BY id;"
+    ]
+  },
+  {
+    "id": "ES-CTR-01",
+    "family": "Native rule examples",
+    "language": "dockerfile",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Copying all sources before dependency install invalidates the install layer",
+    "fix": "Copy manifests and locks first when install scripts permit.",
+    "examples": [
+      "COPY . .\nRUN npm ci",
+      "COPY package*.json ./\nRUN npm ci\nCOPY . ."
+    ]
+  },
+  {
+    "id": "ES-CTR-03",
+    "family": "Native rule examples",
+    "language": "dockerfile",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Including development packages in the Node runtime increases image size",
+    "fix": "Use npm ci --omit=dev for production-only installs.",
+    "examples": [
+      "FROM node:24\nRUN npm ci --include=dev",
+      "FROM node:24\nRUN npm ci --omit=dev"
+    ]
+  },
+  {
+    "id": "ES-CTR-04",
+    "family": "Native rule examples",
+    "language": "dockerfile",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Compilers installed in the final image increase transfer costs",
+    "fix": "Build artifacts in a separate stage if compilation is only needed during build.",
+    "examples": [
+      "FROM debian:13\nRUN apt-get install -y build-essential",
+      "FROM debian:13\nRUN apt-get install -y libssl3"
+    ]
+  },
+  {
+    "id": "ES-CTR-06",
+    "family": "Native rule examples",
+    "language": "dockerfile",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Explicitly installing recommended packages can pull unnecessary dependencies",
+    "fix": "Review whether --no-install-recommends is sufficient.",
+    "examples": [
+      "RUN apt-get install --install-recommends curl",
+      "RUN apt-get install --no-install-recommends curl"
+    ]
+  },
+  {
+    "id": "ES-PY-08",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Concatenating frames inside a loop repeatedly copies growing data",
+    "fix": "Collect frames and concatenate once if intermediate results are unused.",
+    "examples": [
+      "for f in frames:\n df=pd.concat([df,f])",
+      "df=pd.concat(frames)"
+    ]
+  },
+  {
+    "id": "ES-PY-09",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Materializing all lines before iteration increases peak memory",
+    "fix": "Iterate the text stream directly unless a snapshot is necessary.",
+    "examples": [
+      "for line in f.readlines(): print(line)",
+      "for line in f: print(line)"
+    ]
+  },
+  {
+    "id": "ES-PY-10",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Loading a CSV just to inspect its head reads unnecessary rows",
+    "fix": "Pass nrows for a bounded preview after considering dtype inference.",
+    "examples": [
+      "pd.read_csv(path).head(10)",
+      "pd.read_csv(path,nrows=10).head(10)"
+    ]
+  },
+  {
+    "id": "ES-PY-11",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Appending to a NumPy array per iteration reallocates storage",
+    "fix": "Accumulate a list or preallocate the final array.",
+    "examples": [
+      "for x in xs: a=np.append(a,x)",
+      "a=np.asarray(xs)"
+    ]
+  },
+  {
+    "id": "ES-PY-12",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Creating a Series for every row incurs iteration overhead",
+    "fix": "Prefer a vectorized operation or itertuples if semantics permit.",
+    "examples": [
+      "for i,row in df.iterrows(): consume(row)",
+      "for row in df.itertuples(): consume(row)"
+    ]
+  },
+  {
+    "id": "ES-PY-13",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Converting an array to a list to count rows allocates Python objects",
+    "fix": "For a non-scalar array use len directly.",
+    "examples": [
+      "len(arr.tolist())",
+      "len(arr)"
+    ]
+  },
+  {
+    "id": "ES-PY-14",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Compiling a literal pattern in a loop repeats regex lookups",
+    "fix": "Reuse a compiled pattern outside the loop.",
+    "examples": [
+      "for x in xs: re.compile(\"x\")",
+      "rx=re.compile(\"x\")\nfor x in xs: rx.match(x)"
+    ]
+  },
+  {
+    "id": "ES-PY-15",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Building a list before any prevents short circuiting",
+    "fix": "Use a generator if evaluating the remaining expressions has no side effects.",
+    "examples": [
+      "any([x>0 for x in xs])",
+      "any(x>0 for x in xs)"
+    ]
+  },
+  {
+    "id": "ES-PY-16",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Building a list before all evaluates every item",
+    "fix": "Pass a generator when remaining evaluations have no required side effects.",
+    "examples": [
+      "all([x>0 for x in xs])",
+      "all(x>0 for x in xs)"
+    ]
+  },
+  {
+    "id": "ES-PY-17",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Fetching an entire result for iteration can exhaust memory",
+    "fix": "Use a streaming cursor or bounded fetchmany batches.",
+    "examples": [
+      "for row in cursor.fetchall(): consume(row)",
+      "for row in cursor: consume(row)"
+    ]
+  },
+  {
+    "id": "ES-PY-18",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Opening HTTP sessions per iteration prevents connection reuse",
+    "fix": "Move the session outside the loop if authentication state can be shared.",
+    "examples": [
+      "for x in xs: c=requests.Session()",
+      "c=requests.Session()\nfor x in xs: c.get(x)"
+    ]
+  },
+  {
+    "id": "ES-PY-19",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Serializing a complete JSON string before a file write adds a buffer",
+    "fix": "Use json.dump for streaming when partial writes are safe.",
+    "examples": [
+      "out.write(json.dumps(data))",
+      "json.dump(data,out)"
+    ]
+  },
+  {
+    "id": "ES-PY-20",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Reading a complete file before hashing increases peak memory",
+    "fix": "Use hashlib.file_digest or incremental updates.",
+    "examples": [
+      "hashlib.sha256(f.read())",
+      "hashlib.file_digest(f,\"sha256\")"
+    ]
+  },
+  {
+    "id": "ES-AI-01",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "high",
+    "severity": "minor",
+    "title": "Loading a fixed model for every iteration repeats initialization",
+    "fix": "Load once when model state may be reused.",
+    "examples": [
+      "for x in xs: model=AutoModel.from_pretrained(\"m\")",
+      "model=AutoModel.from_pretrained(\"m\")"
+    ]
+  },
+  {
+    "id": "ES-AI-02",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Reloading a fixed tokenizer adds repeated setup cost",
+    "fix": "Reuse the tokenizer where configuration is unchanged.",
+    "examples": [
+      "for x in xs: t=AutoTokenizer.from_pretrained(\"m\")",
+      "t=AutoTokenizer.from_pretrained(\"m\")"
+    ]
+  },
+  {
+    "id": "ES-AI-03",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Tokenizing identical literal text per iteration repeats work",
+    "fix": "Cache the encoded constant for deterministic tokenizers.",
+    "examples": [
+      "for x in xs: tokenizer.encode(\"hello\")",
+      "for x in xs: tokenizer.encode(x)"
+    ]
+  },
+  {
+    "id": "ES-AI-04",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "A CPU round trip immediately before CUDA increases transfer traffic",
+    "fix": "Keep data on its target device when device identity permits.",
+    "examples": [
+      "x.cpu().cuda()",
+      "x.cuda()"
+    ]
+  },
+  {
+    "id": "ES-AI-05",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Moving to CUDA then immediately to CPU adds a redundant transfer",
+    "fix": "Choose the destination once before transfer.",
+    "examples": [
+      "x.cuda().cpu()",
+      "x.cpu()"
+    ]
+  },
+  {
+    "id": "ES-AI-06",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Generating embeddings for a fixed string inside a loop repeats inference",
+    "fix": "Cache deterministic embeddings keyed by model and input.",
+    "examples": [
+      "for x in xs: model.encode(\"constant\")",
+      "for x in xs: model.encode(x)"
+    ]
+  },
+  {
+    "id": "ES-AI-07",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Single-item prediction calls can underutilize vector hardware",
+    "fix": "Use bounded batches when latency and memory budgets permit.",
+    "examples": [
+      "for x in xs: model.predict([x])",
+      "model.predict(batch)"
+    ]
+  },
+  {
+    "id": "ES-AI-08",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Clearing the CUDA allocation cache per iteration defeats reuse",
+    "fix": "Profile peak memory before forcing allocator cleanup.",
+    "examples": [
+      "for x in xs: torch.cuda.empty_cache()",
+      "torch.cuda.empty_cache()"
+    ]
+  },
+  {
+    "id": "ES-AI-09",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Synchronizing CUDA after each item can serialize execution",
+    "fix": "Synchronize at batch boundaries if correctness and timing allow.",
+    "examples": [
+      "for x in xs: torch.cuda.synchronize()",
+      "torch.cuda.synchronize()"
+    ]
+  },
+  {
+    "id": "ES-AI-10",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Converting a tensor to a list before rebuilding it copies values",
+    "fix": "Use clone or detach with the intended dtype and device.",
+    "examples": [
+      "torch.tensor(t.tolist())",
+      "t.detach().clone()"
+    ]
+  },
+  {
+    "id": "ES-AI-11",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Repeatedly loading one checkpoint performs disk and allocation work",
+    "fix": "Load immutable checkpoint data before processing the batch.",
+    "examples": [
+      "for x in xs: torch.load(\"model.pt\")",
+      "torch.load(\"model.pt\")"
+    ]
+  },
+  {
+    "id": "ES-AI-12",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Converting a tensor to NumPy and directly back adds wrapper overhead",
+    "fix": "Keep the original tensor if sharing and gradient semantics allow.",
+    "examples": [
+      "torch.from_numpy(x.numpy())",
+      "x.detach()"
+    ]
+  },
+  {
+    "id": "ES-SH-01",
+    "family": "Native rule examples",
+    "language": "shell",
+    "stage": "high",
+    "severity": "minor",
+    "title": "An unconditional empty shell loop spins continuously",
+    "fix": "Block on an event or use bounded polling.",
+    "examples": [
+      "while true; do :; done",
+      "while true; do sleep 30; done"
+    ]
+  },
+  {
+    "id": "ES-SH-02",
+    "family": "Native rule examples",
+    "language": "shell",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "A tight HTTP polling loop can saturate services",
+    "fix": "Use bounded retries with increasing delays.",
+    "examples": [
+      "while true; do curl https://example.org; done",
+      "while true; do curl https://example.org; sleep 5; done"
+    ]
+  },
+  {
+    "id": "ES-SH-03",
+    "family": "Native rule examples",
+    "language": "shell",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Spawning basename for each file adds process overhead",
+    "fix": "Consider shell parameter expansion if path semantics match.",
+    "examples": [
+      "for p in a b; do basename \"$p\"; done",
+      "basename \"$p\""
+    ]
+  },
+  {
+    "id": "ES-SH-04",
+    "family": "Native rule examples",
+    "language": "shell",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Repeated expr arithmetic launches external processes",
+    "fix": "Use shell arithmetic for validated integers.",
+    "examples": [
+      "for i in 1 2; do expr $i + 1; done",
+      "for i in 1 2; do echo $((i+1)); done"
+    ]
+  },
+  {
+    "id": "ES-SH-05",
+    "family": "Native rule examples",
+    "language": "shell",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Cloning a fixed repository in a loop repeats network transfers",
+    "fix": "Reuse a checkout when isolation permits.",
+    "examples": [
+      "for i in a b; do git clone https://example.org/repo; done",
+      "git clone https://example.org/repo"
+    ]
+  },
+  {
+    "id": "ES-SH-06",
+    "family": "Native rule examples",
+    "language": "shell",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Piping cat into grep creates an extra process",
+    "fix": "Pass the input file directly if grep options preserve output semantics.",
+    "examples": [
+      "cat data.txt | grep ok",
+      "grep ok data.txt"
+    ]
+  },
+  {
+    "id": "ES-SH-07",
+    "family": "Native rule examples",
+    "language": "shell",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Sorting twice for uniqueness can add a process",
+    "fix": "Consider sort -u when collation and equivalence match.",
+    "examples": [
+      "sort data.txt | uniq",
+      "sort -u data.txt"
+    ]
+  },
+  {
+    "id": "ES-CI-04",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Fetching the complete Git history increases checkout transfer",
+    "fix": "Keep shallow checkout unless tags or historical analysis are required.",
+    "examples": [
+      "- uses: actions/checkout@v5\n  with:\n    fetch-depth: 0",
+      "- uses: actions/checkout@v5\n  with:\n    fetch-depth: 1"
+    ]
+  },
+  {
+    "id": "ES-CI-05",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Long artifact retention increases CI storage",
+    "fix": "Align artifact TTL with actual audit and debugging needs.",
+    "examples": [
+      "jobs:\n  retention-days: 90",
+      "jobs:\n  retention-days: 7"
+    ]
+  },
+  {
+    "id": "ES-CI-06",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Maximum artifact compression can waste CPU on compressed output",
+    "fix": "Measure upload time and compression ratio for archives.",
+    "examples": [
+      "jobs:\n  compression-level: 9",
+      "jobs:\n  compression-level: 3"
+    ]
+  },
+  {
+    "id": "ES-CI-07",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Disabling matrix fail-fast can keep expensive failed builds running",
+    "fix": "Use fail-fast unless all matrix results are needed.",
+    "examples": [
+      "jobs:\n  fail-fast: false",
+      "jobs:\n  fail-fast: true"
+    ]
+  },
+  {
+    "id": "ES-K8S-01",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Every-minute CronJobs may create excessive pods",
+    "fix": "Review the required schedule and batch work where possible.",
+    "examples": [
+      "kind: CronJob\nspec:\n  schedule: \"* * * * *\"",
+      "kind: CronJob\nspec:\n  schedule: \"0 * * * *\""
+    ]
+  },
+  {
+    "id": "ES-K8S-03",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Concurrent CronJobs can overlap and duplicate work",
+    "fix": "Consider Forbid for non-overlapping jobs if skipped runs are acceptable.",
+    "examples": [
+      "kind: CronJob\nspec:\n  concurrencyPolicy: Allow",
+      "kind: CronJob\nspec:\n  concurrencyPolicy: Forbid"
+    ]
+  },
+  {
+    "id": "ES-K8S-05",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Always pulling a digest-pinned image adds registry checks",
+    "fix": "Review IfNotPresent where admission and freshness policies permit.",
+    "examples": [
+      "kind: Pod\n  image: api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n  imagePullPolicy: Always",
+      "kind: Pod\n  image: api:latest\n  imagePullPolicy: Always"
+    ]
+  },
+  {
+    "id": "ES-K8S-06",
+    "family": "Native rule examples",
+    "language": "kubernetes",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Large successful job history retains Kubernetes objects",
+    "fix": "Limit successful job retention when logs are stored elsewhere.",
+    "examples": [
+      "kind: CronJob\n  successfulJobsHistoryLimit: 100",
+      "kind: CronJob\n  successfulJobsHistoryLimit: 3"
+    ]
+  },
+  {
+    "id": "ES-TF-01",
+    "family": "Native rule examples",
+    "language": "terraform",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Detailed instance monitoring increases telemetry volume",
+    "fix": "Select detailed metrics only for workloads requiring that resolution.",
+    "examples": [
+      "  monitoring = true",
+      "  monitoring = false"
+    ]
+  },
+  {
+    "id": "ES-TF-02",
+    "family": "Native rule examples",
+    "language": "terraform",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Long database snapshot retention increases storage",
+    "fix": "Review backup retention against recovery and compliance objectives.",
+    "examples": [
+      "  backup_retention_period = 35",
+      "  backup_retention_period = 7"
+    ]
+  },
+  {
+    "id": "ES-TF-03",
+    "family": "Native rule examples",
+    "language": "terraform",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "A fixed capacity mode can prevent idle capacity reduction",
+    "fix": "Consider demand-based scaling after reviewing traffic and latency constraints.",
+    "examples": [
+      "  billing_mode = \"PROVISIONED\"",
+      "  billing_mode = \"PAY_PER_REQUEST\""
+    ]
+  },
+  {
+    "id": "ES-JS-01",
+    "family": "Native rule examples",
+    "language": "typescript, javascript",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Mapping before some constructs an intermediate array",
+    "fix": "Fuse pure mapping into the predicate to allow short circuiting.",
+    "examples": [
+      "items.map(normalize).some(ok)",
+      "items.some(x=>ok(normalize(x)))"
+    ]
+  },
+  {
+    "id": "ES-JS-02",
+    "family": "Native rule examples",
+    "language": "typescript, javascript",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Filtering a complete array for the first match retains unnecessary elements",
+    "fix": "Use find for pure predicates where only the first result is needed.",
+    "examples": [
+      "items.filter(ok)[0]",
+      "items.find(ok)"
+    ]
+  },
+  {
+    "id": "ES-JS-03",
+    "family": "Native rule examples",
+    "language": "typescript, javascript",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Sorting all numbers to find the minimum adds unnecessary comparisons",
+    "fix": "Use a single pass with the appropriate empty-input behavior.",
+    "examples": [
+      "items.sort((a,b)=>a-b)[0]",
+      "items.reduce(min)"
+    ]
+  },
+  {
+    "id": "ES-JS-04",
+    "family": "Native rule examples",
+    "language": "typescript, javascript",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Constructing a formatter inside a loop repeats locale setup",
+    "fix": "Reuse Intl formatters with the same locale and options.",
+    "examples": [
+      "for(const x of xs){new Intl.NumberFormat()}",
+      "const format=new Intl.NumberFormat()"
+    ]
+  },
+  {
+    "id": "ES-JS-05",
+    "family": "Native rule examples",
+    "language": "typescript, javascript",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Materializing a set to count its entries allocates an array",
+    "fix": "Use the set size property directly.",
+    "examples": [
+      "Array.from(new Set(xs)).length",
+      "new Set(xs).size"
+    ]
+  },
+  {
+    "id": "ES-HTML-01",
+    "family": "Native rule examples",
+    "language": "html",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "A font preload without `crossorigin` can cause a second download",
+    "fix": "Match the font request’s CORS mode and verify reuse.",
+    "examples": [
+      "<link rel=\"preload\" as=\"font\" href=\"/body.woff2\">",
+      "<link rel=\"preload\" as=\"font\" href=\"/body.woff2\" crossorigin>"
+    ],
+    "source": "https://web.dev/articles/preload-critical-assets"
+  },
+  {
+    "id": "ES-JS-06",
+    "family": "Native rule examples",
+    "language": "typescript, javascript",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Synchronous XMLHttpRequest can block the browser main thread",
+    "fix": "Use asynchronous XHR or fetch and update completion and error handling.",
+    "examples": [
+      "const req = new window.XMLHttpRequest(); req.open('GET', url, false);",
+      "const req = new window.XMLHttpRequest(); req.open('GET', url, true);"
+    ],
+    "source": "https://xhr.spec.whatwg.org/#the-open()-method"
+  },
+  {
+    "id": "ES-PY-21",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Taking the length of a fresh Django QuerySet can fetch all matching rows",
+    "fix": "Use `count()` for totals and `exists()` for presence.",
+    "examples": [
+      "total = len(Order.objects.filter(paid=True))",
+      "total = Order.objects.filter(paid=True).count()"
+    ],
+    "source": "https://docs.djangoproject.com/en/5.2/topics/db/optimization/#use-queryset-count"
+  },
+  {
+    "id": "ES-PY-22",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Testing a fresh Django QuerySet for truth can fetch all matching rows",
+    "fix": "Use `exists()` when the rows themselves are unnecessary.",
+    "examples": [
+      "if Order.objects.filter(paid=True): notify()",
+      "if Order.objects.filter(paid=True).exists(): notify()"
+    ],
+    "source": "https://docs.djangoproject.com/en/5.2/topics/db/optimization/#use-queryset-exists"
+  },
+  {
+    "id": "ES-PY-23",
+    "family": "Native rule examples",
+    "language": "python",
+    "stage": "advisory",
+    "severity": "minor",
+    "title": "Disabling Parquet compression can increase storage and transfer volume",
+    "fix": "Compare compressed bytes and read/write CPU cost on representative data.",
+    "examples": [
+      "df.to_parquet(path, compression=None)",
+      "df.to_parquet(path, compression='snappy')"
+    ],
+    "source": "https://patterns.greensoftware.foundation/development/data-handling/compress-stored-data/"
+  },
+  {
+    "id": "ES-PY-01",
+    "family": "Original allocation checks",
+    "language": "python",
+    "stage": "review",
+    "severity": "minor",
+    "title": "len(list(range(n)))",
+    "fix": "len(range(n))",
+    "examples": [
+      "len(list(range(n)))",
+      "len(range(n))"
+    ]
+  },
+  {
+    "id": "ES-PY-02",
+    "family": "Original allocation checks",
+    "language": "python",
+    "stage": "review",
+    "severity": "minor",
+    "title": "sum(list(range(n)))",
+    "fix": "sum(range(n))",
+    "examples": [
+      "sum(list(range(n)))",
+      "sum(range(n))"
+    ]
+  },
+  {
+    "id": "ES-PY-03",
+    "family": "Original allocation checks",
+    "language": "python",
+    "stage": "review",
+    "severity": "minor",
+    "title": "for i in list(range(n)):",
+    "fix": "for i in range(n):",
+    "examples": [
+      "for i in list(range(n)):",
+      "for i in range(n):"
+    ]
+  },
+  {
+    "id": "ES-PY-04",
+    "family": "Original allocation checks",
+    "language": "python",
+    "stage": "review",
+    "severity": "minor",
+    "title": "tuple(list(range(n)))",
+    "fix": "tuple(range(n))",
+    "examples": [
+      "tuple(list(range(n)))",
+      "tuple(range(n))"
+    ]
+  },
+  {
+    "id": "ES-PY-05",
+    "family": "Original allocation checks",
+    "language": "python",
+    "stage": "review",
+    "severity": "minor",
+    "title": "min(list(range(n)))",
+    "fix": "min(range(n))",
+    "examples": [
+      "min(list(range(n)))",
+      "min(range(n))"
+    ]
+  },
+  {
+    "id": "ES-PY-06",
+    "family": "Original allocation checks",
+    "language": "python",
+    "stage": "review",
+    "severity": "minor",
+    "title": "max(list(range(n)))",
+    "fix": "max(range(n))",
+    "examples": [
+      "max(list(range(n)))",
+      "max(range(n))"
+    ]
+  },
+  {
+    "id": "ES-PY-07",
+    "family": "Original allocation checks",
+    "language": "python",
+    "stage": "review",
+    "severity": "minor",
+    "title": "set(list(range(n)))",
+    "fix": "set(range(n))",
+    "examples": [
+      "set(list(range(n)))",
+      "set(range(n))"
+    ]
+  },
+  {
+    "id": "ES-RS-01",
+    "family": "Original allocation checks",
+    "language": "rust",
+    "stage": "review",
+    "severity": "minor",
+    "title": "slice.to_vec().len()",
+    "fix": "slice.len()",
+    "examples": [
+      "slice.to_vec().len()",
+      "slice.len()"
+    ]
+  },
+  {
+    "id": "ES-RS-02",
+    "family": "Original allocation checks",
+    "language": "rust",
+    "stage": "review",
+    "severity": "minor",
+    "title": "slice.to_vec().is_empty()",
+    "fix": "slice.is_empty()",
+    "examples": [
+      "slice.to_vec().is_empty()",
+      "slice.is_empty()"
+    ]
+  },
+  {
+    "id": "ES-RS-03",
+    "family": "Original allocation checks",
+    "language": "rust",
+    "stage": "review",
+    "severity": "minor",
+    "title": "slice.to_vec().as_slice()",
+    "fix": "slice",
+    "examples": [
+      "slice.to_vec().as_slice()",
+      "slice"
+    ]
+  },
+  {
+    "id": "GCI1",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid Spring repository call in loop or stream operations",
+    "fix": "Batch lookups outside the loop using findAllById(ids), IN queries, or a single aggregated repository query.",
+    "examples": null
+  },
+  {
+    "id": "GCI2",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, php",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid multiple if-else statements on the same variable",
+    "fix": "Use a switch/match statement or lookup table instead of 3+ conditional branches on the same variable.",
+    "examples": null
+  },
+  {
+    "id": "GCI2",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, csharp, rust, kotlin",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid multiple if-else statements on the same variable",
+    "fix": "Replace repeated branches on the same variable with switch/match or a static map lookup.",
+    "examples": null
+  },
+  {
+    "id": "GCI2",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "deprecated",
+    "severity": "minor",
+    "title": "Avoid multiple if-else statements on the same variable",
+    "fix": "Prefer match-case or dictionary dispatch where clearer.",
+    "examples": null
+  },
+  {
+    "id": "GCI3",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, php",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid getting the size of the collection in the loop condition",
+    "fix": "Store the collection size in a local variable before the loop or use an enhanced for/foreach iterator.",
+    "examples": null
+  },
+  {
+    "id": "GCI3",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, rust, dart",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid getting the size of the collection in the loop condition",
+    "fix": "Cache length before the loop or iterate directly using for..of / Rust iterators.",
+    "examples": null
+  },
+  {
+    "id": "GCI4",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "php, python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid using global variables inside functions",
+    "fix": "Pass required state explicitly as function parameters so variables reside in fast local scope.",
+    "examples": null
+  },
+  {
+    "id": "GCI4",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid using mutable global variables inside functions",
+    "fix": "Pass values as function parameters or scoped references instead of reading/mutating globals.",
+    "examples": null
+  },
+  {
+    "id": "GCI5",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use PreparedStatement instead of Statement",
+    "fix": "Replace connection.createStatement() with connection.prepareStatement(...) and bind parameters.",
+    "examples": null
+  },
+  {
+    "id": "GCI7",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid creating trivial getter and setter methods in classes",
+    "fix": "Access public attributes directly or use @property only when computed validation is genuinely required.",
+    "examples": null
+  },
+  {
+    "id": "GCI7",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid trivial getter/setter wrappers adding call overhead",
+    "fix": "Expose direct fields or borrowed references (&T) when no invariant enforcement is needed.",
+    "examples": null
+  },
+  {
+    "id": "GCI9",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Importing everything from a library should be avoided",
+    "fix": "Use tree-shakeable subpath imports (e.g., import isEmpty from 'lodash/isEmpty') or native JS built-ins.",
+    "examples": null
+  },
+  {
+    "id": "GCI10",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python, xml",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid using unoptimized vector images (SVG)",
+    "fix": "Optimize SVG assets with SVGO or SVG Cleaner to strip metadata/namespaces/comments and round path coordinates.",
+    "examples": null
+  },
+  {
+    "id": "GCI10-JAVA",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Optimize inline SVG strings in Java",
+    "fix": "Minify inline SVGs using SVGO/SVG Cleaner: shorten IDs, approximate coordinates to <=3 decimals, remove editor metadata.",
+    "examples": null
+  },
+  {
+    "id": "GCI10",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, php, html, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid using unoptimized vector images (SVG)",
+    "fix": "Run inline SVG templates through SVGO before embedding in code.",
+    "examples": null
+  },
+  {
+    "id": "GCI11",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Multiple access of same DOM element should be limited",
+    "fix": "Cache the DOM element reference in a local const variable and reuse it.",
+    "examples": null
+  },
+  {
+    "id": "GCI12",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Multiple style changes should be batched",
+    "fix": "Batch style updates using CSS classes (classList.add) or a single cssText / Object.assign(el.style, ...) call.",
+    "examples": null
+  },
+  {
+    "id": "GCI13",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "typescript, javascript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "API collections should be preferred with pagination",
+    "fix": "Return a paginated response object and accept page/limit/cursor query parameters.",
+    "examples": null
+  },
+  {
+    "id": "GCI22",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid calling helper methods for trivial basic operations",
+    "fix": "Use direct language operators or lightweight primitives instead of extra calls.",
+    "examples": null
+  },
+  {
+    "id": "GCI22",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "php",
+    "stage": "deprecated",
+    "severity": "minor",
+    "title": "Use of methods for basic operations",
+    "fix": "Use direct comparison operators where measurable.",
+    "examples": null
+  },
+  {
+    "id": "GCI24",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, python, sql",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Returned SQL results should be limited",
+    "fix": "Add LIMIT / FETCH FIRST N ROWS ONLY / pagination to constrain returned rows.",
+    "examples": null
+  },
+  {
+    "id": "GCI24",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, php, csharp, rust, kotlin",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Returned SQL results should be limited",
+    "fix": "Apply LIMIT, FETCH FIRST, TOP, or Pageable constraints to SELECT queries.",
+    "examples": null
+  },
+  {
+    "id": "GCI25",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Images should not have an empty source attribute",
+    "fix": "Provide a valid non-empty image URL/import in src or omit the  element until ready.",
+    "examples": null
+  },
+  {
+    "id": "GCI25",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "html",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Images should not have an empty source attribute",
+    "fix": "Set a valid src attribute or remove unused  tags.",
+    "examples": null
+  },
+  {
+    "id": "GCI26",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Shorthand CSS notations should be used to reduce stylesheets size",
+    "fix": "Consolidate 4-side properties into shorthand notations like margin, padding, border, or font.",
+    "examples": null
+  },
+  {
+    "id": "GCI26",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "css, html",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Shorthand CSS notations should be used to reduce stylesheets size",
+    "fix": "Use CSS shorthand properties (margin: a b c d; padding: a b c d;) whenever setting all four sides.",
+    "examples": null
+  },
+  {
+    "id": "GCI27",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use System.arraycopy to copy arrays",
+    "fix": "Replace manual copy loops with System.arraycopy(...) or Arrays.copyOf(...).",
+    "examples": null
+  },
+  {
+    "id": "GCI28",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Optimize read file exceptions",
+    "fix": "Validate file existence and null paths upfront (Files.exists(path)) before opening the stream.",
+    "examples": null
+  },
+  {
+    "id": "GCI29",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "CSS animations should be avoided",
+    "fix": "Remove non-essential animations or limit them to GPU-composited opacity/transform with prefers-reduced-motion.",
+    "examples": null
+  },
+  {
+    "id": "GCI29",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "css, html",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "CSS animations should be avoided",
+    "fix": "Avoid unnecessary animations, stick to transform/opacity, and respect @media (prefers-reduced-motion: reduce).",
+    "examples": null
+  },
+  {
+    "id": "GCI30",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Print stylesheet should be provided",
+    "fix": "Provide a  or @media print stylesheet hiding decorative elements.",
+    "examples": null
+  },
+  {
+    "id": "GCI30",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "html",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Print stylesheet should be provided",
+    "fix": "Add  or an @media print block.",
+    "examples": null
+  },
+  {
+    "id": "GCI31",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Lighter formats should be used for image files",
+    "fix": "Convert raster assets to WebP or AVIF, and vector graphics to optimized SVG.",
+    "examples": null
+  },
+  {
+    "id": "GCI31",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "html, css, dart",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Lighter formats should be used for image files",
+    "fix": "Prefer .webp, .avif, or .svg over .jpg/.png/.bmp/.gif.",
+    "examples": null
+  },
+  {
+    "id": "GCI32",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Initialize builder/buffer with the appropriate size",
+    "fix": "Pass an estimated capacity (e.g. new StringBuilder(expectedSize)) when constructing builders used in loops.",
+    "examples": null
+  },
+  {
+    "id": "GCI35",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "php, python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid using try-catch statement with file open operation in try block",
+    "fix": "Check file existence upfront using os.path.isfile()/Path.is_file() (Python) or file_exists() (PHP).",
+    "examples": null
+  },
+  {
+    "id": "GCI35",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid using try-catch statement with file open operation in try block",
+    "fix": "Verify file existence via fs.existsSync() or Path::exists() before opening when missing files are expected.",
+    "examples": null
+  },
+  {
+    "id": "GCI36",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Autoplay should be avoided for video and audio content",
+    "fix": "Remove autoplay/autoPlay and set preload=\"none\" on  and  elements.",
+    "examples": null
+  },
+  {
+    "id": "GCI36",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "html",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Autoplay should be avoided for video and audio content",
+    "fix": "Remove autoplay and specify preload=\"none\" on media tags.",
+    "examples": null
+  },
+  {
+    "id": "GCI66",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Prefer lightweight string/char literals over unnecessary heap String allocations",
+    "fix": "Use &'static str slices or char literals ('x') in pattern methods like contains/split/starts_with.",
+    "examples": null
+  },
+  {
+    "id": "GCI66",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "php",
+    "stage": "deprecated",
+    "severity": "minor",
+    "title": "Avoid using double quote (\"), prefer using simple quote (')",
+    "fix": "Use single quotes for literal strings without interpolation.",
+    "examples": null
+  },
+  {
+    "id": "GCI67",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "php",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use ++$i instead of $i++",
+    "fix": "Use pre-increment (++$i) in for-loop increments and standalone increment statements.",
+    "examples": null
+  },
+  {
+    "id": "GCI67",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Use ++i instead of i++",
+    "fix": "Prefer ++i in standalone loop steps.",
+    "examples": null
+  },
+  {
+    "id": "GCI67",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "deprecated",
+    "severity": "minor",
+    "title": "Use ++i instead of i++",
+    "fix": "No change needed in Java.",
+    "examples": null
+  },
+  {
+    "id": "GCI69",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp, java, php",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Do not call a function when declaring a for-type loop",
+    "fix": "Evaluate the function once before the loop and store the bound in a local variable.",
+    "examples": null
+  },
+  {
+    "id": "GCI69",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, rust, kotlin",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Do not call a function in a loop condition",
+    "fix": "Hoist invariant loop bounds into a local variable outside the loop.",
+    "examples": null
+  },
+  {
+    "id": "GCI72",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp, java, php, python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid SQL request in loop",
+    "fix": "Consolidate queries into a single batch query using IN (...), JOIN, or bulk insert/update statements.",
+    "examples": null
+  },
+  {
+    "id": "GCI72",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, rust, kotlin, go, ruby, dart",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid SQL request in loop",
+    "fix": "Batch database queries outside loops using WHERE id IN (...) or bulk APIs.",
+    "examples": null
+  },
+  {
+    "id": "GCI74",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, php, python, sql",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Don't use the query SELECT * FROM",
+    "fix": "Explicitly list only the required columns in the SELECT clause.",
+    "examples": null
+  },
+  {
+    "id": "GCI74",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "kotlin",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Don't use the query SELECT * FROM",
+    "fix": "Specify explicit column names in SQL SELECT statements.",
+    "examples": null
+  },
+  {
+    "id": "GCI74",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, csharp, rust, go, c, cpp, ruby",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Don't use the query SELECT * FROM",
+    "fix": "Replace SELECT * with an explicit projection of required columns.",
+    "examples": null
+  },
+  {
+    "id": "GCI75",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Don't concatenate strings in loops",
+    "fix": "Use System.Text.StringBuilder inside the loop and call .ToString() once afterward.",
+    "examples": null
+  },
+  {
+    "id": "GCI76",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid usage of static collections",
+    "fix": "Use scoped instance fields, immutable collections (List.of/Map.of), or a bounded cache/singleton.",
+    "examples": null
+  },
+  {
+    "id": "GCI77",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid using Pattern.compile() in a non-static context",
+    "fix": "Hoist Pattern.compile(...) into a private static final constant field.",
+    "examples": null
+  },
+  {
+    "id": "GCI78",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Don't set constant parameter in batch update",
+    "fix": "Inline constant values directly into the SQL template and bind only per-row variable parameters.",
+    "examples": null
+  },
+  {
+    "id": "GCI79",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, dart",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Free resources with try-with-resources / dispose",
+    "fix": "Wrap AutoCloseable allocations in try-with-resources (`try (...)`) or call `dispose()`/`close()` cleanly.",
+    "examples": null
+  },
+  {
+    "id": "GCI81",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Specify struct layout",
+    "fix": "Annotate structs with [StructLayout(LayoutKind.Auto)] unless interop requires Sequential.",
+    "examples": null
+  },
+  {
+    "id": "GCI82",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp, java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Variable can be made constant",
+    "fix": "Declare immutable primitive/string variables initialized with constant expressions as const (C#) or final (Java).",
+    "examples": null
+  },
+  {
+    "id": "GCI82",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript, php, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Variable can be made constant / immutable",
+    "fix": "Use const (JS/TS/Rust) or immutable let bindings instead of mutable declarations.",
+    "examples": null
+  },
+  {
+    "id": "GCI83",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Replace Enum ToString() with nameof",
+    "fix": "Replace unformatted enum ToString() calls with nameof(...).",
+    "examples": null
+  },
+  {
+    "id": "GCI84",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Avoid async void methods",
+    "fix": "Change return type from async void to async Task.",
+    "examples": null
+  },
+  {
+    "id": "GCI85",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Make type sealed",
+    "fix": "Mark non-inherited concrete classes with the sealed keyword.",
+    "examples": null
+  },
+  {
+    "id": "GCI86",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "GC.Collect should not be called",
+    "fix": "Remove manual GC.Collect() calls and let the runtime collector schedule collections.",
+    "examples": null
+  },
+  {
+    "id": "GCI87",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Use collection indexer instead of LINQ First/Last/ElementAt",
+    "fix": "Use direct indexing (list[0], list[^1], list[idx]) on arrays and List/IList collections.",
+    "examples": null
+  },
+  {
+    "id": "GCI88",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Dispose resource asynchronously",
+    "fix": "Use await using for IAsyncDisposable resources inside async methods.",
+    "examples": null
+  },
+  {
+    "id": "GCI89",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Avoid suspect unlimited cache size",
+    "fix": "Replace @cache / maxsize=None with @lru_cache(maxsize=128) or an explicit bounded maxsize.",
+    "examples": null
+  },
+  {
+    "id": "GCI90",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Use Cast instead of Select to cast",
+    "fix": "Replace .Select(x => (Type)x) with .Cast().",
+    "examples": null
+  },
+  {
+    "id": "GCI91",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Use Where before OrderBy / Use filter before sorted",
+    "fix": "Filter elements with .Where(...) before calling .OrderBy(...).",
+    "examples": null
+  },
+  {
+    "id": "GCI91",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, python",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Use filter before sorted",
+    "fix": "Apply .filter(...) (Java Stream) or filter comprehension/iterator (Python) before .sorted() / sorted().",
+    "examples": null
+  },
+  {
+    "id": "GCI92",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use string.Length instead of comparison with empty string",
+    "fix": "Use s.Length == 0 (or string.IsNullOrEmpty(s)) instead of comparing with \"\".",
+    "examples": null
+  },
+  {
+    "id": "GCI93",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Return Task directly",
+    "fix": "Remove async and return the awaited Task directly.",
+    "examples": null
+  },
+  {
+    "id": "GCI94",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use orElseGet instead of orElse",
+    "fix": "Replace .orElse(methodCall()) with lazy .orElseGet(() -> methodCall()).",
+    "examples": null
+  },
+  {
+    "id": "GCI95",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid querying SQL columns that are not used",
+    "fix": "Remove unused columns from the SELECT projection list.",
+    "examples": null
+  },
+  {
+    "id": "GCI95-CS",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "csharp",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Use 'is' operator instead of 'as' operator and null check",
+    "fix": "Replace `var x = obj as Type; if (x != null)` with `if (obj is Type x)`.",
+    "examples": null
+  },
+  {
+    "id": "GCI96",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Pandas - Avoid reading unnecessary columns in CSV files",
+    "fix": "Pass usecols=[...] to pd.read_csv() to load only the needed columns.",
+    "examples": null
+  },
+  {
+    "id": "GCI97",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use multiplication instead of math.pow() or exponentiation for squaring",
+    "fix": "Replace x ** 2 or math.pow(x, 2) with x * x.",
+    "examples": null
+  },
+  {
+    "id": "GCI98",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid raising RuntimeExceptions when a check is possible",
+    "fix": "Guard with explicit precondition checks (obj != null, idx < len) instead of catching RuntimeException.",
+    "examples": null
+  },
+  {
+    "id": "GCI99",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid CSV format and prefer compressed columnar format like Parquet",
+    "fix": "Use Parquet (read_parquet / to_parquet) or Feather/Arrow for large analytical datasets.",
+    "examples": null
+  },
+  {
+    "id": "GCI99",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, php, javascript, typescript, csharp, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid CSV format for large data I/O and prefer compressed formats like Parquet",
+    "fix": "Prefer compressed binary columnar formats such as Apache Parquet or Arrow.",
+    "examples": null
+  },
+  {
+    "id": "GCI100",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "PyTorch - Wrap inference in torch.no_grad()",
+    "fix": "Wrap evaluation/inference loops inside `with torch.no_grad():` or `with torch.inference_mode():`.",
+    "examples": null
+  },
+  {
+    "id": "GCI101",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "AI - Disable bias in convolutional layers followed by BatchNorm",
+    "fix": "Set bias=False on Conv1d/Conv2d/Conv3d layers immediately followed by BatchNorm.",
+    "examples": null
+  },
+  {
+    "id": "GCI102",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "AI - Use pinned memory on PyTorch DataLoader when using GPU",
+    "fix": "Pass pin_memory=True to torch.utils.data.DataLoader when training/inferring on GPU.",
+    "examples": null
+  },
+  {
+    "id": "GCI103",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Don't use .items() on dict when only keys or values are needed",
+    "fix": "Iterate over dict directly (or .keys()) if only keys are used, or .values() if only values are used.",
+    "examples": null
+  },
+  {
+    "id": "GCI104",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "PyTorch - Create tensors directly from Torch instead of NumPy",
+    "fix": "Use native PyTorch constructors such as torch.rand(), torch.zeros(), or torch.ones() directly.",
+    "examples": null
+  },
+  {
+    "id": "GCI105",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Python string concatenation - use join() or f-strings instead of +=",
+    "fix": "Collect parts and call ''.join(parts) or format with f-strings.",
+    "examples": null
+  },
+  {
+    "id": "GCI106",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid scalar square root operations inside loops",
+    "fix": "Vectorize by passing a NumPy array directly to numpy.sqrt(array).",
+    "examples": null
+  },
+  {
+    "id": "GCI107",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid iterative matrix operations in nested Python loops",
+    "fix": "Use vectorized operations such as np.dot(A, B), A @ B, or Pandas/TensorFlow built-ins.",
+    "examples": null
+  },
+  {
+    "id": "GCI108",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Prefer collections.deque.appendleft over list.insert(0, ...)",
+    "fix": "Use collections.deque and call .appendleft(val) for frequent front insertions.",
+    "examples": null
+  },
+  {
+    "id": "GCI109",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Avoid using exceptions for control flow",
+    "fix": "Use dict.get(), `in`, getattr(obj, name, default), next(it, default), or bounds checks.",
+    "examples": null
+  },
+  {
+    "id": "GCI110",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid wildcard imports in Python (from module import *)",
+    "fix": "Import only explicitly needed symbols (`from module import foo, bar`).",
+    "examples": null
+  },
+  {
+    "id": "GCI111",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid eager string formatting in logging calls",
+    "fix": "Pass format strings and args lazily: logging.debug('hello %s', name).",
+    "examples": null
+  },
+  {
+    "id": "GCI112",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Reduce memory footprint of dataclasses with slots=True",
+    "fix": "Use @dataclass(slots=True) (Python 3.10+) or define __slots__.",
+    "examples": null
+  },
+  {
+    "id": "GCI113",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Prefer XGBoost to RandomForest for tabular classification/regression",
+    "fix": "Evaluate replacing sklearn RandomForestClassifier/Regressor with xgboost.XGBClassifier/XGBRegressor.",
+    "examples": null
+  },
+  {
+    "id": "GCI114",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid range(len()) pattern; prefer direct iteration or enumerate()",
+    "fix": "Iterate directly (`for item in seq:`) or use `for i, item in enumerate(seq):`.",
+    "examples": null
+  },
+  {
+    "id": "GCI115",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Use list comprehension instead of for-loop append in simple iterations",
+    "fix": "Replace `res = []; for x in it: res.append(expr)` with `[expr for x in it]`.",
+    "examples": null
+  },
+  {
+    "id": "GCI203",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Detect unoptimized image formats (prefer SVG/WebP)",
+    "fix": "Prefer lightweight vector SVG or WebP/AVIF formats where appropriate.",
+    "examples": null
+  },
+  {
+    "id": "GCI203",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Detect unoptimized image formats in Java",
+    "fix": "Use .svg or .webp/.avif image assets when possible.",
+    "examples": null
+  },
+  {
+    "id": "GCI203",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "php, csharp, rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Detect unoptimized image formats",
+    "fix": "Use SVG for icons/illustrations and WebP/AVIF for photos.",
+    "examples": null
+  },
+  {
+    "id": "GCI404",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use generator comprehension instead of list comprehension in for-loop declaration",
+    "fix": "Use parentheses `(expr for ...)` so values are yielded lazily one at a time.",
+    "examples": null
+  },
+  {
+    "id": "GCI500",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Batch: Sensor Coalesce (specify maxReportLatencyUs)",
+    "fix": "Pass a positive maxReportLatencyUs (4th argument) to allow hardware FIFO batching.",
+    "examples": null
+  },
+  {
+    "id": "GCI501",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Batch: Job Coalesce (prefer JobScheduler/WorkManager)",
+    "fix": "Use JobScheduler or WorkManager to batch background operations during charging/unmetered windows.",
+    "examples": null
+  },
+  {
+    "id": "GCI502",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "critical",
+    "title": "Bottleneck: Internet in the loop",
+    "fix": "Batch requests outside loops or use push notifications / bulk endpoints.",
+    "examples": null
+  },
+  {
+    "id": "GCI503",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Bottleneck: Wifi Multicast Lock leakage",
+    "fix": "Ensure multicastLock.release() is always called when multicast traffic is no longer needed.",
+    "examples": null
+  },
+  {
+    "id": "GCI504",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Bottleneck: Uncompressed data transmission",
+    "fix": "Wrap connection.getOutputStream() in GZIPOutputStream when uploading payloads.",
+    "examples": null
+  },
+  {
+    "id": "GCI505",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, javascript, typescript, swift, xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Keep Screen On",
+    "fix": "Allow the OS idle timer to dim and lock the screen automatically.",
+    "examples": null
+  },
+  {
+    "id": "GCI506",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Keep Screen On (setFlags)",
+    "fix": "Remove FLAG_KEEP_SCREEN_ON from window flags.",
+    "examples": null
+  },
+  {
+    "id": "GCI507",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Keep CPU On (PARTIAL_WAKE_LOCK)",
+    "fix": "Avoid wake locks unless strictly essential; schedule deferrable background tasks via WorkManager.",
+    "examples": null
+  },
+  {
+    "id": "GCI508",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Durable Wake Lock (acquire without timeout)",
+    "fix": "Always pass an explicit safety timeout: wakeLock.acquire(timeoutMs).",
+    "examples": null
+  },
+  {
+    "id": "GCI509",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, swift",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Rigid Alarm / Unbatched Timer",
+    "fix": "Use setInexactRepeating() on Android or set timer.tolerance > 0 on iOS Timer.",
+    "examples": null
+  },
+  {
+    "id": "GCI510",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Idleness: Continuous Rendering (GLSurfaceView)",
+    "fix": "Set GLSurfaceView.RENDERMODE_WHEN_DIRTY and call requestRender() only on state changes.",
+    "examples": null
+  },
+  {
+    "id": "GCI511",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Keep Voice Awake",
+    "fix": "Call voiceSession.setKeepAwake(false) so the CPU can sleep when idle.",
+    "examples": null
+  },
+  {
+    "id": "GCI512",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "critical",
+    "title": "Leakage: Camera Leak",
+    "fix": "Pair Camera.open() with camera.release() in lifecycle pause/cleanup callbacks.",
+    "examples": null
+  },
+  {
+    "id": "GCI512-SWIFT",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "swift",
+    "stage": "open-pr",
+    "severity": "critical",
+    "title": "Leakage: Camera Leak (AVCaptureSession)",
+    "fix": "Ensure captureSession?.stopRunning() is called when leaving the screen or entering background.",
+    "examples": null
+  },
+  {
+    "id": "GCI513",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, swift",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Leakage: Location Leak",
+    "fix": "Pair location updates start calls with removeUpdates() (Android) or stopUpdatingLocation() (iOS).",
+    "examples": null
+  },
+  {
+    "id": "GCI514",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, swift",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Leakage: SensorManager / CMMotionManager Leak",
+    "fix": "Unregister listeners with unregisterListener() (Android) or stop*Updates() (iOS) on pause/cleanup.",
+    "examples": null
+  },
+  {
+    "id": "GCI515",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, swift",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Leakage: Media Leak (MediaRecorder / AVAudioRecorder)",
+    "fix": "Call release() (Android) or stop() (iOS) as soon as recording completes.",
+    "examples": null
+  },
+  {
+    "id": "GCI516",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Leakage: Media Leak (MediaPlayer)",
+    "fix": "Call mediaPlayer.release() in cleanup / lifecycle teardown.",
+    "examples": null
+  },
+  {
+    "id": "GCI517",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Optimized API: Fused Location",
+    "fix": "Migrate from android.location to com.google.android.gms.location.FusedLocationProviderClient.",
+    "examples": null
+  },
+  {
+    "id": "GCI518",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Optimized API: Bluetooth Low-Energy",
+    "fix": "Use android.bluetooth.le.* APIs whenever BLE is supported.",
+    "examples": null
+  },
+  {
+    "id": "GCI519",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, swift, xml",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Power: Charge Awareness",
+    "fix": "Monitor ACTION_POWER_CONNECTED/BATTERY_LOW (Android) or UIDevice.batteryLevel/batteryState (iOS).",
+    "examples": null
+  },
+  {
+    "id": "GCI520",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, swift, xml",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Power: Save Mode Awareness",
+    "fix": "Check PowerManager.isPowerSaveMode() (Android) or ProcessInfo.processInfo.isLowPowerModeEnabled (iOS).",
+    "examples": null
+  },
+  {
+    "id": "GCI521",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Sobriety: Thrifty Motion Sensor",
+    "fix": "Prefer Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR when gyroscope precision isn't strictly required.",
+    "examples": null
+  },
+  {
+    "id": "GCI522",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, javascript, typescript, swift, dart",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Sobriety: Brightness Override",
+    "fix": "Remove BRIGHTNESS_OVERRIDE_FULL / UIScreen.main.brightness / Brightness.setSystemBrightnessAsync overrides.",
+    "examples": null
+  },
+  {
+    "id": "GCI523",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, javascript, typescript, dart",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Thrifty Geolocation (minTime / enableHighAccuracy)",
+    "fix": "Set minTime > 0 (Android) or enableHighAccuracy: false (Web/RN) unless pinpoint precision is required.",
+    "examples": null
+  },
+  {
+    "id": "GCI524",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, swift",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Thrifty Geolocation Criteria",
+    "fix": "Use Criteria.POWER_LOW via getBestProvider (Android) or reduced desiredAccuracy / requestLocation() (iOS).",
+    "examples": null
+  },
+  {
+    "id": "GCI525",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Thrifty BLE (setAdvertiseMode)",
+    "fix": "Use AdvertiseSettings.ADVERTISE_MODE_LOW_POWER.",
+    "examples": null
+  },
+  {
+    "id": "GCI526",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Thrifty BLE (requestConnectionPriority)",
+    "fix": "Use BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER when low latency isn't critical.",
+    "examples": null
+  },
+  {
+    "id": "GCI527",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Sobriety: Thrifty Geolocation (minDistance)",
+    "fix": "Specify a positive minDistance (e.g., 10.0f meters) in requestLocationUpdates().",
+    "examples": null
+  },
+  {
+    "id": "GCI528",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Sobriety: Vibration Free",
+    "fix": "Avoid programmatic Vibrator/VibratorManager.vibrate() calls unless functionally necessary.",
+    "examples": null
+  },
+  {
+    "id": "GCI528-SWIFT",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "swift",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Sobriety: Vibration Free (iOS Haptic Engine)",
+    "fix": "Remove non-essential haptic/vibration feedback triggers.",
+    "examples": null
+  },
+  {
+    "id": "GCI529",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Sobriety: Thrifty Notification",
+    "fix": "Remove setSound(), setVibrate(), and setVibrationPattern() from Notification builders/channels.",
+    "examples": null
+  },
+  {
+    "id": "GCI530",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, javascript, typescript, swift, dart",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Torch Free",
+    "fix": "Avoid enabling torch mode programmatically unless the user explicitly requested flashlight functionality.",
+    "examples": null
+  },
+  {
+    "id": "GCI531",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: High Frame Rate",
+    "fix": "Keep Surface.setFrameRate at 60Hz or lower for regular UI content.",
+    "examples": null
+  },
+  {
+    "id": "GCI532",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Privacy: Google Tracker",
+    "fix": "Remove unneeded Google Analytics / Firebase Analytics trackers or opt for lightweight privacy-preserving metrics.",
+    "examples": null
+  },
+  {
+    "id": "GCI533",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "swift",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Location updates pause disabled",
+    "fix": "Keep pausesLocationUpdatesAutomatically = true (the energy-efficient default).",
+    "examples": null
+  },
+  {
+    "id": "GCI534",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "swift",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Motion Sensor Update Rate",
+    "fix": "Set accelerometerUpdateInterval, gyroUpdateInterval, deviceMotionUpdateInterval, or magnetometerUpdateInterval explicitly.",
+    "examples": null
+  },
+  {
+    "id": "GCI535",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Use native Intl.NumberFormat instead of external number formatting libraries",
+    "fix": "Replace external number formatting libraries with standard `new Intl.NumberFormat(...)`.",
+    "examples": null
+  },
+  {
+    "id": "GCI536",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Avoid polling without checking page visibility",
+    "fix": "Pause polling timers on `visibilitychange` when `document.visibilityState !== 'visible'`.",
+    "examples": null
+  },
+  {
+    "id": "GCI536-ANGULAR",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "typescript",
+    "stage": "open-pr",
+    "severity": "major",
+    "title": "Angular component change detection strategy should be OnPush",
+    "fix": "Set `changeDetection: ChangeDetectionStrategy.OnPush` inside the @Component({...}) decorator.",
+    "examples": null
+  },
+  {
+    "id": "GCI540",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Batch: Service Boot Time (XML)",
+    "fix": "Remove BOOT_COMPLETED receivers and schedule deferred startup work via WorkManager.",
+    "examples": null
+  },
+  {
+    "id": "GCI541",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Keep Screen On (XML)",
+    "fix": "Remove android:keepScreenOn=\"true\" or set it to \"false\".",
+    "examples": null
+  },
+  {
+    "id": "GCI542",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Idleness: Keep CPU On (XML WAKE_LOCK)",
+    "fix": "Remove WAKE_LOCK permission and prefer WorkManager / JobScheduler.",
+    "examples": null
+  },
+  {
+    "id": "GCI543",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Power: Companion In Background (XML)",
+    "fix": "Avoid REQUEST_COMPANION_RUN_IN_BACKGROUND unless continuous companion sync is essential.",
+    "examples": null
+  },
+  {
+    "id": "GCI544",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Power: Ignore Battery Optimizations (XML)",
+    "fix": "Remove REQUEST_IGNORE_BATTERY_OPTIMIZATIONS and rely on standard Android background APIs.",
+    "examples": null
+  },
+  {
+    "id": "GCI545",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Power: Charge Awareness (XML)",
+    "fix": "Declare broadcast receivers for ACTION_POWER_CONNECTED / BATTERY_LOW or use WorkManager constraints.",
+    "examples": null
+  },
+  {
+    "id": "GCI546",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Power: Save Mode Awareness (XML)",
+    "fix": "Register power save awareness or check PowerManager.isPowerSaveMode() to throttle background sync.",
+    "examples": null
+  },
+  {
+    "id": "GCI547",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Dark UI (Bright Colors in XML)",
+    "fix": "Prefer darker UI palettes or semantic DayNight theme color attributes.",
+    "examples": null
+  },
+  {
+    "id": "GCI548",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Dark UI (Light Theme in XML)",
+    "fix": "Use dark or DayNight themes instead of hardcoded *.Light themes.",
+    "examples": null
+  },
+  {
+    "id": "GCI549",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "xml",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Sobriety: Hardware Acceleration (XML)",
+    "fix": "Set android:hardwareAccelerated=\"false\" when complex GPU 2D rendering is not needed.",
+    "examples": null
+  },
+  {
+    "id": "GCI602",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "swift",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Charge Awareness (iOS Power Adaptation)",
+    "fix": "Adapt heavy background/network work using UIDevice.current.batteryState or ProcessInfo.processInfo.isLowPowerModeEnabled.",
+    "examples": null
+  },
+  {
+    "id": "GCI603",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "swift",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Animation Free (iOS UIKit / SwiftUI)",
+    "fix": "Audit UIView.animate, CABasicAnimation, withAnimation, and .animation() modifiers and remove non-essential ones.",
+    "examples": null
+  },
+  {
+    "id": "GCI604",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Avoid repeated ObjectMapper creation",
+    "fix": "Reuse a shared `private static final ObjectMapper` or inject a singleton Spring ObjectMapper bean.",
+    "examples": null
+  },
+  {
+    "id": "GCI605",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Avoid eager log message construction",
+    "fix": "Use parameterized log placeholders (`LOGGER.info(\"Processing {}\", user)`) instead of String.format or `+`.",
+    "examples": null
+  },
+  {
+    "id": "GCI606",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin, go, ruby",
+    "stage": "open-pr",
+    "severity": "major",
+    "title": "Avoid HTTP calls inside loops",
+    "fix": "Use batch/bulk endpoints, request coalescing, or caching outside the loop.",
+    "examples": null
+  },
+  {
+    "id": "GCI620",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "python",
+    "stage": "open-pr",
+    "severity": "major",
+    "title": "Avoid loop-invariant pure computations inside loops",
+    "fix": "Compute the invariant expression once before the loop and store it in a local variable.",
+    "examples": null
+  },
+  {
+    "id": "GCI1024",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "kubernetes",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Kubernetes deployments should define livenessProbe and readinessProbe",
+    "fix": "Define both `livenessProbe` and `readinessProbe` on every container spec in Kubernetes workloads.",
+    "examples": null
+  },
+  {
+    "id": "GCI2536",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "open-pr",
+    "severity": "major",
+    "title": "Configure browserslist with a dedicated \"production\" target in package.json",
+    "fix": "Structure `browserslist` in package.json as an object with explicit `production` and `development` keys.",
+    "examples": null
+  },
+  {
+    "id": "CRJVM206",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Avoid N+1 selects problem on Spring Data JPA repositories",
+    "fix": "Add `@EntityGraph(attributePaths = ...)` or a `@Query(\"SELECT ... JOIN FETCH ...\")` on repository list methods.",
+    "examples": null
+  },
+  {
+    "id": "CRJVM207",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Customer data must have end-of-life information (Cookie maxAge)",
+    "fix": "Explicitly call `cookie.setMaxAge(...)` on every newly created Cookie object.",
+    "examples": null
+  },
+  {
+    "id": "CRJVM-INDEX",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java",
+    "stage": "open-pr",
+    "severity": "minor",
+    "title": "Persistence Java: avoid joins on non-indexed columns",
+    "fix": "Add `@Index(...)` or `@JoinTable(indexes = { @Index(...) })` on JPA association foreign keys.",
+    "examples": null
+  },
+  {
+    "id": "S6904",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "java, kotlin",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid FetchType.EAGER for JPA collections (@OneToMany / @ManyToMany)",
+    "fix": "Use FetchType.LAZY (the JPA default for collection associations) instead of FetchType.EAGER.",
+    "examples": null
+  },
+  {
+    "id": "GCI-WEB-CSS-GROUP",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "css",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Group similar CSS declarations across selectors",
+    "fix": "Combine selectors sharing identical property blocks using comma-separated selectors or shared classes.",
+    "examples": null
+  },
+  {
+    "id": "GCI-WEB-DOM-LOOP",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Avoid modifying the DOM while traversing it in a loop",
+    "fix": "Batch DOM insertions via DocumentFragment or construct HTML outside the loop before a single mount.",
+    "examples": null
+  },
+  {
+    "id": "GCI-WEB-IMG-RESIZE",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "html, javascript, typescript",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid resizing oversized images browser-side via HTML attributes",
+    "fix": "Serve pre-scaled image variants (or responsive srcset) in WebP/AVIF matching rendered dimensions.",
+    "examples": null
+  },
+  {
+    "id": "GCI-WEB-SOCIAL",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "html, javascript, typescript",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Prefer direct share links instead of official social media widget scripts",
+    "fix": "Replace embedded social SDK scripts with simple lightweight static share anchor links.",
+    "examples": null
+  },
+  {
+    "id": "GCI-WEB-INLINE",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "html",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Outsource large inline CSS and JavaScript blocks from HTML",
+    "fix": "Move sizable CSS/JS blocks into external cacheable .css and .js files.",
+    "examples": null
+  },
+  {
+    "id": "GCI-WEB-DOM-HIDE",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "javascript, typescript",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Avoid hiding DOM elements dynamically via inline JS style manipulation",
+    "fix": "Avoid rendering unneeded DOM nodes or toggle a lightweight CSS utility class.",
+    "examples": null
+  },
+  {
+    "id": "GCI201",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Flutter: Avoid unnecessary widget rebuilds or heavy allocations inside build()",
+    "fix": "Hoist controllers/futures to initState() or const widgets and split subtrees into smaller StatelessWidget classes.",
+    "examples": null
+  },
+  {
+    "id": "GCI202",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Flutter: Prefer ListView.builder / GridView.builder over eager child lists",
+    "fix": "Use lazy-building `ListView.builder` / `GridView.builder` so only visible viewport items are instantiated.",
+    "examples": null
+  },
+  {
+    "id": "GCI203-DART",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Flutter: Avoid high-frequency Timer.periodic (< 1000ms) loops",
+    "fix": "Use Streams/ValueListenable events, increase timer intervals >= 1s, and cancel timers in `dispose()`.",
+    "examples": null
+  },
+  {
+    "id": "GCI531-DART",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Flutter: Avoid unbounded AnimationController.repeat() loops",
+    "fix": "Gate animations behind `MediaQuery.disableAnimationsOf(context)`, bound duration, and dispose controllers.",
+    "examples": null
+  },
+  {
+    "id": "GCI532-DART",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Flutter: Reuse http.Client and prefer cached network images",
+    "fix": "Share a persistent `http.Client()` / `Dio` singleton and wrap remote media in `cached_network_image`.",
+    "examples": null
+  },
+  {
+    "id": "GCI534-DART",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "approved",
+    "severity": "critical",
+    "title": "Flutter: Camera / Media / Stream controller leak without dispose() or cancel()",
+    "fix": "Release every `CameraController`, `AnimationController`, `TextEditingController`, and subscription in `@override void dispose()`.",
+    "examples": null
+  },
+  {
+    "id": "GCI535-DART",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Flutter: Avoid HTTP network requests inside loops",
+    "fix": "Coalesce payloads into batch endpoints or use `Future.wait` over grouped requests outside loops.",
+    "examples": null
+  },
+  {
+    "id": "GCI536-DART",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "dart",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Flutter: Avoid persistent WakelockPlus.enable() keep-screen-on overrides",
+    "fix": "Remove unnecessary `WakelockPlus.enable()` or always call `disable()` when the foreground task pauses.",
+    "examples": null
+  },
+  {
+    "id": "RS-01",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Rust: Avoid `.collect::>().len()` or `.collect::>().is_empty()",
+    "fix": "Use `.count()` or `.next().is_none()` directly on the iterator with zero heap allocation.",
+    "examples": null
+  },
+  {
+    "id": "RS-02",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "rust",
+    "stage": "in-progress",
+    "severity": "major",
+    "title": "Rust: Avoid blocking `std::fs` or `std::thread::sleep` inside `async fn",
+    "fix": "Use non-blocking `tokio::fs` / `tokio::time::sleep` or offload CPU work via `spawn_blocking`.",
+    "examples": null
+  },
+  {
+    "id": "RS-03",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Rust: Avoid temporary `.to_string()` / `.to_owned()` only to pass `&str` or compare",
+    "fix": "Borrow `&str` slices directly without cloning onto the heap.",
+    "examples": null
+  },
+  {
+    "id": "RS-04",
+    "family": "Creedengo / ecoCode Rules Specifications",
+    "language": "rust",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Rust: Wrap `File` loops with `BufReader` / `BufWriter` to avoid syscall storms",
+    "fix": "Wrap file handles in `std::io::BufReader::new(f)` or `std::io::BufWriter::new(f)` before looping.",
+    "examples": null
+  },
+  {
+    "id": "CAST-01",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "java, python, javascript, typescript, php, csharp, kotlin, cpp, ruby",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Avoid empty catch / except blocks",
+    "fix": "Handle or log the exception explicitly, or replace exception-based control flow with precondition checks.",
+    "examples": null
+  },
+  {
+    "id": "CAST-02",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "java, javascript, typescript, csharp, php, kotlin, go, cpp, ruby",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Avoid heavy object instantiations inside loops",
+    "fix": "Instantiate reusable helper objects (SimpleDateFormat, DecimalFormat, Gson, Random, HttpClient, Regex) once outside the loop.",
+    "examples": null
+  },
+  {
+    "id": "CAST-03",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "java, python, javascript, typescript, php, csharp, kotlin, rust, go, c, cpp, ruby",
+    "stage": "approved",
+    "severity": "critical",
+    "title": "Avoid opening or closing files inside loops",
+    "fix": "Open the file handle once before the loop and reuse/buffer reads or writes across iterations.",
+    "examples": null
+  },
+  {
+    "id": "CAST-04",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "java, javascript, typescript, kotlin",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Prefer primitive literals over wrapper constructors (new Integer/String/Boolean)",
+    "fix": "Use literal initialization or static factory/primitive conversion (`\"abc\"`, `42`, `Integer.valueOf(...)`).",
+    "examples": null
+  },
+  {
+    "id": "CAST-05",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "java, python, javascript, typescript, php, csharp, kotlin, rust, go, c, cpp, ruby",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Avoid deeply nested loops (3+ levels)",
+    "fix": "Pre-index lookup keys using a HashMap/Dictionary/Set or vectorized/set-based APIs to reduce complexity.",
+    "examples": null
+  },
+  {
+    "id": "CAST-06",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "sql, java, python, javascript, typescript, php, csharp, go, ruby",
+    "stage": "approved",
+    "severity": "major",
+    "title": "SQL: Avoid SELECT/UPDATE/DELETE queries without a WHERE clause",
+    "fix": "Add a selective WHERE clause (or explicit pagination LIMIT) to restrict processed rows.",
+    "examples": null
+  },
+  {
+    "id": "CAST-07",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "sql, java, python, javascript, typescript, php, csharp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "SQL: Avoid negative comparisons (, !=, NOT IN, NOT LIKE) in WHERE clauses",
+    "fix": "Rewrite negative conditions into positive IN / range / EXISTS predicates where possible.",
+    "examples": null
+  },
+  {
+    "id": "CAST-08",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "sql, java, python, javascript, typescript, php, csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "SQL: Avoid applying functions on columns in WHERE clauses",
+    "fix": "Transform the literal value instead of the column, or use range comparisons / computed indexed columns.",
+    "examples": null
+  },
+  {
+    "id": "CAST-09",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "sql, java, python, javascript, typescript, php, csharp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "SQL: Avoid unnecessary SELECT DISTINCT queries",
+    "fix": "Ensure unique join keys or replace DISTINCT with EXISTS / GROUP BY when deduplication is avoidable.",
+    "examples": null
+  },
+  {
+    "id": "CAST-10",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "sql, java, python, javascript, typescript, php, csharp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "SQL: Avoid leading wildcards in LIKE patterns ('%...')",
+    "fix": "Use prefix search (`LIKE 'term%'`) or dedicated full-text search indexes.",
+    "examples": null
+  },
+  {
+    "id": "CAST-11",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "sql",
+    "stage": "approved",
+    "severity": "major",
+    "title": "SQL: Avoid CREATE TABLE definitions without a PRIMARY KEY",
+    "fix": "Define an explicit PRIMARY KEY constraint on every relational table.",
+    "examples": null
+  },
+  {
+    "id": "CAST-12",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "sql",
+    "stage": "approved",
+    "severity": "major",
+    "title": "SQL: Avoid iterative database CURSOR loops",
+    "fix": "Rewrite cursor loops as single set-based UPDATE / INSERT / MERGE / JOIN SQL statements.",
+    "examples": null
+  },
+  {
+    "id": "GO-01",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "go",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Go: Always close `http.Response.Body` and `sql.Rows` with `defer *.Close()",
+    "fix": "Add `defer resp.Body.Close()` / `defer rows.Close()` right after checking `err != nil`.",
+    "examples": null
+  },
+  {
+    "id": "GO-02",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "go",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Go: Avoid default `http.Get`/`http.Post` without an explicit `http.Client{Timeout: ...}",
+    "fix": "Reuse a bounded `&http.Client{Timeout: 10 * time.Second}` and pass a `context.WithTimeout`.",
+    "examples": null
+  },
+  {
+    "id": "GO-03",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "go",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Go: Preallocate slices and avoid `fmt.Sprintf`/`+` string building inside loops",
+    "fix": "Preallocate slices via `make([]T, 0, len(in))` and use `strings.Builder` in hot loops.",
+    "examples": null
+  },
+  {
+    "id": "CPP-01",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "cpp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "C++: Replace `std::endl` with `'\\n'` inside output loops",
+    "fix": "Use `'\\n'` and flush explicitly only at buffer boundaries.",
+    "examples": null
+  },
+  {
+    "id": "CPP-02",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "cpp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "C++: Pass STL containers (`std::string`, `std::vector`, `std::map`) by `const &",
+    "fix": "Accept `const std::string&`, `std::string_view`, `const std::vector&`, or `std::span`.",
+    "examples": null
+  },
+  {
+    "id": "CPP-03",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "c, cpp",
+    "stage": "approved",
+    "severity": "major",
+    "title": "C/C++: Prefer RAII smart pointers over unmanaged `new` / `malloc",
+    "fix": "Use stack allocation, `std::unique_ptr` / `std::vector`, or match every `malloc` with `free`.",
+    "examples": null
+  },
+  {
+    "id": "CPP-04",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "c, cpp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "C/C++: Avoid `pow(x, 2)` and `std::regex` construction inside hot loops",
+    "fix": "Replace `pow(x, 2)` with `x * x` and hoist `static const std::regex` outside loops.",
+    "examples": null
+  },
+  {
+    "id": "RB-01",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "ruby",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Ruby: Avoid ActiveRecord queries inside `.each`/`.map` loops",
+    "fix": "Eager-load associations with `.includes(...)` / `.preload(...)` or batch `.where(id: ids)`.",
+    "examples": null
+  },
+  {
+    "id": "RB-02",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "ruby",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Ruby: Replace unbounded `.all.each` with `find_each` batched streaming",
+    "fix": "Use `.find_each(batch_size: 500)` / `.in_batches` with explicit `.select(...)`.",
+    "examples": null
+  },
+  {
+    "id": "RB-03",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "ruby",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Ruby: Pass a block to `File.open(...) { \\|f\\| ... }` so descriptors close deterministically",
+    "fix": "Use block-scoped `File.open(path) do \\|f\\| ... end` or `File.read`.",
+    "examples": null
+  },
+  {
+    "id": "RB-04",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "ruby",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Ruby: Avoid `+=` string concatenation inside loops",
+    "fix": "Use in-place `<<` or collect parts into an Array and call `.join`.",
+    "examples": null
+  },
+  {
+    "id": "CALLGRAPH-N1",
+    "family": "CAST Highlight Green Impact & Engineering Patterns",
+    "language": "java, python, javascript, typescript, php, csharp, go, ruby, kotlin, dart, rust",
+    "stage": "approved",
+    "severity": "critical",
+    "title": "Cross-File N+1: Loop invokes helper function performing DB/HTTP/AI I/O in another file",
+    "fix": "Refactor helper into a batch API or pre-fetch required records once outside the loop.",
+    "examples": null
+  },
+  {
+    "id": "GSF-01",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "javascript, typescript, python, java",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Use asynchronous I/O and sleep instead of blocking synchronous calls",
+    "fix": "Use async non-blocking APIs (`fs.promises.readFile`, `asyncio.sleep`, non-blocking reactive I/O).",
+    "examples": null
+  },
+  {
+    "id": "GSF-02",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "html, javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Defer offscreen images using loading=\"lazy\"",
+    "fix": "Add `loading=\"lazy\"` (and `decoding=\"async\"`) to below-the-fold  elements.",
+    "examples": null
+  },
+  {
+    "id": "GSF-03",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "html, css, javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Deprecate animated GIFs in favor of video or WebP/AVIF",
+    "fix": "Replace `.gif` assets with muted looping WebM/MP4 `` or animated `.webp`/`.avif`.",
+    "examples": null
+  },
+  {
+    "id": "GSF-04",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "html",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid excessive DOM size and deep element nesting",
+    "fix": "Flatten unnecessary wrapper elements and paginate or virtualize large lists.",
+    "examples": null
+  },
+  {
+    "id": "GSF-05",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "html",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Defer non-critical render-blocking  tags",
+    "fix": "Add `defer`, `async`, or `type=\"module\"` to external `` elements.",
+    "examples": null
+  },
+  {
+    "id": "GSF-06",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "kubernetes",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Right-size Kubernetes container CPU/memory requests and limits",
+    "fix": "Define explicit `resources.requests` and `resources.limits` for CPU and memory on every container.",
+    "examples": null
+  },
+  {
+    "id": "GSF-07",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "python, javascript, typescript, java, rust",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Avoid calling AI/LLM inference APIs inside loops",
+    "fix": "Batch inputs into consolidated prompts, cache identical queries, or use lightweight local rules/models first.",
+    "examples": null
+  },
+  {
+    "id": "GSF-08",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "html, javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid heavy third-party analytics and tracking scripts",
+    "fix": "Remove unnecessary tracking SDKs or replace with minimal privacy-friendly server-side metrics.",
+    "examples": null
+  },
+  {
+    "id": "GSF-09",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "java, python, javascript, typescript, php, csharp, go, ruby, kotlin, swift, dart, rust",
+    "stage": "in-progress",
+    "severity": "info",
+    "title": "Remove unused private/internal functions (dead code bloat)",
+    "fix": "Remove the dead helper function or wire it cleanly where needed.",
+    "examples": null
+  },
+  {
+    "id": "CI-01",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "kubernetes",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "CI Workflow: Set `concurrency: cancel-in-progress: true",
+    "fix": "Add `concurrency: { group: ..., cancel-in-progress: true }` or GitLab `interruptible: true`.",
+    "examples": null
+  },
+  {
+    "id": "CI-02",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "kubernetes",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "CI Workflow: Cache language toolchains and dependencies",
+    "fix": "Enable `cache:` on `actions/setup-*`, `actions/cache`, or `Swatinem/rust-cache`.",
+    "examples": null
+  },
+  {
+    "id": "HELM-01",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "kubernetes",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Helm Chart: Bound static `replicaCount` and enable autoscaling/limits",
+    "fix": "Set minimal `replicaCount`, enable `autoscaling.enabled: true`, and define `resources.limits`.",
+    "examples": null
+  },
+  {
+    "id": "TF-01",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "terraform",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Terraform: Avoid oversized compute/DB instances or missing Spot/preemptible config",
+    "fix": "Rightsize to ARM64/Graviton (`t4g`/`m7g`/`c7g`) or enable Spot/preemptible capacity.",
+    "examples": null
+  },
+  {
+    "id": "TF-02",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "terraform",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Terraform: Add auto-shutdown schedule/TTL on non-production compute",
+    "fix": "Attach auto-stop schedules, scale-to-zero, or `count`/`for_each` toggles.",
+    "examples": null
+  },
+  {
+    "id": "TF-04",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "terraform",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Terraform: Upgrade legacy `gp2` EBS volumes to `gp3` and prefer clean cloud regions",
+    "fix": "Set `type = \"gp3\"` and move latency-tolerant workloads to low-carbon regions (`eu-north-1`, `eu-west-3`).",
+    "examples": null
+  },
+  {
+    "id": "AI-01",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "PyTorch AI: Set `num_workers > 0` and `pin_memory=True` on GPU `DataLoader",
+    "fix": "Pass `num_workers=4, pin_memory=True, persistent_workers=True` when feeding GPU training/eval loops.",
+    "examples": null
+  },
+  {
+    "id": "AI-02",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "python",
+    "stage": "approved",
+    "severity": "info",
+    "title": "PyTorch AI: Pass `set_to_none=True` in `optimizer.zero_grad()` and prefer mixed precision",
+    "fix": "Call `optimizer.zero_grad(set_to_none=True)` and wrap forward passes in `torch.amp.autocast(...)`.",
+    "examples": null
+  },
+  {
+    "id": "AI-03",
+    "family": "Green Software Foundation (GSF) Green Patterns & Green AI",
+    "language": "python, javascript, typescript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "LLM API: Always set explicit `max_tokens` / `max_new_tokens` budget on model generation",
+    "fix": "Always specify an explicit `max_tokens=...` / `max_new_tokens=...` ceiling matching downstream task needs.",
+    "examples": null
+  },
+  {
+    "id": "RGESN-4.2",
+    "family": "RGESN 2024 — General Framework for Ecodesign of Digital Services",
+    "language": "javascript, typescript, html",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid infinite scrolling; prefer explicit pagination",
+    "fix": "Use explicit pagination controls or a user-triggered 'Load more' button.",
+    "examples": null
+  },
+  {
+    "id": "RGESN-4.8",
+    "family": "RGESN 2024 — General Framework for Ecodesign of Digital Services",
+    "language": "html, css",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Limit downloaded web fonts and enforce font-display: swap",
+    "fix": "Limit custom font families, prefer system fonts or WOFF2 subsets, and include `font-display: swap`.",
+    "examples": null
+  },
+  {
+    "id": "RGESN-4.9",
+    "family": "RGESN 2024 — General Framework for Ecodesign of Digital Services",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Debounce server requests triggered by rapid user input events",
+    "fix": "Debounce or throttle user input callbacks (e.g. >= 250ms) before triggering network calls.",
+    "examples": null
+  },
+  {
+    "id": "RGESN-6.2",
+    "family": "RGESN 2024 — General Framework for Ecodesign of Digital Services",
+    "language": "javascript, typescript, python, java, php, csharp",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid disabling browser/proxy caching (no-store) on static responses",
+    "fix": "Set appropriate `Cache-Control: public, max-age=...` and `ETag` headers for static or semi-static responses.",
+    "examples": null
+  },
+  {
+    "id": "RGESN-7.2",
+    "family": "RGESN 2024 — General Framework for Ecodesign of Digital Services",
+    "language": "python, javascript, typescript, java, php, csharp, rust",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Enforce data retention / TTL expiration on cached and persisted items",
+    "fix": "Always specify an explicit expiration TTL (`ex=...`, `setex`, `EX`) when storing ephemeral/cache records.",
+    "examples": null
+  },
+  {
+    "id": "RGESN-9.6",
+    "family": "RGESN 2024 — General Framework for Ecodesign of Digital Services",
+    "language": "python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Use model quantization/compression when loading large pretrained ML models",
+    "fix": "Specify lower precision or quantization (`torch_dtype=torch.float16`/`bfloat16`, `load_in_8bit`, `load_in_4bit`, or ONNX quantization).",
+    "examples": null
+  },
+  {
+    "id": "TF-03",
+    "family": "RGESN 2024 — General Framework for Ecodesign of Digital Services",
+    "language": "terraform",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Terraform: Enforce lifecycle expiration / tiering on object storage buckets",
+    "fix": "Configure `lifecycle_rule` / `aws_s3_bucket_lifecycle_configuration` for object TTL expiration.",
+    "examples": null
+  },
+  {
+    "id": "GWF-01",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "css",
+    "stage": "approved",
+    "severity": "info",
+    "title": "Support system-first fonts and prefers-color-scheme in stylesheets",
+    "fix": "Include system font fallbacks, `font-display: swap`, and `@media (prefers-color-scheme: dark)` theming.",
+    "examples": null
+  },
+  {
+    "id": "GWF-02",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "css, html",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid CSS @import waterfalls and lazy-load embedded iframes",
+    "fix": "Bundle CSS or use `` instead of `@import`, and add `loading=\"lazy\"` to ``.",
+    "examples": null
+  },
+  {
+    "id": "GWF-03",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Avoid bloated legacy JS dependencies in package.json",
+    "fix": "Replace `moment` with `Intl.DateTimeFormat`/`dayjs`, `lodash` with native JS or `lodash-es`, and `request` with native `fetch`.",
+    "examples": null
+  },
+  {
+    "id": "WSG-2.9",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "html, javascript, typescript",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Web Media: Disable default `autoplay` and `preload=\"auto\"` on ``/",
+    "fix": "Remove `autoplay`, set `preload=\"none\"` (or `preload=\"metadata\"`), and let the user initiate playback.",
+    "examples": null
+  },
+  {
+    "id": "WSG-3.2",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "javascript, typescript",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Web JS/TS: Avoid synchronous `document.write()` and hot-loop `console.log` serialization",
+    "fix": "Use structured batch DOM templates (`DocumentFragment`) and strip debug logs from tight runtime loops.",
+    "examples": null
+  },
+  {
+    "id": "WSG-3.5",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "html",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "HTML: Third-party scripts must load async/defer and prefer self-hosted assets",
+    "fix": "Audit whether the external script is necessary, self-host critical static scripts, and add `async`/`defer`.",
+    "examples": null
+  },
+  {
+    "id": "WSG-3.9",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "html, css, javascript, typescript, xml",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Prune unreferenced static media, fonts, and large unused asset files",
+    "fix": "Delete orphaned static media assets or verify whether they are dynamically referenced and ignore intentionally if external.",
+    "examples": null
+  },
+  {
+    "id": "WSG-4.3",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "javascript, typescript, python",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Backend/API: Enable Brotli/Gzip response compression on Express/FastAPI HTTP servers",
+    "fix": "Mount `compression()` (Node/Express/Fastify) or `GZipMiddleware` (FastAPI/Starlette) before route handlers.",
+    "examples": null
+  },
+  {
+    "id": "GR491-API",
+    "family": "Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR",
+    "language": "javascript, typescript, python, rust, go",
+    "stage": "approved",
+    "severity": "major",
+    "title": "API/GraphQL: Restrict GraphQL query depth/complexity and disable production introspection",
+    "fix": "Attach query `depthLimit` / complexity validation rules, disable production introspection, and enable persisted queries.",
+    "examples": null
+  },
+  {
+    "id": "GMT-01",
+    "family": "Green Metrics Tool (Green Coding Solutions)",
+    "language": "dockerfile",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Dockerfile: pin base image tags, add HEALTHCHECK, and clean package caches",
+    "fix": "Pin immutable image tags, pass `--no-install-recommends` + clean `/var/lib/apt/lists/*`, and define a `HEALTHCHECK`.",
+    "examples": null
+  },
+  {
+    "id": "GMT-02",
+    "family": "Green Metrics Tool (Green Coding Solutions)",
+    "language": "kubernetes",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Container YAML: pin image tags and define healthcheck / memory limits",
+    "fix": "Pin container image versions, add `healthcheck` (with `start_period`/`interval`), and bound memory (`mem_limit` / `resources.limits`).",
+    "examples": null
+  },
+  {
+    "id": "GMT-03",
+    "family": "Green Metrics Tool (Green Coding Solutions)",
+    "language": "shell, python, java, rust, javascript, typescript, go, c, cpp, ruby",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Avoid tight sub-second busy-wait sleep loops",
+    "fix": "Use event-driven signals, condition variables, inotify/webhooks, or exponential backoff instead of busy-wait polling.",
+    "examples": null
+  },
+  {
+    "id": "GMT-04",
+    "family": "Green Metrics Tool (Green Coding Solutions)",
+    "language": "javascript, typescript, python, rust, go, ruby, php",
+    "stage": "in-progress",
+    "severity": "minor",
+    "title": "Remove orphan source module never imported across repository",
+    "fix": "Wire the module into an active entrypoint or delete the obsolete source file.",
+    "examples": null
+  },
+  {
+    "id": "CI-03",
+    "family": "Green Metrics Tool (Green Coding Solutions)",
+    "language": "kubernetes",
+    "stage": "approved",
+    "severity": "info",
+    "title": "CI Workflow: Exclude non-code docs with `paths-ignore",
+    "fix": "Add `paths-ignore: ['**.md', 'docs/**']` on push/PR triggers or reduce cron frequency.",
+    "examples": null
+  },
+  {
+    "id": "AWS-SUS02-K8S",
+    "family": "AWS Well-Architected Sustainability Pillar & Checkov IaC",
+    "language": "kubernetes",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Kubernetes: High-replica workloads should enable HPA/KEDA autoscaling and ARM64 scheduling",
+    "fix": "Add a companion `HorizontalPodAutoscaler` / KEDA `ScaledObject` and `kubernetes.io/arch: arm64` support.",
+    "examples": null
+  },
+  {
+    "id": "AWS-SUS03-ARM",
+    "family": "AWS Well-Architected Sustainability Pillar & Checkov IaC",
+    "language": "terraform",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Terraform: Prefer `arm64` / Graviton (`t4g`, `m7g`, `c7g`, `architectures = [\"arm64\"]`) compute",
+    "fix": "Set `architectures = [\"arm64\"]` on Lambda/ECS tasks and select `t4g`/`m7g`/`c7g` EKS node instance types.",
+    "examples": null
+  },
+  {
+    "id": "AWS-SUS04-LOGS",
+    "family": "AWS Well-Architected Sustainability Pillar & Checkov IaC",
+    "language": "terraform",
+    "stage": "approved",
+    "severity": "major",
+    "title": "Terraform: Enforce finite `retention_in_days` on CloudWatch Log Groups (avoid infinite storage)",
+    "fix": "Set an explicit bounded lifecycle such as `retention_in_days = 30` or `90` on `aws_cloudwatch_log_group`.",
+    "examples": null
+  },
+  {
+    "id": "AWS-SUS04-NET",
+    "family": "AWS Well-Architected Sustainability Pillar & Checkov IaC",
+    "language": "terraform",
+    "stage": "approved",
+    "severity": "minor",
+    "title": "Terraform: Pair VPC NAT Gateways with S3/DynamoDB Gateway Endpoints to cut routing energy",
+    "fix": "Provision zero-cost `aws_vpc_endpoint` (Gateway type for `s3`/`dynamodb`) alongside NAT Gateways or consolidate non-prod NATs.",
+    "examples": null
+  }
+]

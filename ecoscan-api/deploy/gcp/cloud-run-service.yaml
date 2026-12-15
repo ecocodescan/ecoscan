@@ -1,0 +1,98 @@
+# Historical provider example. See deploy/kubernetes for the managed TLS profile.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ecoscan-api
+  annotations:
+    run.googleapis.com/ingress: internal-and-cloud-load-balancing
+    run.googleapis.com/launch-stage: GA
+    run.googleapis.com/binary-authorization: default
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "2"
+        autoscaling.knative.dev/maxScale: "200"
+        run.googleapis.com/cloudsql-instances: "${GCP_PROJECT_ID}:${GCP_REGION}:ecoscan-pg17-prod"
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      containerConcurrency: 250
+      timeoutSeconds: 60
+      serviceAccountName: "ecoscan-api-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+      containers:
+        - image: "REGION-docker.pkg.dev/${GCP_PROJECT_ID}/ecoscan/ecoscan-api:latest"
+          ports:
+            - name: h2c
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          env:
+            - name: APP_ENV
+              value: production
+            - name: PORT
+              value: "8080"
+            - name: HTTPS_ENABLED
+              value: "false"
+            - name: HTTP_REDIRECT_PORT
+              value: "0"
+            - name: AUTH_MODE
+              value: enforced
+            - name: LOG_FORMAT
+              value: gcp
+            - name: SEED_DEMO_DATA
+              value: "false"
+            - name: RUN_MIGRATIONS
+              value: "false"
+            - name: DB_SSL_MODE
+              value: verify-full
+            - name: COOKIE_SAMESITE
+              value: none
+            - name: COOKIE_SECURE
+              value: "true"
+            - name: DB_MAX_CONNECTIONS
+              value: "30"
+            - name: GCP_PROJECT_ID
+              value: "${GCP_PROJECT_ID}"
+            - name: GCP_DEFAULT_REGION
+              value: "europe-west2"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ecoscan-database-url
+                  key: latest
+            - name: READ_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ecoscan-read-database-url
+                  key: latest
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ecoscan-jwt-secret
+                  key: latest
+            - name: ECOSCAN_INGEST_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ecoscan-ingest-api-key
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 10

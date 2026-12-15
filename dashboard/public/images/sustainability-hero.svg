@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00331B" />
+      <stop offset="55%" stop-color="#004526" />
+      <stop offset="100%" stop-color="#1B5E3A" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#92D5A8" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#C1FFD3" stop-opacity="0.06" />
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#92D5A8" />
+      <stop offset="100%" stop-color="#C1FFD3" />
+    </linearGradient>
+  </defs>
+  <rect width="640" height="320" rx="16" fill="url(#bg)" />
+  <circle cx="560" cy="40" r="110" fill="#92D5A8" fill-opacity="0.08" stroke="#C1FFD3" stroke-opacity="0.2" />
+  <circle cx="80" cy="280" r="90" fill="#C1FFD3" fill-opacity="0.06" stroke="#92D5A8" stroke-opacity="0.16" />
+  <!-- Grid Lines -->
+  <g stroke="#92D5A8" stroke-opacity="0.16" stroke-dasharray="4 4">
+    <line x1="48" y1="80" x2="592" y2="80" />
+    <line x1="48" y1="140" x2="592" y2="140" />
+    <line x1="48" y1="200" x2="592" y2="200" />
+    <line x1="48" y1="260" x2="592" y2="260" />
+  </g>
+  <!-- Telemetry Card Overlay -->
+  <rect x="40" y="40" width="240" height="106" rx="12" fill="url(#cardGrad)" stroke="#C1FFD3" stroke-opacity="0.32" />
+  <text x="60" y="70" fill="#C1FFD3" font-family="sans-serif" font-size="12" font-weight="600" letter-spacing="0.6">ISO/IEC 21031 · SCI</text>
+  <text x="60" y="106" fill="#FFFFFF" font-family="sans-serif" font-size="30" font-weight="700">1.18 g/1k</text>
+  <rect x="60" y="118" width="110" height="16" rx="8" fill="#C8F3CE" fill-opacity="0.22" />
+  <text x="70" y="130" fill="#C1FFD3" font-family="sans-serif" font-size="10" font-weight="700">-18.4% CARBON</text>
+
+  <!-- Right Eco-Score Badge -->
+  <rect x="380" y="40" width="220" height="84" rx="12" fill="url(#cardGrad)" stroke="#C1FFD3" stroke-opacity="0.32" />
+  <text x="400" y="68" fill="#C1FFD3" font-family="sans-serif" font-size="12" font-weight="600">FLEET ECO-SCORE</text>
+  <text x="400" y="102" fill="#FFFFFF" font-family="sans-serif" font-size="28" font-weight="700">86.4 / 100</text>
+  <rect x="538" y="78" width="44" height="24" rx="12" fill="#B9F079" />
+  <text x="560" y="94" text-anchor="middle" fill="#1E3700" font-family="sans-serif" font-size="12" font-weight="700">A</text>
+
+  <!-- Botanical Bar & Line Chart -->
+  <g fill="#92D5A8" fill-opacity="0.26">
+    <rect x="86" y="210" width="32" height="50" rx="4" />
+    <rect x="166" y="192" width="32" height="68" rx="4" />
+    <rect x="246" y="176" width="32" height="84" rx="4" />
+    <rect x="326" y="158" width="32" height="102" rx="4" />
+    <rect x="406" y="140" width="32" height="120" rx="4" />
+    <rect x="486" y="124" width="32" height="136" rx="4" />
+  </g>
+  <polyline points="102,208 182,190 262,174 342,154 422,136 502,118 572,102" stroke="url(#lineGrad)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <g fill="#004526" stroke="#C1FFD3" stroke-width="3">
+    <circle cx="102" cy="208" r="6" />
+    <circle cx="182" cy="190" r="6" />
+    <circle cx="262" cy="174" r="6" />
+    <circle cx="342" cy="154" r="6" />
+    <circle cx="422" cy="136" r="6" />
+    <circle cx="502" cy="118" r="6" />
+    <circle cx="572" cy="102" r="6" />
+  </g>
+</svg>

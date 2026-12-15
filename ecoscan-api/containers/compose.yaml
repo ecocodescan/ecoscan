@@ -1,0 +1,118 @@
+# Isolated Docker / Podman Compose stack for EcoScan Enterprise API
+# Starts a fresh blank PostgreSQL 19 DB with TLS 1.3, applies Liquibase schema DDL,
+# and starts ecoscan-api over Strict TLS 1.3 + Post-Quantum X25519MLKEM768 + JWT auth.
+
+name: ecoscan-api
+
+networks:
+  ecoscan-net:
+    driver: bridge
+
+volumes:
+  ecoscan-pg-data:
+
+services:
+  ecoscan-db:
+    image: docker.io/library/postgres:19-alpine
+    container_name: ecoscan-api-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ecoscan}
+      POSTGRES_USER: ${POSTGRES_USER:-ecoscan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via environment or install.sh}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - ecoscan-pg-data:/var/lib/postgresql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./db/ssl-entrypoint.sh:/etc/postgresql/ssl-entrypoint.sh:ro
+      - ${ECOSCAN_CERTS_DIR:-../../.ecoscan-certs}/ca/ecoscan-root-ca.crt:/etc/postgresql/certs-src/ca/ecoscan-root-ca.crt:ro
+      - ${ECOSCAN_CERTS_DIR:-../../.ecoscan-certs}/db/server.crt:/etc/postgresql/certs-src/db/server.crt:ro
+      - ${ECOSCAN_CERTS_DIR:-../../.ecoscan-certs}/db/server.key:/etc/postgresql/certs-src/db/server.key:ro
+    entrypoint: ["sh", "/etc/postgresql/ssl-entrypoint.sh"]
+    networks:
+      - ecoscan-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ecoscan} -d ${POSTGRES_DB:-ecoscan}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  ecoscan-liquibase:
+    build:
+      context: ../../ecoscan-liquibase
+      dockerfile: Dockerfile
+    image: ${ECOSCAN_LIQUIBASE_IMAGE:-localhost/ecoscan-liquibase:latest}
+    container_name: ecoscan-api-liquibase
+    depends_on:
+      ecoscan-db:
+        condition: service_healthy
+    environment:
+      DB_HOST: ecoscan-db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-ecoscan}
+      DB_USER: ${POSTGRES_USER:-ecoscan}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD via environment or install.sh}
+      DB_SSL_MODE: verify-full
+      DB_SSL_ROOT_CERT: /etc/ecoscan-certs/ca/ecoscan-root-ca.crt
+      ECOSCAN_LIQUIBASE_COMMAND: ${ECOSCAN_LIQUIBASE_COMMAND:-update}
+    volumes:
+      - ${ECOSCAN_CERTS_DIR:-../../.ecoscan-certs}/ca/ecoscan-root-ca.crt:/etc/ecoscan-certs/ca/ecoscan-root-ca.crt:ro
+    networks:
+      - ecoscan-net
+
+  ecoscan-api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: localhost/ecoscan-api:latest
+    container_name: ecoscan-api
+    depends_on:
+      ecoscan-db:
+        condition: service_healthy
+      ecoscan-liquibase:
+        condition: service_completed_successfully
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      PORT: "8443"
+      HTTP_REDIRECT_PORT: "8080"
+      HTTPS_ENABLED: "true"
+      TLS_STRICT_PQC: "true"
+      TLS_AUTO_GENERATE: "false"
+      TLS_CERT_PATH: /etc/ecoscan-certs/api/server.crt
+      TLS_KEY_PATH: /etc/ecoscan-certs/api/server.key
+      TLS_CA_PATH: /etc/ecoscan-certs/ca/ecoscan-root-ca.crt
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-ecoscan}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@ecoscan-db:5432/${POSTGRES_DB:-ecoscan}"
+      DB_SSL_MODE: verify-full
+      DB_SSL_ROOT_CERT: /etc/ecoscan-certs/ca/ecoscan-root-ca.crt
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-40}
+      RUN_MIGRATIONS: "false"
+      SEED_DEMO_DATA: "false"
+      DEFAULT_ORG_SLUG: ${ECOSCAN_ORG:-acme}
+      AUTH_MODE: ${AUTH_MODE:-enforced}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET via environment or install.sh}
+      INGEST_QUEUE_CAPACITY: ${INGEST_QUEUE_CAPACITY:-256}
+      RATE_LIMIT_RPS: ${RATE_LIMIT_RPS:-2000}
+      JWT_PREVIOUS_SECRET: ${JWT_PREVIOUS_SECRET:-}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-900}
+      REFRESH_TTL_DAYS: ${REFRESH_TTL_DAYS:-30}
+      COOKIE_SAMESITE: ${COOKIE_SAMESITE:-lax}
+      COOKIE_SECURE: "true"
+      ECOSCAN_INGEST_API_KEY: ${ECOSCAN_INGEST_API_KEY:-}
+      LOG_FORMAT: ${LOG_FORMAT:-gcp}
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-ecoscan-enterprise-local}
+      GCP_DEFAULT_REGION: ${GCP_DEFAULT_REGION:-europe-west2}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://localhost:5173,https://localhost:4173,https://localhost:8443,https://127.0.0.1:5173,https://127.0.0.1:4173,https://127.0.0.1:8443,https://ecoscan-frontend:8443}
+    volumes:
+      - ${ECOSCAN_CERTS_DIR:-../../.ecoscan-certs}/ca/ecoscan-root-ca.crt:/etc/ecoscan-certs/ca/ecoscan-root-ca.crt:ro
+      - ${ECOSCAN_CERTS_DIR:-../../.ecoscan-certs}/api/server.crt:/etc/ecoscan-certs/api/server.crt:ro
+      - ${ECOSCAN_CERTS_DIR:-../../.ecoscan-certs}/api/server.key:/etc/ecoscan-certs/api/server.key:ro
+    ports:
+      - "127.0.0.1:${API_HTTP_PORT:-8081}:8080"
+      - "127.0.0.1:${API_HTTPS_PORT:-8444}:8443"
+    networks:
+      - ecoscan-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent --cacert /etc/ecoscan-certs/ca/ecoscan-root-ca.crt https://127.0.0.1:8443/readyz >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15

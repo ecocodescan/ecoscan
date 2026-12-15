@@ -1,0 +1,17 @@
+- id: ecoscan-staged
+  name: EcoScan Staged Sustainability Gate
+  description: Scan staged git files against EcoScan sustainability & carbon rules before commit.
+  entry: ecoscan scan --staged --max-critical 0 --no-history
+  language: system
+  pass_filenames: false
+  always_run: false
+  stages: [pre-commit]
+
+- id: ecoscan-fix
+  name: EcoScan Deterministic Auto-Fix
+  description: Apply safe deterministic sustainability auto-fixes to staged files.
+  entry: ecoscan fix --staged
+  language: system
+  pass_filenames: false
+  always_run: false
+  stages: [pre-commit]

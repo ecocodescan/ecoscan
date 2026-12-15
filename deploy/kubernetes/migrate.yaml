@@ -1,0 +1,29 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ecoscan-migrate-006
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels: {app: ecoscan-migrate}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: migrate
+          image: registry.example.invalid/ecoscan-liquibase:1
+          envFrom:
+            - secretRef: {name: ecoscan-migrator}
+          env:
+            - {name: DB_SSL_MODE, value: verify-full}
+            - {name: DB_SSL_ROOT_CERT, value: /etc/database/ca.crt}
+          volumeMounts:
+            - {name: database-trust, mountPath: /etc/database, readOnly: true}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 1Gi}
+      volumes:
+        - name: database-trust
+          configMap: {name: ecoscan-db-ca}

@@ -1,0 +1,71 @@
+# Root EcoScan Workspace Git Exclusions (safe to commit to Git)
+
+# Generated TLS CA keys, leaf certificates & PQC keypairs
+.ecoscan-certs/
+**/.ecoscan-certs/
+certs/
+**/certs/
+!dashboard/scripts/certs/
+!dashboard/scripts/certs/**
+*.key
+*.pem
+*.crt
+*.srl
+
+# Runtime secrets & environment overrides
+.env
+**/.env
+.env.*
+!**/.env.example
+!/dashboard/.env.development
+!/dashboard/.env.production
+!/dashboard/.env.test
+*.local
+
+# Centralized runtime & container logs (keep folder structure via .gitkeep)
+logs/*.log
+logs/**/*.log
+logs/.pids/
+
+# Build caches, virtualenvs & dependencies
+target/
+**/target/
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.venv*
+**/.venv*
+.hypothesis/
+
+# Test & scan outputs
+playwright/reports/
+playwright/test-results/
+playwright/.cache/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+schemathesis-report*
+
+# OS & Editor artifacts
+.DS_Store
+**/.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Private operator inventory, cloud CLIs, database exports and generated reports
+*.local.md
+*.p12
+*.pfx
+*.dump
+*.sql.gz
+.pgpass
+.wrangler/
+.railway/
+.dev.vars*
+*.tsbuildinfo
+*.log
+logs/
+backups/

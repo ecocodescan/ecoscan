@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - services.yaml
+  - api.yaml
+  - dashboard.yaml
+  - policy.yaml
+  - partitions.yaml
+  - scaling.yaml

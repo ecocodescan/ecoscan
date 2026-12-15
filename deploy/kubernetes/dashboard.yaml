@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecoscan-frontend
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: ecoscan-frontend}
+  template:
+    metadata:
+      labels: {app: ecoscan-frontend}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        fsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: frontend
+          image: registry.example.invalid/ecoscan-frontend:1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          ports:
+            - {name: https, containerPort: 8443}
+          env:
+            - {name: VITE_DATA_MODE, value: api}
+            - {name: VITE_API_BASE_URL, value: "/"}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            exec:
+              command: [curl, -fsS, --max-time, "3", --cacert, /etc/ecoscan-certs/ca/ecoscan-root-ca.crt, --resolve, "ecoscan-frontend:8443:127.0.0.1", "https://ecoscan-frontend:8443/readyz"]
+            periodSeconds: 10
+            timeoutSeconds: 4
+          livenessProbe:
+            tcpSocket: {port: https}
+            initialDelaySeconds: 20
+          volumeMounts:
+            - {name: runtime, mountPath: /tmp}
+            - {name: scratch, mountPath: /var/cache/nginx}
+            - {name: tls-runtime, mountPath: /etc/nginx/certs}
+            - {name: credentials, mountPath: /etc/ecoscan-certs/web, readOnly: true}
+            - {name: trust, mountPath: /etc/ecoscan-certs/ca, readOnly: true}
+      volumes:
+        - name: runtime
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+        - name: scratch
+          emptyDir: {sizeLimit: 128Mi}
+        - name: tls-runtime
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: credentials
+          secret:
+            secretName: ecoscan-frontend-tls
+            defaultMode: 288
+            items:
+              - {key: tls.crt, path: server.crt}
+              - {key: tls.key, path: server.key}
+        - name: trust
+          configMap: {name: ecoscan-ca}

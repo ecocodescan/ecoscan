@@ -1,0 +1,10 @@
+node_modules/
+dist/
+certs/
+coverage/
+pacts/
+playwright/reports/
+playwright/test-results/
+playwright/.cache/
+*.min.js
+*.min.css

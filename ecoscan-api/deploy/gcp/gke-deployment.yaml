@@ -1,0 +1,178 @@
+# Historical provider example. See deploy/kubernetes for the managed TLS profile.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecoscan-api
+  namespace: ecoscan-prod
+  labels:
+    app.kubernetes.io/name: ecoscan-api
+    app.kubernetes.io/part-of: ecoscan-enterprise
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ecoscan-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ecoscan-api
+    spec:
+      serviceAccountName: ecoscan-api-wi-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: ecoscan-api
+          image: REGION-docker.pkg.dev/PROJECT_ID/ecoscan/ecoscan-api:latest
+          ports:
+            - name: https
+              containerPort: 8443
+            - name: http-redirect
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: APP_ENV
+              value: production
+            - name: PORT
+              value: "8443"
+            - name: HTTP_REDIRECT_PORT
+              value: "8080"
+            - name: HTTPS_ENABLED
+              value: "true"
+            - name: TLS_STRICT_PQC
+              value: "true"
+            - name: TLS_AUTO_GENERATE
+              value: "false"
+            - name: TLS_CERT_PATH
+              value: /etc/ecoscan-certs/tls.crt
+            - name: TLS_KEY_PATH
+              value: /etc/ecoscan-certs/tls.key
+            - name: AUTH_MODE
+              value: enforced
+            - name: LOG_FORMAT
+              value: gcp
+            - name: SEED_DEMO_DATA
+              value: "false"
+            - name: RUN_MIGRATIONS
+              value: "false"
+            - name: DB_SSL_MODE
+              value: verify-full
+            - name: COOKIE_SAMESITE
+              value: none
+            - name: COOKIE_SECURE
+              value: "true"
+            - name: DB_MAX_CONNECTIONS
+              value: "35"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ecoscan-api-secrets
+                  key: database-url
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ecoscan-api-secrets
+                  key: jwt-secret
+          volumeMounts:
+            - name: tls-certs
+              mountPath: /etc/ecoscan-certs
+              readOnly: true
+            - name: tmp-scratch
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8443
+              scheme: HTTPS
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8443
+              scheme: HTTPS
+            initialDelaySeconds: 5
+            periodSeconds: 10
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.3-alpine
+          args:
+            - "--structured-logs"
+            - "--port=5432"
+            - "--private-ip"
+            - "PROJECT_ID:europe-west2:ecoscan-pg17-prod"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+      volumes:
+        - name: tls-certs
+          secret:
+            secretName: ecoscan-api-pqc-tls
+        - name: tmp-scratch
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecoscan-api
+  namespace: ecoscan-prod
+spec:
+  selector:
+    app.kubernetes.io/name: ecoscan-api
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8443
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ecoscan-api-hpa
+  namespace: ecoscan-prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ecoscan-api
+  minReplicas: 4
+  maxReplicas: 100
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 65
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ecoscan-api-pdb
+  namespace: ecoscan-prod
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ecoscan-api

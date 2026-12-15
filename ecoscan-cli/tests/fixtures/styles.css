@@ -1,0 +1,12 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter");
+
+@font-face {
+  font-family: "BrandSans";
+  src: url("/fonts/brand.woff2") format("woff2");
+}
+
+body {
+  color: #1f2937;
+  background-image: url("/assets/spinner.gif");
+  font-family: BrandSans;
+}

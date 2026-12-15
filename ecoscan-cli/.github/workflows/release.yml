@@ -1,0 +1,85 @@
+name: Release Native Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            target: aarch64-apple-darwin
+            ext: tar.gz
+          - os: macos-26-intel
+            target: x86_64-apple-darwin
+            ext: tar.gz
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            ext: tar.gz
+            use_musl: true
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            ext: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: zip
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install musl tools on Linux
+        if: matrix.use_musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package archive & SHA-256
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME:-v0.0.1}"
+          STAGE="ecoscan-${TAG}-${{ matrix.target }}"
+          mkdir -p "$STAGE"
+          if [[ "${{ matrix.ext }}" == "zip" ]]; then
+            cp "target/${{ matrix.target }}/release/ecoscan.exe" "$STAGE/"
+            cp README.md RULEBOOK.md LICENSE* "$STAGE/" 2>/dev/null || true
+            7z a -tzip "${STAGE}.zip" "$STAGE"
+            sha256sum "${STAGE}.zip" > "${STAGE}.zip.sha256"
+          else
+            cp "target/${{ matrix.target }}/release/ecoscan" "$STAGE/"
+            cp README.md RULEBOOK.md LICENSE* "$STAGE/" 2>/dev/null || true
+            tar -czf "${STAGE}.tar.gz" "$STAGE"
+            shasum -a 256 "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256" 2>/dev/null || sha256sum "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256"
+          fi
+
+      - name: Upload release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3.0.6
+        with:
+          files: |
+            ecoscan-*.tar.gz
+            ecoscan-*.tar.gz.sha256
+            ecoscan-*.zip
+            ecoscan-*.zip.sha256

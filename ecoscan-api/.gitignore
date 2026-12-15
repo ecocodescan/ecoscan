@@ -1,0 +1,24 @@
+# Build artifacts
+/target/
+**/*.rs.bk
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Generated TLS keys & local runtime certs
+/certs/
+.ecoscan-certs/
+*.key
+*.pem
+*.crt
+*.srl
+
+# Logs & fuzzing / test artifacts
+logs/
+*.log
+/.venv*/
+/.hypothesis/
+/schemathesis-report*
+/.DS_Store

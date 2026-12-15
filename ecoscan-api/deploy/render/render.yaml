@@ -1,0 +1,62 @@
+# Import from the repository root using this Blueprint path.
+services:
+  - type: web
+    name: ecoscan-api-pilot
+    runtime: docker
+    rootDir: ecoscan-api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    branch: main
+    autoDeployTrigger: "off"
+    region: frankfurt
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "10000"
+      - key: RENDER_MANAGED_INGRESS
+        value: "true"
+      - key: HTTP_REDIRECT_PORT
+        value: "0"
+      - key: HTTPS_ENABLED
+        value: "false"
+      - key: TLS_AUTO_GENERATE
+        value: "false"
+      - key: TLS_STRICT_PQC
+        value: "false"
+      - key: AUTH_MODE
+        value: enforced
+      - key: SEED_DEMO_DATA
+        value: "false"
+      - key: RUN_MIGRATIONS
+        value: "false"
+      - key: DB_SSL_MODE
+        value: verify-full
+      - key: DB_MIN_CONNECTIONS
+        value: "0"
+      - key: DB_MAX_CONNECTIONS
+        value: "5"
+      - key: DB_ACQUIRE_TIMEOUT_MS
+        value: "15000"
+      - key: INGEST_QUEUE_CAPACITY
+        value: "32"
+      - key: COOKIE_SAMESITE
+        value: lax
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ISSUER
+        sync: false
+      - key: JWT_AUDIENCE
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: ECOSCAN_ORIGIN_TOKEN
+        sync: false

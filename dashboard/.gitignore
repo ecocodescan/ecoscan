@@ -1,0 +1,48 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Generated local Self-Certified Root CA & Server TLS private keys/certs (runtime only)
+/certs/
+.ecoscan-certs/
+*.key
+*.pem
+*.crt
+*.srl
+
+# Environment files & runtime secrets (keep tracked templates: .env.example, .env.development, .env.production, .env.test)
+.env
+.env.local
+.env.*.local
+containers/e2e/.env
+
+# Test coverage, contract outputs & logs
+coverage/
+pacts/*.json
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Playwright outputs kept strictly inside playwright/
+playwright/.cache/
+playwright/reports/
+playwright/test-results/
+playwright/blob-report/
+playwright/**/screenshots/
+
+# TypeScript build caches
+*.tsbuildinfo
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+/reports/

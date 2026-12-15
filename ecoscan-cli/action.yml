@@ -1,0 +1,182 @@
+name: "EcoScan Sustainability & Carbon Gate"
+description: "Run EcoScan static sustainability analysis, ISO 21031 SCI carbon estimation, quality gates, SARIF, HTML trends, and PR summaries."
+branding:
+  icon: "zap"
+  color: "green"
+
+inputs:
+  path:
+    description: "Target repository or directory to scan"
+    required: false
+    default: "."
+  diff-mode:
+    description: "Scan scope: full | changed | staged | since"
+    required: false
+    default: "full"
+  since-ref:
+    description: "Git ref for diff-mode=since (e.g. origin/main)"
+    required: false
+    default: "HEAD~1"
+  profile:
+    description: "Carbon/deployment profile preset (onprem, aws-us-east-1, aws-eu-west-3, aws-eu-north-1, aws-ap-south-1, gcp-europe-north1, azure-eastus)"
+    required: false
+    default: "aws-us-east-1"
+  org:
+    description: "Organization name for multi-tenant sustainability attribution"
+    required: false
+    default: ""
+  team:
+    description: "Team name for multi-tenant sustainability attribution"
+    required: false
+    default: ""
+  service:
+    description: "Service name for multi-tenant sustainability attribution"
+    required: false
+    default: ""
+  environment:
+    description: "Target environment (prod, staging, ci, dev)"
+    required: false
+    default: "ci"
+  max-critical:
+    description: "Fail Quality Gate if CRITICAL issues exceed this count"
+    required: false
+    default: ""
+  max-high:
+    description: "Fail Quality Gate if HIGH (Major) issues exceed this count"
+    required: false
+    default: ""
+  max-medium:
+    description: "Fail Quality Gate if MEDIUM (Minor) issues exceed this count"
+    required: false
+    default: ""
+  max-low:
+    description: "Fail Quality Gate if LOW (Info) issues exceed this count"
+    required: false
+    default: ""
+  max-total:
+    description: "Fail Quality Gate if total issues exceed this count"
+    required: false
+    default: ""
+  max-per-rule:
+    description: "Fail Quality Gate if any single rule ID exceeds this count"
+    required: false
+    default: ""
+  max-rule:
+    description: "Comma-separated per-rule caps (e.g. CAST-06=0,GCI74=2)"
+    required: false
+    default: ""
+  min-score:
+    description: "Sustainability SLO: minimum Eco-Health Score (0-100)"
+    required: false
+    default: ""
+  max-sci:
+    description: "Sustainability SLO: maximum ISO 21031 SCI (gCO2eq / 1k requests)"
+    required: false
+    default: ""
+  fail-on-regression:
+    description: "Fail Quality Gate if score regresses or new issues appear vs prior baseline/history"
+    required: false
+    default: "false"
+  baseline:
+    description: "Optional baseline JSON file path for regression diffing"
+    required: false
+    default: ""
+  html-file:
+    description: "Output path for standalone interactive HTML report (with SVG trend charts)"
+    required: false
+    default: "ecoscan-report.html"
+  sarif-file:
+    description: "Output path for SARIF v2.1.0 report"
+    required: false
+    default: "ecoscan.sarif"
+  markdown-file:
+    description: "Output path for Markdown PR bot summary"
+    required: false
+    default: "ecoscan-pr-summary.md"
+
+outputs:
+  markdown-file:
+    description: "Generated Markdown summary path"
+    value: ${{ steps.run-ecoscan.outputs.markdown-file }}
+  html-file:
+    description: "Generated HTML report path"
+    value: ${{ steps.run-ecoscan.outputs.html-file }}
+  sarif-file:
+    description: "Generated SARIF report path"
+    value: ${{ steps.run-ecoscan.outputs.sarif-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Ensure ecoscan binary is available
+      shell: bash
+      run: |
+        if command -v ecoscan >/dev/null 2>&1; then
+          echo "Using pre-installed ecoscan: $(ecoscan --version)"
+        elif [ -f "${{ github.action_path }}/target/release/ecoscan" ]; then
+          echo "${{ github.action_path }}/target/release" >> "$GITHUB_PATH"
+        elif [ -f "${{ github.action_path }}/Cargo.toml" ]; then
+          cargo build --release --manifest-path "${{ github.action_path }}/Cargo.toml" --locked
+          echo "${{ github.action_path }}/target/release" >> "$GITHUB_PATH"
+        else
+          cargo install ecoscan --locked
+        fi
+
+    - name: Run EcoScan scan, Quality Gate, and reports
+      id: run-ecoscan
+      shell: bash
+      run: |
+        set +e
+        ARGS=("scan" "${{ inputs.path }}" "--carbon" "--profile" "${{ inputs.profile }}" "--html" "${{ inputs.html-file }}")
+
+        case "${{ inputs.diff-mode }}" in
+          staged) ARGS+=("--staged") ;;
+          changed) ARGS+=("--changed") ;;
+          since) ARGS+=("--since" "${{ inputs.since-ref }}") ;;
+        esac
+
+        [ -n "${{ inputs.org }}" ] && ARGS+=("--org" "${{ inputs.org }}")
+        [ -n "${{ inputs.team }}" ] && ARGS+=("--team" "${{ inputs.team }}")
+        [ -n "${{ inputs.service }}" ] && ARGS+=("--service" "${{ inputs.service }}")
+        [ -n "${{ inputs.environment }}" ] && ARGS+=("--env" "${{ inputs.environment }}")
+
+        [ -n "${{ inputs.max-critical }}" ] && ARGS+=("--max-critical" "${{ inputs.max-critical }}")
+        [ -n "${{ inputs.max-high }}" ] && ARGS+=("--max-high" "${{ inputs.max-high }}")
+        [ -n "${{ inputs.max-medium }}" ] && ARGS+=("--max-medium" "${{ inputs.max-medium }}")
+        [ -n "${{ inputs.max-low }}" ] && ARGS+=("--max-low" "${{ inputs.max-low }}")
+        [ -n "${{ inputs.max-total }}" ] && ARGS+=("--max-total" "${{ inputs.max-total }}")
+        [ -n "${{ inputs.max-per-rule }}" ] && ARGS+=("--max-per-rule" "${{ inputs.max-per-rule }}")
+        [ -n "${{ inputs.min-score }}" ] && ARGS+=("--min-score" "${{ inputs.min-score }}")
+        [ -n "${{ inputs.max-sci }}" ] && ARGS+=("--max-sci" "${{ inputs.max-sci }}")
+        [ "${{ inputs.fail-on-regression }}" = "true" ] && ARGS+=("--fail-on-regression")
+        [ -n "${{ inputs.baseline }}" ] && ARGS+=("--baseline" "${{ inputs.baseline }}")
+
+        if [ -n "${{ inputs.max-rule }}" ]; then
+          IFS=',' read -ra RULE_CAPS <<< "${{ inputs.max-rule }}"
+          for cap in "${RULE_CAPS[@]}"; do
+            [ -n "$cap" ] && ARGS+=("--max-rule" "$cap")
+          done
+        fi
+
+        # 1. Build shared scope args
+        SARIF_ARGS=("scan" "${{ inputs.path }}" "--no-history" "--format" "sarif")
+        case "${{ inputs.diff-mode }}" in
+          staged) SARIF_ARGS+=("--staged") ;;
+          changed) SARIF_ARGS+=("--changed") ;;
+          since) SARIF_ARGS+=("--since" "${{ inputs.since-ref }}") ;;
+        esac
+
+        # 2. Generate PR Markdown summary and enforce Quality Gate exit code
+        ecoscan "${ARGS[@]}" --format markdown > "${{ inputs.markdown-file }}"
+        GATE_EXIT=$?
+
+        # 3. Generate SARIF v2.1.0 with identical diff scoping (without re-writing SQLite history)
+        ecoscan "${SARIF_ARGS[@]}" > "${{ inputs.sarif-file }}" || true
+
+        cat "${{ inputs.markdown-file }}" >> "$GITHUB_STEP_SUMMARY"
+
+        echo "markdown-file=${{ inputs.markdown-file }}" >> "$GITHUB_OUTPUT"
+        echo "html-file=${{ inputs.html-file }}" >> "$GITHUB_OUTPUT"
+        echo "sarif-file=${{ inputs.sarif-file }}" >> "$GITHUB_OUTPUT"
+
+        exit $GATE_EXIT

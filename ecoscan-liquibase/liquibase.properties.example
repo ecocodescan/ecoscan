@@ -1,0 +1,18 @@
+# Copy to `liquibase.properties` for local CLI execution (never commit credentials)
+changeLogFile: db/changelog/db.changelog-master.yaml
+
+# Local Container Postgres 17 (Strict TLS 1.3 + Root CA verification)
+url: jdbc:postgresql://127.0.0.1:5432/ecoscan?ssl=true&sslmode=verify-full&sslrootcert=../.ecoscan-certs/ca/ecoscan-root-ca.crt
+username: ecoscan
+password: <GENERATED_OR_PROVIDED_AT_RUNTIME>
+
+# Supabase Direct Connection (Port 5432 — required for DDL locks & Liquibase advisory locks):
+# url: jdbc:postgresql://db.<YOUR_SUPABASE_REF>.supabase.co:5432/postgres?ssl=true&sslmode=verify-full&sslrootcert=/etc/ecoscan-certs/prod-ca-2021.crt
+# username: postgres
+# password: <SUPABASE_DB_PASSWORD>
+
+# GCP Cloud SQL Direct SSL:
+# url: jdbc:postgresql://<CLOUD_SQL_PUBLIC_OR_PSC_IP>:5432/ecoscan?ssl=true&sslmode=verify-full&sslrootcert=/etc/ecoscan-certs/server-ca.pem
+
+log-level: INFO
+label-filter: "!seed"

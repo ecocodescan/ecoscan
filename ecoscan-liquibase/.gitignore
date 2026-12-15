@@ -1,0 +1,20 @@
+# Local overrides & secrets
+liquibase.properties
+.env
+.env.*
+!.env.example
+
+# Generated local certificates
+certs/
+.ecoscan-certs/
+*.key
+*.pem
+*.crt
+*.srl
+
+# Logs & OS / editor files
+logs/
+*.log
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ecoscan-api
+spec:
+  strategy:
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: ecoscan-api}
+  template:
+    metadata:
+      labels: {app: ecoscan-api}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: registry.example.invalid/ecoscan-api:1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          ports:
+            - {name: https, containerPort: 8443}
+          envFrom:
+            - secretRef:
+                name: ecoscan-api-config
+          env:
+            - {name: APP_ENV, value: production}
+            - {name: HOST, value: "0.0.0.0"}
+            - {name: HTTPS_ENABLED, value: "true"}
+            - {name: TLS_AUTO_GENERATE, value: "false"}
+            - {name: DB_MAX_CONNECTIONS, value: "20"}
+            - {name: DB_SSL_MODE, value: verify-full}
+            - {name: DB_SSL_ROOT_CERT, value: /etc/database/ca.crt}
+          resources:
+            requests: {cpu: 250m, memory: 256Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          readinessProbe:
+            exec:
+              command: [curl, -fsS, --max-time, "3", --cacert, /etc/ecoscan-certs/ca/ecoscan-root-ca.crt, --resolve, "ecoscan-api:8443:127.0.0.1", "https://ecoscan-api:8443/readyz"]
+            periodSeconds: 10
+            timeoutSeconds: 4
+          livenessProbe:
+            tcpSocket: {port: https}
+            initialDelaySeconds: 20
+          volumeMounts:
+            - {name: credentials, mountPath: /etc/ecoscan-certs/api, readOnly: true}
+            - {name: trust, mountPath: /etc/ecoscan-certs/ca, readOnly: true}
+            - {name: database-trust, mountPath: /etc/database, readOnly: true}
+      volumes:
+        - name: credentials
+          secret:
+            secretName: ecoscan-api-tls
+            defaultMode: 288
+            items:
+              - {key: tls.crt, path: server.crt}
+              - {key: tls.key, path: server.key}
+        - name: trust
+          configMap: {name: ecoscan-ca}
+        - name: database-trust
+          configMap: {name: ecoscan-db-ca}

@@ -1,0 +1,4 @@
+# Cloudflare Pages Direct Upload. Override project selection with --project-name.
+name = "ecoscan-dashboard"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-03-01"

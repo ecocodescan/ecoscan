@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ecoscan-api-internal
+spec:
+  podSelector:
+    matchLabels: {app: ecoscan-api}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: ecoscan-frontend}
+        - podSelector:
+            matchLabels: {ecoscan-client: monitoring}
+      ports:
+        - {port: 8443, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ecoscan-frontend-https
+spec:
+  podSelector:
+    matchLabels: {app: ecoscan-frontend}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {port: 8443, protocol: TCP}

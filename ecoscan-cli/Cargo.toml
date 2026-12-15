@@ -1,0 +1,53 @@
+[package]
+name = "ecoscan"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.94"
+authors = ["EcoScan Contributors"]
+description = "A fast Rust CLI static analyzer for software sustainability, eco-design, and historical metrics"
+license = "GPL-3.0-or-later"
+readme = "README.md"
+keywords = ["sustainability", "green-code", "creedengo", "linter", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "ecoscan"
+path = "src/main.rs"
+
+[dependencies]
+sha2 = "0.11"
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+clap_complete = "4.5"
+colored = "3"
+ignore = "0.4"
+rayon = "1.10"
+regex = "1.11"
+roxmltree = "0.21"
+rusqlite = { version = "0.41", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "blocking"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "prefer-post-quantum"] }
+webpki-roots = "1"
+uuid = { version = "1", features = ["v4"] }
+yaml-rust2 = "0.9"
+tree-sitter = "0.27.3"
+tree-sitter-html = "0.23.2"
+tree-sitter-rust = "0.24.2"
+tree-sitter-typescript = "0.23.2"
+tree-sitter-python = "0.25.0"
+tree-sitter-bash = "0.25.1"
+tree-sitter-sequel = "0.3.13"
+chrono = {version="0.4.46", features=["serde"]}
+
+[dev-dependencies]
+rcgen = "0.13"
+tempfile = "3.14"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

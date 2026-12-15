@@ -1,0 +1,34 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ecoscan-partitions
+spec:
+  schedule: "20 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: partitions
+              image: docker.io/library/postgres:19-alpine
+              command: [psql, -X, -v, ON_ERROR_STOP=1, -c, "SET TIME ZONE 'UTC'; SELECT ensure_monthly_partitions(6); SELECT prune_operational_data();"]
+              envFrom:
+                - secretRef: {name: ecoscan-maintenance}
+              env:
+                - {name: PGSSLMODE, value: verify-full}
+                - {name: PGSSLROOTCERT, value: /etc/database/ca.crt}
+                - {name: PGSSLMINPROTOCOLVERSION, value: TLSv1.3}
+                - {name: PGGSSENCMODE, value: disable}
+              volumeMounts:
+                - {name: database-trust, mountPath: /etc/database, readOnly: true}
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 500m, memory: 256Mi}
+          volumes:
+            - name: database-trust
+              configMap: {name: ecoscan-db-ca}
