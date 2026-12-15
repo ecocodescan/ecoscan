@@ -18,6 +18,8 @@ const SCHEMA_VERSION: i32 = 7;
 /// Captured filter & rule configuration serialized alongside each stored scan.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct FilterSnapshot {
+    #[serde(default)]
+    pub digest: Option<String>,
     pub languages: Vec<String>,
     pub statuses: Vec<String>,
     pub sources: Vec<String>,
@@ -570,6 +572,13 @@ impl HistoryStore {
 
     /// Computes delta vs latest scan in SQLite without inserting (for Quality Gate regression checks).
     pub fn preview_delta(&self, report: &ScanReport) -> Result<Option<ScanDeltaSummary>> {
+        self.preview_scoped_delta(report, None)
+    }
+    pub fn preview_scoped_delta(
+        &self,
+        report: &ScanReport,
+        digest: Option<&str>,
+    ) -> Result<Option<ScanDeltaSummary>> {
         let canonical = resolve_canonical_root(&report.root);
         let canonical_str = canonical.display().to_string();
         let project_id: Option<i64> = self
@@ -592,7 +601,7 @@ impl HistoryStore {
                 (fp, rel, issue)
             })
             .collect();
-        compute_prior_scan_delta(&self.conn, pid, report, &prepared, None)
+        compute_prior_scan_delta(&self.conn, pid, report, &prepared, None, digest)
     }
 
     /// Atomically persists a completed `ScanReport`, project metadata, rollups, and fingerprinted findings.
@@ -663,7 +672,14 @@ impl HistoryStore {
         )?;
 
         // Check prior scan for delta calculation before inserting current scan
-        let delta = compute_prior_scan_delta(&tx, project_id, report, &prepared_findings, carbon)?;
+        let delta = compute_prior_scan_delta(
+            &tx,
+            project_id,
+            report,
+            &prepared_findings,
+            carbon,
+            filter.digest.as_deref(),
+        )?;
 
         let build_systems_json = project
             .map(|p| serde_json::to_string(&p.build_systems).unwrap_or_else(|_| "[]".to_string()));
@@ -881,15 +897,19 @@ impl HistoryStore {
     pub fn previous_components(
         &self,
         root: &Path,
+        digest: &str,
         items: &mut [crate::components::Summary],
     ) -> Result<()> {
         if items.is_empty() {
             return Ok(());
         }
-        let mut stmt=self.conn.prepare("SELECT path,score FROM component_scores WHERE scan_id=(SELECT scans.id FROM scans JOIN projects ON projects.id=scans.project_id WHERE canonical_root=?1 ORDER BY scans.id DESC LIMIT 1)")?;
+        let mut stmt=self.conn.prepare("SELECT path,score FROM component_scores WHERE scan_id=(SELECT scans.id FROM scans JOIN projects ON projects.id=scans.project_id WHERE canonical_root=?1 AND json_extract(filter_snapshot_json,'$.digest')=?2 ORDER BY scans.id DESC LIMIT 1)")?;
         let prior = stmt
             .query_map(
-                [resolve_canonical_root(root).to_string_lossy().as_ref()],
+                [
+                    resolve_canonical_root(root).to_string_lossy().as_ref(),
+                    digest,
+                ],
                 |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)),
             )?
             .collect::<rusqlite::Result<std::collections::HashMap<_, _>>>()?;
@@ -2054,13 +2074,14 @@ fn compute_prior_scan_delta(
     report: &ScanReport,
     prepared: &[(String, String, &Issue)],
     carbon: Option<&CarbonEstimateReport>,
+    digest: Option<&str>,
 ) -> Result<Option<ScanDeltaSummary>> {
     let prev: Option<PriorScanMeta> = conn
         .query_row(
             "SELECT id, started_at, eco_score, eco_grade, total_issues,
                     est_kwh_year, est_co2_kg_year, est_savings_kwh_year, est_savings_kg_year, git_commit
-             FROM scans WHERE project_id = ?1 ORDER BY id DESC LIMIT 1",
-            params![project_id],
+             FROM scans WHERE project_id = ?1 AND (?2 IS NULL OR json_extract(filter_snapshot_json,'$.digest')=?2) ORDER BY id DESC LIMIT 1",
+            params![project_id,digest],
             |r| {
                 Ok(PriorScanMeta {
                     id: r.get(0)?,

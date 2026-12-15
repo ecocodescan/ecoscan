@@ -36,19 +36,18 @@ The [original allocation checks](RULEBOOK.md#original-allocation-checks) flag re
 
 ### Cross-Platform Bash Installer (`install.sh` — Binary-First, Zero Rust Required)
 
-`install.sh` supports **macOS (Apple Silicon / Intel)**, **Linux** (`x86_64` musl / `aarch64`), and **Windows (WSL2 / Git Bash)**. When published release artifacts exist on GitHub Releases (built via `.github/workflows/release.yml`), `install.sh` downloads the machine-native executable directly with SHA-256 verification and installs it to `~/.local/bin/ecoscan` **without waiting for Rust or Cargo to be installed**. Only if no release tarball matches (e.g., building unreleased source or `--build-from-source`) does it fall back to Cargo/rustup.
+`install.sh` supports **macOS (Apple Silicon / Intel)**, **Linux** (`x86_64` musl / `aarch64`), and **Windows (WSL2 / Git Bash)**. When published release artifacts exist on GitHub Releases (built via `../.github/workflows/cli-release.yml`), `install.sh` downloads the machine-native executable directly with SHA-256 verification and installs it to `~/.local/bin/ecoscan` **without waiting for Rust or Cargo to be installed**. Only if no release tarball matches (e.g., building unreleased source or `--build-from-source`) does it fall back to Cargo/rustup.
 
 **From a remote host URL (example):**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<your-org>/ecoscan/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/gnanendra-bogireddy/ecoscan/main/ecoscan-cli/install.sh | bash
 ```
 
 **From a cloned local repository:**
 
 ```bash
-chmod +x install.sh
-./install.sh
+bash ecoscan-cli/install.sh
 ```
 
 **Installer options:**
@@ -434,3 +433,16 @@ The API receives the observation timestamp, analysis coverage, scanner release a
 ## Hosted scanner
 
 Configure the public Pages origin as ECOSCAN_API_URL and supply a scoped ECOSCAN_API_TOKEN through your CI secret store. Never give the scanner a Render API key, database password or proxy secret. Clear any local CA override before a public deployment. Use `ecoscan doctor --online` to check the first-hop TLS connection and allow cold starts before submission. Hosted endpoints without hybrid key exchange cannot receive strict uploads.
+
+## Scope, delivery and measured data
+
+Use the workspace root for the installer command above. A standalone source build from the CLI directory uses `cargo build --release --locked`. The release workflow packages the version in Cargo.toml and publishes only a matching v-prefixed tag. A source build can run before the first release.
+
+```sh
+ecoscan scan . --rule-pack ecoscan-rules.json --metadata-preview
+ecoscan scan . --rule-pack ecoscan-rules.json --async-upload
+```
+
+The second command requires an HTTPS `ECOSCAN_API_URL` and a persistent account or scoped key. Use `ECOSCAN_API_TOKEN` and an optional `ECOSCAN_API_CA_CERT`. An accepted job prints its identifier on stderr. Check its outcome in Scans. Keep `--queue-on-failure` for synchronous delivery. A manifest is JSON such as `{"version":"pilot-1","ruleIds":["ES-PY-21","ES-PY-22"],"enforce":false}`. Save the same selection in Governance. Server configuration controls enforcement. The CLI rejects conflicting selections, duplicates, unknown IDs, inactive rules and reference-only IDs.
+
+To upload operator measurements, add `--record-for owner/repo --window-start RFC3339 --source-id UUID --energy-error-kwh VALUE` to `ecoscan sci` with `--unit requests`. Supply a user token with write access. The observed timestamp ends the window. Reuse the same UUID only when retrying an identical sample. Without these delivery options the calculation stays local.

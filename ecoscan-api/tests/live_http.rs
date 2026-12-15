@@ -477,6 +477,15 @@ async fn branch_watermarks_replacements_and_review_conflicts() -> Result<()> {
         scan["ecoScore"] = json!(14);
         success(post(&scan), 201).await?;
     }
+    for scope in ["component:cli", "filtered", "incomplete"] {
+        scan["scanId"] = json!(Uuid::new_v4());
+        scan["gitBranch"] = json!("main");
+        scan["scanScope"] = json!(scope);
+        scan["rulesetVersion"] = json!("fixture-2");
+        let receipt = success(post(&scan), 201).await?;
+        assert_eq!(receipt["promoted"], false);
+        assert_eq!(receipt["scanScope"], scope);
+    }
     let latest = success(
         req(Method::GET, "repositories/lookup").query(&[("repo", &repo)]),
         200,
@@ -592,5 +601,70 @@ async fn measured_sci_replay_boundary_and_cache() -> Result<()> {
             .status(),
         304
     );
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable admin invitation for the accounts-test tenant"]
+async fn account_lifecycle_and_enforced_scans() -> Result<()> {
+    let Ok(code) = env::var("ECOSCAN_TEST_INVITE") else {
+        return Ok(());
+    };
+    let stack = Stack::local()?;
+    let post = |path: &str| stack.request(Method::POST, &format!("/api/v1/{path}"));
+    let password = format!("{}Aa9!", Uuid::new_v4());
+    let mut member = json!({"email":"owner@example.org","organization":"accounts-test","role":"Developer","invitationCode":code,"fullName":"Test Owner","password":password});
+    let owner = success(post("auth/register").json(&member), 201).await?;
+    let bearer = owner["accessToken"].as_str().context("owner")?;
+    let action = |verb: &str| {
+        post("auth/accounts")
+            .bearer_auth(bearer)
+            .json(&json!({"action":verb,"email":"member@example.org","role":"developer"}))
+    };
+    member["email"] = json!("member@example.org");
+    member["invitationCode"] = success(action("invite"), 200).await?["code"].clone();
+    let user = success(post("auth/register").json(&member), 201).await?;
+    let session = user["accessToken"].as_str().context("member")?;
+    let check = || {
+        stack
+            .request(Method::GET, "/api/v1/auth/me")
+            .bearer_auth(session)
+    };
+    success(check(), 200).await?;
+    let grant = success(action("recover"), 200).await?;
+    let password = format!("{}Aa9!", Uuid::new_v4());
+    let reset = || {
+        post("auth/recover")
+            .json(&json!({"email":member["email"],"code":grant["code"],"password":password}))
+    };
+    success(reset(), 200).await?;
+    assert_eq!(reset().send().await?.status(), 403);
+    assert_eq!(check().send().await?.status(), 401);
+    success(
+        post("auth/login").json(&json!({"email":member["email"],"password":password})),
+        200,
+    )
+    .await?;
+    success(action("role"), 200).await?;
+    success(
+        stack
+            .request(Method::PUT, "/api/v1/rules")
+            .bearer_auth(bearer)
+            .json(&json!({"version":"v2","ruleIds":["ES-PY-21"],"enforce":true})),
+        200,
+    )
+    .await?;
+    let mut scan = stack.scan();
+    scan["organization"] = json!("accounts-test");
+    scan["findings"] = json!([]);
+    let publish = |body: &Value| post("scans").bearer_auth(bearer).json(body);
+    assert_eq!(publish(&scan).send().await?.status(), 409);
+    scan["scanScope"] = json!("repository");
+    scan["rulesetVersion"] = json!("test");
+    scan["rulePackVersion"] = json!("v2");
+    scan["ruleIds"] = json!(["ES-PY-21"]);
+    let receipt = success(publish(&scan), 201).await?;
+    assert_eq!(receipt["expectedPackVersion"], "v2");
+    assert_eq!(receipt["promoted"], true);
     Ok(())
 }

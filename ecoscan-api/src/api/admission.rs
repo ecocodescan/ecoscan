@@ -110,7 +110,7 @@ pub async fn handle(
                         a.take(format!("ip:{}", addr.0.ip()), a.limit)?;
                         if matches!(
                             path.as_str(),
-                            "/api/v1/auth/login" | "/api/v1/auth/register"
+                            "/api/v1/auth/recover" | "/api/v1/auth/login" | "/api/v1/auth/register"
                         ) {
                             a.take(format!("login:{}", addr.0.ip()), a.limit.min(30))?;
                         }

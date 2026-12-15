@@ -12,7 +12,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON rollup_jobs TO ecoscan_runtime;
 GRANT SELECT, INSERT ON scans, scan_idempotency, scan_findings, telemetry_samples, audit_events,
     finding_events TO ecoscan_runtime;
 GRANT SELECT ON federated_subjects TO ecoscan_runtime;
-GRANT SELECT, DELETE ON registration_invites TO ecoscan_runtime;
+GRANT SELECT, INSERT, DELETE ON registration_invites, password_recovery TO ecoscan_runtime;
 GRANT USAGE ON SEQUENCE organizations_id_seq, teams_id_seq, team_members_id_seq,
     repositories_id_seq TO ecoscan_runtime;
 COMMIT;

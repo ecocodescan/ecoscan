@@ -116,7 +116,12 @@ fn run() -> Result<()> {
             Ok(())
         }
         Some(Commands::Sci(inputs)) => {
-            println!("{}", inputs.calculate()?);
+            let mut result = inputs.calculate()?;
+            if let Some(repository) = &inputs.record_for {
+                let body = inputs.measurement(repository)?;
+                result["receipt"] = ecoscan::api_client::record_measurement(&body)?;
+            }
+            println!("{result}");
             Ok(())
         }
         Some(Commands::Plan { path }) => {
@@ -371,6 +376,7 @@ fn build_filter_and_snapshot(inputs: &FilterInputs<'_>) -> Result<(ScanFilter, F
     filter.ignore = IgnoreMatcher::new(ignore_patterns.clone());
 
     let snapshot = FilterSnapshot {
+        digest: None,
         languages: raw_langs.to_vec(),
         statuses: raw_statuses.to_vec(),
         sources: raw_sources.to_vec(),
@@ -400,13 +406,13 @@ fn cmd_scan(
     org_cli: OrgMetadata,
 ) -> Result<()> {
     let file_cfg = ConfigFile::load_with_pack(&args.path, args.policy_pack.as_deref())?;
-    if args.publish || args.api_strict || args.queue_on_failure {
+    if args.async_upload || args.publish || args.api_strict || args.queue_on_failure {
         anyhow::ensure!(
             resolve_api_url(args.api_url.as_deref()).is_some(),
             "Set --api-url or ECOSCAN_API_URL"
         );
     }
-    let (mut filter, snapshot) = build_filter_and_snapshot(&FilterInputs {
+    let (mut filter, mut snapshot) = build_filter_and_snapshot(&FilterInputs {
         file_cfg: &file_cfg,
         languages: &args.languages,
         statuses: &args.statuses,
@@ -418,6 +424,14 @@ fn cmd_scan(
         cli_rules,
     })?;
 
+    let pack = args
+        .rule_pack
+        .as_deref()
+        .map(|p| ecoscan::scope::select(p, &mut filter))
+        .transpose()?;
+    if let Some(p) = &pack {
+        snapshot.include_rules = p.rule_ids.clone();
+    }
     let org = OrgMetadata {
         org: org_cli.org.or_else(|| file_cfg.organization.org.clone()),
         team: org_cli.team.or_else(|| file_cfg.organization.team.clone()),
@@ -495,7 +509,7 @@ fn cmd_scan(
         !args.affected || (args.changed || args.since.is_some()) && args.path.is_dir(),
         "--affected requires --changed or --since and a directory"
     );
-    let scan_opts = ScanOptions {
+    let mut scan_opts = ScanOptions {
         root: args.path.clone(),
         filter,
         exclude_globs,
@@ -516,6 +530,9 @@ fn cmd_scan(
         return run_watch_mode(&scan_opts, &scope, args.interval_ms, &file_cfg, &args, &org);
     }
 
+    let (mut scan_scope, mut digest) =
+        ecoscan::scope::identity(&scan_opts, pack.as_ref(), args.redact_paths)?;
+
     let use_sqlite = !cli_no_history && !file_cfg.no_history && !args.metadata_preview;
     let db_path = cli_db
         .or_else(|| file_cfg.history_db.map(PathBuf::from))
@@ -535,6 +552,14 @@ fn cmd_scan(
         run_scan_with_cache(&scan_opts, &scope, cache_ref)?
     };
 
+    let coverage = &report.coverage;
+    if coverage.unreadable + coverage.oversized > 0 {
+        if scan_scope == "repository" {
+            scan_scope = "incomplete".into();
+        }
+        digest = ecoscan::cache::sha256_hex(format!("incomplete:{digest}").as_bytes());
+    }
+    snapshot.digest = Some(digest.clone());
     let empty = report.files_scanned == 0;
     if args.coverage || empty {
         let c = &report.coverage;
@@ -542,7 +567,8 @@ fn cmd_scan(
     }
     if let Some(ref save_path) = args.save_baseline {
         anyhow::ensure!(!empty, "Cannot save an empty baseline");
-        let base = build_baseline(&report);
+        let mut base = build_baseline(&report);
+        base.scope_digest = Some(digest.clone());
         fs::write(save_path, serde_json::to_string_pretty(&base)?)?;
     }
 
@@ -600,12 +626,29 @@ fn cmd_scan(
             .with_context(|| format!("Failed to read baseline file {}", base_path.display()))?;
         let base: BaselineFile = serde_json::from_str(&raw)
             .with_context(|| format!("Invalid baseline JSON in {}", base_path.display()))?;
+        anyhow::ensure!(
+            base.scope_digest.as_deref().is_none_or(|d| d == digest),
+            "Baseline and current rule or path scope differ"
+        );
         let (new_cnt, _) = compare_against_baseline(&report, &base);
         let s_delta = ((report.eco_score - base.eco_score) * 10.0).round() / 10.0;
         (Some(s_delta), Some(new_cnt))
     } else if let Some(store) = delta_store {
-        match store.preview_delta(&report) {
-            Ok(Some(d)) => (Some(d.score_delta), Some(d.new_findings)),
+        let mut prior = store.preview_scoped_delta(&report, Some(&digest))?;
+        // A changed-files gate can compare additions against the matching full
+        // ruleset even when the developer excludes generated files locally.
+        if prior.is_none() && is_partial_scope && !args.exclude.is_empty() {
+            let old = scan_opts.exclude_globs.clone();
+            let full = &mut scan_opts;
+            full.exclude_globs
+                .truncate(full.exclude_globs.len() - args.exclude.len());
+            let (_, full_digest) =
+                ecoscan::scope::identity(full, pack.as_ref(), args.redact_paths)?;
+            prior = store.preview_scoped_delta(&report, Some(&full_digest))?;
+            scan_opts.exclude_globs = old;
+        }
+        match prior {
+            Some(d) => (Some(d.score_delta), Some(d.new_findings)),
             _ => (None, None),
         }
     } else {
@@ -636,7 +679,7 @@ fn cmd_scan(
     }
     if !is_partial_scope {
         if let Some(store) = store_opt.as_ref() {
-            store.previous_components(&report.root, &mut report.coverage.components)?;
+            store.previous_components(&report.root, &digest, &mut report.coverage.components)?;
         }
     }
     if args.coverage {
@@ -704,6 +747,12 @@ fn cmd_scan(
 
     let metadata = || {
         let mut payload = ecoscan::api_client::build_ingest_scan_payload(&envelope);
+        payload.scan_scope = Some(scan_scope.clone());
+        payload.ruleset_version = Some(digest.clone());
+        if let Some(p) = &pack {
+            payload.rule_ids = Some(p.rule_ids.clone());
+            payload.rule_pack_version = Some(p.version.clone());
+        }
         if args.redact_paths {
             for f in &mut payload.findings {
                 f.file_path = format!(
@@ -807,7 +856,8 @@ fn cmd_scan(
     }
 
     if empty || is_partial_scope {
-        if args.publish
+        if args.async_upload
+            || args.publish
             || args.queue_on_failure
             || args.metadata_out.is_some()
             || args.api_strict
@@ -850,7 +900,17 @@ fn cmd_scan(
             if let Some(api_base) = api_url {
                 let token = resolve_api_token(args.api_token.as_deref());
                 let ca_cert = args.api_ca_cert.as_deref();
-                match publish_payload(&api_base, token.as_deref(), ca_cert, &payload) {
+                let result = if args.async_upload {
+                    ecoscan::api_client::enqueue(&api_base, token.as_deref(), ca_cert, &payload)
+                        .map(|job| {
+                            eprintln!("Queued scan job {job}");
+                            202
+                        })
+                } else {
+                    publish_payload(&api_base, token.as_deref(), ca_cert, &payload)
+                };
+                match result {
+                    Err(e) if args.async_upload => return Err(e),
                     Ok(code) => {
                         if matches!(args.format, OutputFormat::Terminal | OutputFormat::Detailed) {
                             println!("Scan telemetry uploaded cleanly to {api_base} (HTTP {code})");

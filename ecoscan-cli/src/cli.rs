@@ -145,6 +145,12 @@ pub enum OutputFormat {
 
 #[derive(Debug, Clone, Args, Default)]
 pub struct ScanArgs {
+    /// Apply a pinned JSON organization rule manifest exported by Governance
+    #[arg(long, conflicts_with = "watch")]
+    pub rule_pack: Option<PathBuf>,
+    /// Submit to the durable API job queue and print the job ID on stderr
+    #[arg(long, conflicts_with_all=["watch","queue_on_failure","metadata_preview"])]
+    pub async_upload: bool,
     /// Expand --changed or --since to components and their dependents
     #[arg(long,conflicts_with_all=["watch","staged"])]
     pub affected: bool,

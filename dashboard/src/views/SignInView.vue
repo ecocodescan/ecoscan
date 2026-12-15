@@ -12,6 +12,9 @@ const store = useTelemetryStore();
 
 const email = ref(store.dataMode === 'mock' ? 'john.doe@acme.io' : '');
 const password = ref(store.dataMode === 'mock' ? 'EcoScanSecure2026' : '');
+const recovery = ref(false),
+  code = ref(''),
+  notice = ref('');
 const showPassword = ref(false);
 const submitting = ref(false);
 const authError = ref('');
@@ -20,6 +23,20 @@ async function handleSubmit() {
   authError.value = '';
   submitting.value = true;
   try {
+    if (recovery.value) {
+      await store
+        .buildAuthenticatedClient()
+        .operation(
+          'recoverPassword',
+          {},
+          { email: email.value, code: code.value, password: password.value }
+        );
+      recovery.value = false;
+      code.value = '';
+      password.value = '';
+      notice.value = 'Password updated. Sign in with your new password.';
+      return;
+    }
     await store.signInAsync({ email: email.value, password: password.value });
     await router.push(postAuthTarget(route.query.redirect));
   } catch (err) {
@@ -83,20 +100,26 @@ async function handleGoogleSignIn() {
             data-design-text-token="body-md"
           >
             Static sustainability analysis across multiple languages and rule families—unifying
-            Creedengo, CAST, GSF, RGESN 2024, and ISO/IEC 21031 SCI telemetry for engineering leadership
-            and dev teams.
+            Creedengo, CAST, GSF, RGESN 2024, and ISO/IEC 21031 SCI telemetry for engineering
+            leadership and dev teams.
           </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-on-primary/20">
+        <div
+          class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-on-primary/20"
+        >
           <div class="flex flex-col gap-gutter-xs">
             <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">{{
               catalog.ids
             }}</span>
-            <span class="font-body text-body-sm text-light-on-primary-container">Distinct rule IDs</span>
+            <span class="font-body text-body-sm text-light-on-primary-container"
+              >Distinct rule IDs</span
+            >
           </div>
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">23</span>
+            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums"
+              >23</span
+            >
             <span class="font-body text-body-sm text-light-on-primary-container"
               >Languages &amp; IaC</span
             >
@@ -139,6 +162,7 @@ async function handleGoogleSignIn() {
         </header>
 
         <button
+          v-if="store.dataMode === 'mock'"
           type="button"
           class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change"
           @click="handleGoogleSignIn"
@@ -164,7 +188,7 @@ async function handleGoogleSignIn() {
           <span>Continue with Google</span>
         </button>
 
-        <div class="relative flex items-center justify-center">
+        <div v-if="store.dataMode === 'mock'" class="relative flex items-center justify-center">
           <div class="border-t border-light-outline-variant w-full" />
           <span
             class="bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-on-surface-variant whitespace-nowrap"
@@ -175,6 +199,18 @@ async function handleGoogleSignIn() {
         </div>
 
         <form class="flex flex-col gap-gutter-md" @submit.prevent="handleSubmit">
+          <p v-if="notice" role="status">{{ notice }}</p>
+          <label v-if="recovery"
+            >Ask your administrator for a 15-minute recovery code. Enter it here with your email and
+            new password.
+            <input
+              v-model.trim="code"
+              type="password"
+              autocomplete="one-time-code"
+              maxlength="128"
+              required
+            />
+          </label>
           <div
             v-if="authError"
             role="alert"
@@ -200,15 +236,22 @@ async function handleGoogleSignIn() {
           <div class="flex flex-col gap-gutter-xs">
             <div class="flex items-center justify-between">
               <label for="login-password" class="font-label text-label-lg text-light-on-surface">
-                Password
+                {{ recovery ? 'New password' : 'Password' }}
               </label>
-              <a
-                href="#"
+              <button
+                v-if="store.dataMode === 'api'"
+                type="button"
                 class="font-label text-label-sm text-light-primary hover:underline"
-                @click.prevent
+                @click="
+                  recovery = !recovery;
+                  code = '';
+                  password = '';
+                  notice = '';
+                  authError = '';
+                "
               >
-                Forgot password?
-              </a>
+                {{ recovery ? 'Back to sign in' : 'Forgot password?' }}
+              </button>
             </div>
             <div class="relative">
               <input
@@ -240,8 +283,10 @@ async function handleGoogleSignIn() {
             :disabled="submitting"
             class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change disabled:opacity-60"
           >
-            <span>{{ submitting ? 'Signing In...' : 'Sign In' }}</span>
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            <span>{{ submitting ? 'Please wait…' : recovery ? 'Reset password' : 'Sign In' }}</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+              >arrow_forward</span
+            >
           </button>
         </form>
 

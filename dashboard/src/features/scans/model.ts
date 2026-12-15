@@ -1,5 +1,11 @@
 import type { RepositoryRecord } from '@/types/telemetry';
 export interface Scan {
+  scanScope?: string;
+  rulesetVersion?: string;
+  rulePackVersion?: string;
+  expectedPackVersion?: string;
+  methodologyVersion?: string;
+  promoted?: boolean;
   scanUuid: string;
   repository: string;
   gitBranch: string;

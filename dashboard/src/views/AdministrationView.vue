@@ -30,6 +30,16 @@ interface Event {
 const store = useTelemetryStore(),
   { admin, audit } = useAccess();
 const { pending, execute, message, error } = useCommand();
+const account = reactive({ action: 'invite', email: '', role: 'developer' });
+const grant = ref('');
+async function manage() {
+  grant.value = '';
+  if (!confirm('Confirm ' + account.action + ' for ' + account.email + '?')) return;
+  const result = await execute<{ code?: string }>('manageAccount', {}, { ...account }, () => ({}), [
+    'listAuditEvents'
+  ]);
+  grant.value = result?.code || '';
+}
 const demoKeys = ref<Key[]>([]);
 const sessions = useResource<{ items: SessionRecord[] }>(
   () => 'listSessions',
@@ -72,7 +82,9 @@ async function keyAction(action: 'rotateKey' | 'createApiKey' | 'revokeKey', id?
   if (
     id &&
     !confirm(
-      action === 'rotateKey' ? 'Rotate this key? The old value will stop working.' : 'Revoke this key?'
+      action === 'rotateKey'
+        ? 'Rotate this key? The old value will stop working.'
+        : 'Revoke this key?'
     )
   )
     return;
@@ -130,6 +142,52 @@ async function keyAction(action: 'rotateKey' | 'createApiKey' | 'revokeKey', id?
         ><button v-else :disabled="pending" @click="revoke(s.sessionId)">Revoke session</button>
       </article>
     </section>
+    <form
+      v-if="admin && store.dataMode === 'api'"
+      class="panel no-print"
+      @submit.prevent="manage"
+      @input="grant = ''"
+    >
+      <h2>Account access</h2>
+      <p>
+        Verify the recipient before sharing a code privately. Administrator accounts require
+        operator assistance.
+      </p>
+      <fieldset :disabled="pending" class="toolbar">
+        <label
+          >Work email<input v-model.trim="account.email" type="email" autocomplete="off" required
+        /></label>
+        <label
+          >Action<select v-model="account.action">
+            <option value="invite">Invite for 24 hours</option>
+            <option value="recover">Issue 15-minute recovery code</option>
+            <option value="revoke">Revoke pending codes</option>
+            <option value="role">Change role and revoke sessions</option>
+          </select></label
+        >
+        <label v-if="['invite', 'role'].includes(account.action)"
+          >Role<select v-model="account.role">
+            <option
+              v-for="r in [
+                'developer',
+                'viewer',
+                'team_lead',
+                'sustainability_manager',
+                'security_auditor'
+              ]"
+              :key="r"
+            >
+              {{ r }}
+            </option>
+          </select></label
+        >
+        <button>Apply</button>
+      </fieldset>
+      <p v-if="grant">
+        One-time code <code>{{ grant }}</code>
+        <button type="button" @click="grant = ''">Hide</button>
+      </p>
+    </form>
     <section class="panel no-print" v-if="admin">
       <h2>CI API keys</h2>
       <form class="toolbar" @submit.prevent="keyAction('createApiKey')">
@@ -161,7 +219,8 @@ async function keyAction(action: 'rotateKey' | 'createApiKey' | 'revokeKey', id?
         <strong>{{ k.name }}</strong>{{ k.keyPrefix }} · {{ k.scopes.join(', ') }} · Last used
         {{ k.lastUsedAt || 'never' }} · Expiry {{ k.expiresAt || 'none' }}
         <template v-if="k.isActive"
-          ><button :disabled="pending || !!secret" @click="keyAction('rotateKey', k.id)">Rotate</button
+          ><button :disabled="pending || !!secret" @click="keyAction('rotateKey', k.id)">
+            Rotate</button
           ><button :disabled="pending || !!secret" @click="keyAction('revokeKey', k.id)">
             Revoke
           </button></template

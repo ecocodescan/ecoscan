@@ -592,6 +592,21 @@ impl PostgresTelemetryRepo {
             .execute(&mut **tx)
             .await?;
 
+        let config:Option<Value>=sqlx::query_scalar("SELECT config FROM sustainability_settings WHERE org_id=$1 AND kind='rules' AND scope='*' FOR SHARE").bind(org_id).fetch_optional(&mut **tx).await?;
+        let config = config.unwrap_or(Value::Null);
+        let expected = config["version"].as_str();
+        let enforced = config["enforce"] == true;
+        let scope = payload.scan_scope.as_deref().unwrap_or("repository");
+        if enforced
+            && (expected.is_none()
+                || payload.rule_pack_version.as_deref() != expected
+                || payload.rule_ids.is_none()
+                || serde_json::json!(payload.rule_ids) != config["ruleIds"])
+        {
+            return Err(AppError::Conflict(
+                "Scan does not match the enforced organization rule pack".into(),
+            ));
+        }
         // Upsert team if not yet registered
         let team_name = payload.team.trim().to_string();
         let team_slug = sanitize_slug(&team_name);
@@ -691,7 +706,9 @@ impl PostgresTelemetryRepo {
             .or(payload.default_branch.as_deref())
             .unwrap_or(branch)
             .trim();
-        let mut promote = branch == default_branch;
+        let mut promote = branch == default_branch
+            && scope == "repository"
+            && (enforced || payload.rule_ids.is_none());
         let mut prev_row = None;
         if let Some((id, _, _)) = &repo {
             if caller.key_id.is_some() && repo.as_ref().is_some_and(|r| r.2 != team_id) {
@@ -699,17 +716,27 @@ impl PostgresTelemetryRepo {
                     "CI keys cannot transfer repository ownership".into(),
                 ));
             }
-            let history=sqlx::query("SELECT scan_uuid,eco_score,avoidable_waste_kwh,co2_kg_yr,
-                coalesce(observed_at,recorded_at)>$4 AS newer FROM scans WHERE org_id=$1 AND repo_id=$2 AND git_branch=$3
-                ORDER BY coalesce(observed_at,recorded_at) DESC,id DESC LIMIT 1")
-                .bind(org_id).bind(id).bind(branch).bind(observed).fetch_optional(&mut **tx).await?;
-            if history.as_ref().is_some_and(|r| r.get::<bool, _>("newer")) {
-                promote = false;
-                prev_row=sqlx::query("SELECT scan_uuid,eco_score,avoidable_waste_kwh,co2_kg_yr FROM scans WHERE org_id=$1 AND repo_id=$2 AND git_branch=$3 AND coalesce(observed_at,recorded_at)<=$4 ORDER BY coalesce(observed_at,recorded_at) DESC,id DESC LIMIT 1")
-                   .bind(org_id).bind(id).bind(branch).bind(observed).fetch_optional(&mut **tx).await?;
-            } else {
-                prev_row = history;
+            if promote {
+                promote=sqlx::query_scalar("SELECT latest_observed_at IS NULL OR latest_observed_at <= $2 FROM repositories WHERE id=$1").bind(id).bind(observed).fetch_one(&mut **tx).await?;
             }
+            prev_row = sqlx::query(
+                "SELECT scan_uuid,eco_score,avoidable_waste_kwh,co2_kg_yr
+                FROM scans WHERE org_id=$1 AND repo_id=$2 AND git_branch=$3
+                  AND coalesce(observed_at,recorded_at)<=$4
+                  AND coalesce(provenance->>'scanScope','repository')=$5
+                  AND (provenance->>'rulesetVersion') IS NOT DISTINCT FROM $6
+                  AND methodology_version IS NOT DISTINCT FROM $7
+                ORDER BY coalesce(observed_at,recorded_at) DESC,id DESC LIMIT 1",
+            )
+            .bind(org_id)
+            .bind(id)
+            .bind(branch)
+            .bind(observed)
+            .bind(scope)
+            .bind(&payload.ruleset_version)
+            .bind(&payload.methodology_version)
+            .fetch_optional(&mut **tx)
+            .await?;
         }
         let prev_score = prev_row.as_ref().map_or(eco_score, |r| r.get("eco_score"));
         let prior: Vec<String> = if let Some(r) = &prev_row {
@@ -863,7 +890,7 @@ impl PostgresTelemetryRepo {
             .await?
         };
         let scan_uuid = Uuid::now_v7();
-        let provenance = serde_json::json!({"rulesetVersion":payload.ruleset_version,"coveragePercentage":payload.coverage_percentage,
+        let provenance = serde_json::json!({"scanScope":scope,"expectedPackVersion":expected,"rulePackVersion":payload.rule_pack_version,"ruleIds":payload.rule_ids,"rulesetVersion":payload.ruleset_version,"coveragePercentage":payload.coverage_percentage,
           "cloudProvider":provider,"boundary":payload.boundary,"intensitySource":payload.intensity_source,
           "measurementType":if model.is_some(){"modeled"}else{"reported"},"functionalUnit":"1000 requests",
           "previousScanUuid":prev_row.as_ref().map(|r|r.get::<Uuid,_>("scan_uuid")),"promotedOnReceipt":promote});
@@ -1005,9 +1032,9 @@ impl PostgresTelemetryRepo {
              RETURNING id,OLD.id AS previous_id,OLD.resolved_at AS previous_resolution)
              INSERT INTO finding_events(finding_id,event) SELECT id,CASE WHEN previous_resolution IS NULL THEN 'detected' ELSE 'reopened' END FROM changed WHERE previous_id IS NULL OR previous_resolution IS NOT NULL")
             .bind(scan_uuid).bind(org_id).bind(observed).execute(&mut **tx).await?;
-            sqlx::query("WITH changed AS (UPDATE finding_state SET resolved_at=$2,revision=revision+1 WHERE repo_id=$1 AND resolved_at IS NULL AND NOT EXISTS (SELECT 1 FROM unnest($3::text[]) x WHERE x=finding_state.fingerprint) RETURNING id)
+            sqlx::query("WITH changed AS (UPDATE finding_state SET resolved_at=$2,revision=revision+1 WHERE repo_id=$1 AND resolved_at IS NULL AND ($4::text[] IS NULL OR rule_id=ANY($4)) AND NOT EXISTS (SELECT 1 FROM unnest($3::text[]) x WHERE x=finding_state.fingerprint) RETURNING id)
              INSERT INTO finding_events(finding_id,event) SELECT id,'resolved' FROM changed")
-              .bind(repo_id).bind(observed).bind(&fingerprints).execute(&mut **tx).await?;
+              .bind(repo_id).bind(observed).bind(&fingerprints).bind(&payload.rule_ids).execute(&mut **tx).await?;
         }
         if promote || repo.is_none() {
             let previous = repo.as_ref().map(|r| r.2);
@@ -1015,6 +1042,12 @@ impl PostgresTelemetryRepo {
            .bind(org_id).bind(vec![team_id,previous.unwrap_or(team_id)]).execute(&mut **tx).await?;
         }
         let summary = ScanRecordSummary {
+            scan_scope: payload.scan_scope,
+            rule_pack_version: payload.rule_pack_version,
+            expected_pack_version: expected.map(str::to_string),
+            ruleset_version: payload.ruleset_version,
+            methodology_version: payload.methodology_version,
+            promoted: Some(promote),
             observed_at: Some(format_timestamp(observed)?),
             scan_uuid,
             organization: payload.organization.trim().to_string(),
@@ -1077,6 +1110,8 @@ impl TelemetryRepository for PostgresTelemetryRepo {
                  WHERE has_table_privilege('rollup_jobs', 'DELETE')
                    AND has_table_privilege('scan_jobs', 'UPDATE')
                    AND has_table_privilege('federated_subjects', 'SELECT')
+                   AND has_table_privilege('password_recovery', 'DELETE')
+                   AND has_table_privilege('registration_invites', 'INSERT')
                    AND has_table_privilege('scans', 'INSERT')
                    AND EXISTS (SELECT FROM information_schema.columns
                                WHERE table_schema=current_schema() AND table_name='teams'
@@ -1798,7 +1833,7 @@ impl TelemetryRepository for PostgresTelemetryRepo {
                 "SELECT s.id, s.scan_uuid, o.slug AS org_slug, t.name AS team_name,
                         r.name AS repo_name, s.git_branch, s.git_commit, s.gcp_region,
                         s.eco_score, s.eco_grade, s.gate, s.total_issues,
-                        s.avoidable_waste_kwh, s.co2_kg_yr, s.sci_g_per_1k_req, s.recorded_at,s.observed_at
+                        s.avoidable_waste_kwh, s.co2_kg_yr, s.sci_g_per_1k_req, s.recorded_at,s.observed_at,s.provenance,s.methodology_version
                  FROM scans s
                  JOIN organizations o ON o.id = s.org_id
                  JOIN teams t ON t.id = s.team_id
@@ -1855,7 +1890,7 @@ impl TelemetryRepository for PostgresTelemetryRepo {
                 "SELECT s.scan_uuid, o.slug AS org_slug, t.name AS team_name,
                         r.name AS repo_name, s.git_branch, s.git_commit, s.gcp_region,
                         s.eco_score, s.eco_grade, s.gate, s.total_issues,
-                        s.avoidable_waste_kwh, s.co2_kg_yr, s.sci_g_per_1k_req, s.recorded_at,s.observed_at
+                        s.avoidable_waste_kwh, s.co2_kg_yr, s.sci_g_per_1k_req, s.recorded_at,s.observed_at,s.provenance,s.methodology_version
                  FROM scans s
                  JOIN organizations o ON o.id = s.org_id
                  JOIN teams t ON t.id = s.team_id
@@ -2603,7 +2638,17 @@ fn row_to_scan_summary(row: &sqlx::postgres::PgRow) -> AppResult<ScanRecordSumma
     let ts: OffsetDateTime = row.try_get("recorded_at")?;
     let grade_str: String = row.try_get("eco_grade")?;
     let gate_str: String = row.try_get("gate")?;
+    let provenance: Value = row
+        .try_get::<Option<Value>, _>("provenance")?
+        .unwrap_or(Value::Null);
+    let field = |name: &str| provenance[name].as_str().map(str::to_owned);
     Ok(ScanRecordSummary {
+        scan_scope: field("scanScope"),
+        rule_pack_version: field("rulePackVersion"),
+        expected_pack_version: field("expectedPackVersion"),
+        ruleset_version: field("rulesetVersion"),
+        methodology_version: row.try_get("methodology_version")?,
+        promoted: provenance["promotedOnReceipt"].as_bool(),
         observed_at: Some(format_timestamp(
             row.try_get::<Option<OffsetDateTime>, _>("observed_at")?
                 .unwrap_or(ts),

@@ -27,7 +27,7 @@ test.describe('WCAG 2.2 Accessibility & High-Contrast Compliance', () => {
     await expect(page.locator('body')).toHaveClass(/a11y-high-contrast/);
     await expect(page.locator('#sr-live-region')).toContainText('Accessibility mode turned ON');
 
-    await page.getByRole('link', { name: 'Teams' }).click();
+    await page.getByRole('link', { name: 'Teams', exact: true }).click();
     await expect(page.locator('body')).toHaveClass(/a11y-high-contrast/);
     await expect(page.getByTestId('a11y-toggle')).toHaveAttribute('aria-checked', 'true');
   });

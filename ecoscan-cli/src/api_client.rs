@@ -29,6 +29,12 @@ pub struct ApiFindingInput {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiIngestScanPayload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan_scope: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_pack_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_ids: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cloud_provider: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -227,6 +233,9 @@ pub fn build_ingest_scan_payload(env: &EnrichedScanEnvelope) -> ApiIngestScanPay
         .collect();
 
     ApiIngestScanPayload {
+        scan_scope: None,
+        rule_pack_version: None,
+        rule_ids: None,
         cloud_provider: env
             .carbon
             .as_ref()
@@ -435,6 +444,55 @@ pub(crate) fn deliver(
     id: &str,
     body: Vec<u8>,
 ) -> Result<u16> {
+    Ok(send(base_url, token, ca_cert, id, body, "scans")?
+        .status()
+        .as_u16())
+}
+
+pub fn record_measurement(body: &serde_json::Value) -> Result<serde_json::Value> {
+    let base = resolve_api_url(None).context("Set ECOSCAN_API_URL")?;
+    let token = resolve_api_token(None).context("Set ECOSCAN_API_TOKEN")?;
+    let id = body["sourceId"].as_str().context("Missing source ID")?;
+    let response = send(
+        &base,
+        Some(&token),
+        None,
+        id,
+        serde_json::to_vec(body)?,
+        "measurements",
+    )?;
+    Ok(serde_json::from_slice(&response.bytes()?)?)
+}
+
+pub fn enqueue(
+    base_url: &str,
+    token: Option<&str>,
+    ca_cert: Option<&Path>,
+    payload: &ApiIngestScanPayload,
+) -> Result<uuid::Uuid> {
+    anyhow::ensure!(payload.findings.len() <= 10000, "Too many findings");
+    let response = send(
+        base_url,
+        token,
+        ca_cert,
+        &payload.scan_id,
+        serde_json::to_vec(payload)?,
+        "scan-jobs",
+    )?;
+    let receipt: serde_json::Value = serde_json::from_slice(&response.bytes()?)?;
+    Ok(uuid::Uuid::parse_str(
+        receipt["jobId"].as_str().context("Missing job ID")?,
+    )?)
+}
+
+fn send(
+    base_url: &str,
+    token: Option<&str>,
+    ca_cert: Option<&Path>,
+    id: &str,
+    body: Vec<u8>,
+    route: &str,
+) -> Result<reqwest::blocking::Response> {
     let url = reqwest::Url::parse(base_url)?;
     anyhow::ensure!(
         url.scheme() == "https"
@@ -446,7 +504,7 @@ pub(crate) fn deliver(
     );
     anyhow::ensure!(body.len() <= 16 * 1024 * 1024, "Oversized queued scan");
     let client = secure_client(resolve_api_ca_cert(ca_cert).as_deref())?;
-    let endpoint = format!("{base_url}/api/v1/scans");
+    let endpoint = format!("{}/api/v1/{route}", base_url.trim_end_matches('/'));
     for attempt in 0..3 {
         let mut request = client
             .post(&endpoint)
@@ -461,7 +519,7 @@ pub(crate) fn deliver(
             };
         }
         match request.send() {
-            Ok(r) if r.status().is_success() => return Ok(r.status().as_u16()),
+            Ok(r) if r.status().is_success() => return Ok(r),
             Ok(r) if !matches!(r.status().as_u16(), 408 | 429 | 500 | 502..=504) => {
                 anyhow::bail!("Scan upload failed with HTTP {}", r.status())
             }

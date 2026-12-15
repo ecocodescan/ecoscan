@@ -15,7 +15,7 @@ DECLARE
     bounds text;
 BEGIN
     SET LOCAL TIME ZONE 'UTC';
-    IF NOT EXISTS (SELECT FROM databasechangelog WHERE id = '009-federation-and-maintenance') THEN
+    IF NOT EXISTS (SELECT FROM databasechangelog WHERE id = '010-account-recovery-and-scope') THEN
         RAISE EXCEPTION 'Missing partition migration';
     END IF;
     FOREACH parent IN ARRAY ARRAY['scans','scan_findings','telemetry_samples','audit_events'] LOOP

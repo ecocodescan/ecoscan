@@ -303,6 +303,7 @@ async fn branches(
     let rows=sqlx::query_scalar("SELECT jsonb_build_object('id',id,'branch',git_branch,'scanUuid',scan_uuid,'observedAt',ts,'gate',gate,'score',eco_score,'default',is_default) FROM
  (SELECT DISTINCT ON(git_branch) s.id,git_branch,scan_uuid,coalesce(observed_at,recorded_at) ts,s.gate,eco_score,git_branch=r.default_branch is_default
  FROM scans s JOIN repositories r ON r.id=s.repo_id WHERE s.org_id=$1 AND r.name_lower=lower($2)
+ AND coalesce(s.provenance->>'scanScope','repository')='repository' AND (git_branch<>r.default_branch OR s.id=r.latest_scan_id)
  ORDER BY git_branch,coalesce(observed_at,recorded_at) DESC,s.id DESC) b WHERE id>$3 ORDER BY id LIMIT $4")
  .bind(org).bind(repo).bind(after).bind(limit+1).fetch_all(&s.pools.read).await?;
     Ok(page(rows, limit))
@@ -336,7 +337,7 @@ async fn comparison(
     AppPath(id): AppPath<Uuid>,
 ) -> Output {
     let org = tenant(&s, &c).await?;
-    let value=sqlx::query_scalar("SELECT scan_comparison||jsonb_build_object('previousScanUuid',provenance->'previousScanUuid','regression',coalesce((scan_comparison->>'newlyAdded')::int,0)>0 OR eco_score<(scan_comparison->>'prevScore')::float8) FROM scans WHERE org_id=$1 AND scan_uuid=$2")
+    let value=sqlx::query_scalar("SELECT scan_comparison||jsonb_build_object('previousScanUuid',provenance->'previousScanUuid','regression',(provenance->>'previousScanUuid') IS NOT NULL AND (coalesce((scan_comparison->>'newlyAdded')::int,0)>0 OR eco_score<(scan_comparison->>'prevScore')::float8)) FROM scans WHERE org_id=$1 AND scan_uuid=$2")
  .bind(org).bind(id).fetch_optional(&s.pools.read).await?.ok_or_else(missing)?;
     Ok(Json(value))
 }

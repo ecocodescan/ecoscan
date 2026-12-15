@@ -120,6 +120,80 @@ paths:
       summary: Retrieve immutable compliance audit events for the caller's organization (`GET /api/v1/audit-events`).
       tags:
       - Audit
+  /api/v1/auth/accounts:
+    post:
+      operationId: manageAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountChange'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountReceipt'
+          description: Account action completed, optional code displayed once
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Malformed request
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Authentication required
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Forbidden
+        '408':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Request Timeout
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Payload Too Large
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unsupported media type
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Invalid fields
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Service Unavailable
+      security:
+      - BearerAuth: []
+      tags:
+      - Auth
   /api/v1/auth/api-keys:
     get:
       operationId: listApiKeys
@@ -636,6 +710,72 @@ paths:
       security:
       - BearerAuth: []
       summary: Retrieve active authenticated user profile and persistent session metadata (`GET /api/v1/auth/me`).
+      tags:
+      - Auth
+  /api/v1/auth/recover:
+    post:
+      operationId: recoverPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Recovery'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountReceipt'
+          description: Password changed and sessions revoked
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Malformed request
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Invalid or expired code
+        '408':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Request Timeout
+        '413':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Payload Too Large
+        '415':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Unsupported media type
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Invalid fields
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Too Many Requests
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Service Unavailable
       tags:
       - Auth
   /api/v1/auth/refresh:
@@ -5430,6 +5570,40 @@ paths:
       - Operations
 components:
   schemas:
+    AccountAction:
+      enum:
+      - invite
+      - revoke
+      - recover
+      - role
+      type: string
+    AccountChange:
+      additionalProperties: false
+      properties:
+        action:
+          $ref: '#/components/schemas/AccountAction'
+        email:
+          format: email
+          type: string
+        role:
+          type:
+          - string
+          - 'null'
+      required:
+      - action
+      - email
+      type: object
+    AccountReceipt:
+      properties:
+        code:
+          type:
+          - string
+          - 'null'
+        updated:
+          type: boolean
+      required:
+      - updated
+      type: object
     ApiKeyCreateRequest:
       description: Request payload to issue a scoped CI/CD API key (`POST /api/v1/auth/api-keys`).
       properties:
@@ -6054,6 +6228,16 @@ components:
           type:
           - string
           - 'null'
+        ruleIds:
+          items:
+            type: string
+          type:
+          - array
+          - 'null'
+        rulePackVersion:
+          type:
+          - string
+          - 'null'
         rulesetVersion:
           maxLength: 128
           minLength: 1
@@ -6062,6 +6246,10 @@ components:
           - 'null'
         scanId:
           format: uuid
+          type:
+          - string
+          - 'null'
+        scanScope:
           type:
           - string
           - 'null'
@@ -6271,6 +6459,8 @@ components:
     Pack:
       additionalProperties: false
       properties:
+        enforce:
+          type: boolean
         ruleIds:
           items:
             type: string
@@ -6389,6 +6579,23 @@ components:
       - matureTreesNeeded
       - vcpuHoursSaved
       - cloudRegionNote
+      type: object
+    Recovery:
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+        email:
+          format: email
+          type: string
+        password:
+          maxLength: 256
+          minLength: 8
+          type: string
+      required:
+      - email
+      - code
+      - password
       type: object
     RefreshTokenRequest:
       description: Optional refresh token request payload (`POST /api/v1/auth/refresh`); also reads `ecoscan_refresh` cookie.
@@ -6647,11 +6854,20 @@ components:
           maximum: 1000000000
           minimum: 0
           type: number
+        energyErrorKwh:
+          format: double
+          type:
+          - number
+          - 'null'
         energyKwh:
           format: double
           maximum: 1000000000
           minimum: 0
           type: number
+        energySource:
+          type:
+          - string
+          - 'null'
         gridGPerKwh:
           format: double
           maximum: 10000
@@ -6672,6 +6888,11 @@ components:
         sourceId:
           format: uuid
           type: string
+        windowStart:
+          format: date-time
+          type:
+          - string
+          - 'null'
       required:
       - sourceId
       - repository
@@ -6751,6 +6972,10 @@ components:
         ecoScore:
           format: double
           type: number
+        expectedPackVersion:
+          type:
+          - string
+          - 'null'
         gate:
           $ref: '#/components/schemas/QualityGateStatus'
         gcpRegion:
@@ -6763,16 +6988,36 @@ components:
           - 'null'
         grade:
           $ref: '#/components/schemas/EcoGrade'
+        methodologyVersion:
+          type:
+          - string
+          - 'null'
         observedAt:
           type:
           - string
           - 'null'
         organization:
           type: string
+        promoted:
+          type:
+          - boolean
+          - 'null'
         recordedAt:
           type: string
         repository:
           type: string
+        rulePackVersion:
+          type:
+          - string
+          - 'null'
+        rulesetVersion:
+          type:
+          - string
+          - 'null'
+        scanScope:
+          type:
+          - string
+          - 'null'
         scanUuid:
           format: uuid
           type: string

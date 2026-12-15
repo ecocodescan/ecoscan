@@ -4,7 +4,7 @@
 # and Windows (WSL2 / Git Bash / MSYS2).
 #
 # Quick install from remote repository:
-#   curl -fsSL https://raw.githubusercontent.com/<org>/ecoscan/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/gnanendra-bogireddy/ecoscan/main/ecoscan-cli/install.sh | bash
 # Or install directly from a local checkout:
 #   ./install.sh
 
@@ -12,7 +12,7 @@ set -euo pipefail
 
 ECOSCAN_VERSION="${ECOSCAN_VERSION:-0.0.1}"
 ECOSCAN_INSTALL_DIR="${ECOSCAN_INSTALL_DIR:-$HOME/.local/bin}"
-ECOSCAN_REPO_SLUG="${ECOSCAN_REPO_SLUG:-green-code-initiative/ecoscan}"
+ECOSCAN_REPO_SLUG="${ECOSCAN_REPO_SLUG:-gnanendra-bogireddy/ecoscan}"
 ECOSCAN_REPO_URL="${ECOSCAN_REPO_URL:-https://github.com/${ECOSCAN_REPO_SLUG}.git}"
 ECOSCAN_RELEASE_URL="${ECOSCAN_RELEASE_URL:-https://github.com/${ECOSCAN_REPO_SLUG}/releases/download}"
 ECOSCAN_REF="${ECOSCAN_REF:-main}"
@@ -391,7 +391,8 @@ main() {
       tmp_dir="$(mktemp -d)"
       log "Fetching EcoScan source from ${ECOSCAN_REPO_URL} (${ECOSCAN_REF})..."
       git clone --depth 1 --branch "$ECOSCAN_REF" "$ECOSCAN_REPO_URL" "$tmp_dir/ecoscan"
-      src_dir="$tmp_dir/ecoscan"
+      src_dir="$tmp_dir/ecoscan/ecoscan-cli"
+      is_local_ecoscan_repo "$src_dir" || die "CLI sources missing from remote checkout"
     else
       log "Building from local source directory: $src_dir"
     fi

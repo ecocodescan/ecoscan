@@ -4,6 +4,8 @@ cd "$(dirname "$0")/.."
 for file in install.sh */install.sh tests/*.sh deploy/cloud/*.sh dashboard/scripts/test-browser.sh ecoscan-api/scripts/*.sh; do
   bash -n "$file"
 done
+bash -n operations/verify-archive.sh
+node --test operations/operations.test.mjs
 for crate in ecoscan-cli ecoscan-api; do
   (
     cd "$crate"

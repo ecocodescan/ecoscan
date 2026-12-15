@@ -45,7 +45,7 @@ fn operation_ids_are_unique_and_all_paths_declare_a_success() {
     }
     assert_eq!(
         ids.len(),
-        58,
+        60,
         "review fixtures and permissions when adding operations"
     );
 }
@@ -59,6 +59,7 @@ fn service_keys_are_only_documented_for_ingest_writes() {
             "/health"
                 | "/readyz"
                 | "/healthz"
+                | "/api/v1/auth/recover"
                 | "/api/v1/auth/login"
                 | "/api/v1/auth/register"
                 | "/api/v1/auth/refresh"

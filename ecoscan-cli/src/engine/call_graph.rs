@@ -119,6 +119,12 @@ fn ecosystem_compatible(caller: Language, callee: Language) -> bool {
     )
 }
 
+// A Rust receiver method cannot be resolved to an unrelated free function
+// by its last identifier. Retain free and module-qualified function calls.
+fn unresolved_method(lang: Language, code: &str, start: usize) -> bool {
+    lang == Language::Rust && code[..start].trim_end().ends_with('.')
+}
+
 fn is_ignored_helper_name(name: &str) -> bool {
     matches!(
         name,
@@ -399,6 +405,38 @@ pub fn summarize_file(path: &Path, lang: Language, source: &str) -> FileCallSumm
 
     let raw_lines: Vec<&str> = source.lines().collect();
     let (code_lines, line_strings) = mask_code_for_call_graph(source, lang);
+    // Function-valued parameters shadow same-named helpers from other modules.
+    static CALLBACK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\b(\w+)\s*:\s*(?:(?:impl|dyn)\s+)?(?:Fn(?:Mut|Once)?|fn)\s*\(").unwrap()
+    });
+    // A package import already has a binding. Do not infer a local helper
+    // from its spelling, even through a multi-hop call chain.
+    static PACKAGE_IMPORT: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"(?m)^\s*import\s+(?:([\w$]+)\s*,?\s*)?(?:\{([^{}]*)\}\s*)?from\s*['"](?:node:|[a-zA-Z0-9@])"#).unwrap()
+    });
+    let mut bound: HashSet<_> = if lang == Language::Rust {
+        CALLBACK
+            .captures_iter(source)
+            .map(|c| c.get(1).unwrap().as_str())
+            .collect()
+    } else {
+        HashSet::new()
+    };
+    if matches!(lang, Language::JavaScript | Language::TypeScript) {
+        for captures in PACKAGE_IMPORT.captures_iter(source) {
+            if let Some(default) = captures.get(1) {
+                bound.insert(default.as_str());
+            }
+            if let Some(named) = captures.get(2) {
+                bound.extend(
+                    named
+                        .as_str()
+                        .split(',')
+                        .filter_map(|part| part.split_whitespace().last()),
+                );
+            }
+        }
+    }
     let mut summary = FileCallSummary::default();
     let mut active_fn: Option<(String, usize, usize, isize)> = None;
     let mut loop_brace_depth: usize = 0;
@@ -477,6 +515,9 @@ pub fn summarize_file(path: &Path, lang: Language, source: &str) -> FileCallSumm
                     continue;
                 };
                 let callee = m.as_str();
+                if bound.contains(callee) || unresolved_method(lang, trimmed, m.start()) {
+                    continue;
+                }
                 if callee != fn_name && !is_ignored_helper_name(callee) {
                     summary.edges.push(FnCallEdge {
                         caller_fn: fn_name.clone(),
@@ -499,6 +540,7 @@ pub fn summarize_file(path: &Path, lang: Language, source: &str) -> FileCallSumm
             && !trimmed.contains(" for<")
             // A long-lived worker is not an iteration over rows.
             && !(lang==Language::Rust && trimmed.starts_with("loop") && trimmed[4..].trim_start().starts_with('{'))
+            && !(lang == Language::Rust && trimmed.starts_with("while !*") && trimmed.contains(".borrow()"))
             && LOOP_HEADER_RE.is_match(trimmed);
         if is_loop_header {
             if matches!(lang, Language::Python | Language::Ruby) {
@@ -514,6 +556,9 @@ pub fn summarize_file(path: &Path, lang: Language, source: &str) -> FileCallSumm
                     continue;
                 };
                 let callee = m.as_str();
+                if bound.contains(callee) || unresolved_method(lang, trimmed, m.start()) {
+                    continue;
+                }
                 if is_ignored_helper_name(callee) {
                     continue;
                 }
@@ -563,13 +608,15 @@ fn expand_summary_edges_one_hop(
         let Some(callee_defs) = sinks_by_name.get(edge.callee_fn.as_str()) else {
             continue;
         };
-        let Some(callee_target) = callee_defs
+        let mut candidates = callee_defs
             .iter()
-            .filter(|d| d.hops == hop - 1 && ecosystem_compatible(edge.language, d.language))
-            .min_by_key(|d| d.hops)
-        else {
+            .filter(|d| d.hops == hop - 1 && ecosystem_compatible(edge.language, d.language));
+        let Some(callee_target) = candidates.next() else {
             continue;
         };
+        if candidates.next().is_some() {
+            continue;
+        }
         best_depth.insert(caller_key, hop);
         let mut chain = Vec::with_capacity(callee_target.via_chain.len() + 1);
         chain.push(callee_target.fn_name.clone());
@@ -590,8 +637,31 @@ fn expand_summary_edges_one_hop(
 
 /// Resolves direct and multi-hop (up to 4 hops) cross-file loop calls into I/O-heavy helpers.
 pub fn resolve_cross_file_issues(summaries: &[FileCallSummary], filter: &ScanFilter) -> Vec<Issue> {
-    const MAX_CALLGRAPH_HOPS: usize = 4;
-
+    // Resolve each crate independently, including transitive edges.
+    let mut groups: HashMap<Option<PathBuf>, Vec<&FileCallSummary>> = HashMap::new();
+    for s in summaries {
+        let file = s
+            .defs
+            .first()
+            .map(|d| &d.file)
+            .or_else(|| s.edges.first().map(|d| &d.file))
+            .or_else(|| s.loop_calls.first().map(|d| &d.file));
+        let root = file
+            .filter(|p| p.extension().is_some_and(|e| e == "rs"))
+            .and_then(|p| {
+                p.ancestors()
+                    .skip(1)
+                    .find(|dir| dir.join("Cargo.toml").is_file())
+            })
+            .map(Path::to_path_buf);
+        groups.entry(root).or_default().push(s);
+    }
+    groups
+        .into_values()
+        .flat_map(|group| resolve_group(&group, filter))
+        .collect()
+}
+fn resolve_group(summaries: &[&FileCallSummary], filter: &ScanFilter) -> Vec<Issue> {
     let mut sinks_by_name: HashMap<String, Vec<FunctionSinkDef>> = HashMap::new();
     let mut best_depth: HashMap<(String, PathBuf), usize> = HashMap::new();
 
@@ -609,6 +679,7 @@ pub fn resolve_cross_file_issues(summaries: &[FileCallSummary], filter: &ScanFil
         return Vec::new();
     }
 
+    const MAX_CALLGRAPH_HOPS: usize = 4;
     // Propagate transitive edges up to MAX_CALLGRAPH_HOPS (cycle-safe shortest hop tracking)
     for hop in 1..=MAX_CALLGRAPH_HOPS {
         let mut newly_added: Vec<FunctionSinkDef> = Vec::new();
@@ -645,15 +716,15 @@ pub fn resolve_cross_file_issues(summaries: &[FileCallSummary], filter: &ScanFil
             let Some(candidates) = sinks_by_name.get(call.fn_name.as_str()) else {
                 continue;
             };
-            let Some(target) = candidates
-                .iter()
-                .filter(|d| {
-                    d.root_file != call.file && ecosystem_compatible(call.language, d.language)
-                })
-                .min_by_key(|d| d.hops)
-            else {
+            let mut targets = candidates.iter().filter(|d| {
+                d.root_file != call.file && ecosystem_compatible(call.language, d.language)
+            });
+            let Some(target) = targets.next() else {
                 continue;
             };
+            if targets.next().is_some() {
+                continue;
+            }
 
             let dedup_key = (call.file.clone(), call.line, call.fn_name.clone());
             if !emitted.insert(dedup_key) {
@@ -704,6 +775,52 @@ pub fn resolve_cross_file_issues(summaries: &[FileCallSummary], filter: &ScanFil
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn respects_javascript_import_bindings() {
+        let sink = summarize_file(
+            Path::new("report.mjs"),
+            Language::JavaScript,
+            "export function request() {\n return fetch(url);\n}",
+        );
+        for (module, count) in [("node:https", 0), ("other-package", 0), ("./report.mjs", 1)] {
+            let code=format!("import {{ request }} from '{module}';\nfunction check() {{\n for (const row of rows) {{\n request(row);\n }}\n}}");
+            let caller = summarize_file(Path::new("check.mjs"), Language::JavaScript, &code);
+            assert_eq!(
+                resolve_cross_file_issues(&[sink.clone(), caller], &ScanFilter::default()).len(),
+                count
+            );
+        }
+    }
+
+    #[test]
+    fn separates_crates_and_skips_unresolved_methods() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["cli", "api"] {
+            let path = dir.path().join(name);
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join("Cargo.toml"), "").unwrap();
+        }
+        let sink = summarize_file(
+            &dir.path().join("api/db.rs"),
+            Language::Rust,
+            "fn load_records() {\n    sqlx::query(\"SELECT id FROM items\");\n}",
+        );
+        let caller = |path: &str, receiver: &str| {
+            summarize_file(
+                &dir.path().join(path),
+                Language::Rust,
+                &format!(
+                    "fn run() {{\n for item in items {{\n  {receiver}load_records();\n }}\n}}"
+                ),
+            )
+        };
+        let count =
+            |call| resolve_cross_file_issues(&[sink.clone(), call], &ScanFilter::default()).len();
+        assert_eq!(count(caller("api/main.rs", "")), 1);
+        assert_eq!(count(caller("api/main.rs", "r.")), 0);
+        assert_eq!(count(caller("cli/main.rs", "")), 0);
+    }
 
     #[test]
     fn detects_cross_file_loop_into_db_helper() {

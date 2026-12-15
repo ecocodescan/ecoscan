@@ -86,6 +86,13 @@ pub(super) async fn update(
 #[derive(Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Sample {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(format=DateTime)]
+    window_start: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    energy_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    energy_error_kwh: Option<f64>,
     source_id: Uuid,
     repository: String,
     #[schema(format=DateTime)]
@@ -110,7 +117,21 @@ impl Sample {
         ] {
             validate_clean_text(field, v, 1, max)?;
         }
-        observation_time(&self.measured_at)?;
+        let end = observation_time(&self.measured_at)?;
+        if let Some(start) = &self.window_start {
+            if observation_time(start)? >= end {
+                return Err(invalid());
+            }
+        }
+        if let Some(source) = &self.energy_source {
+            validate_clean_text("energySource", source, 1, 160)?;
+        }
+        if self
+            .energy_error_kwh
+            .is_some_and(|e| !(0.0..=1e9).contains(&e))
+        {
+            return Err(invalid());
+        }
         if !(1.0..=1e18).contains(&self.requests)
             || !(0.0..=1e9).contains(&self.energy_kwh)
             || !(0.0..=1e4).contains(&self.grid_g_per_kwh)
@@ -209,6 +230,8 @@ pub struct Target {
 #[derive(Deserialize, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Pack {
+    #[serde(default)]
+    enforce: bool,
     version: String,
     #[schema(min_items = 1, max_items = 5000)]
     rule_ids: Vec<String>,
@@ -258,13 +281,17 @@ pub(super) async fn target(
 pub(super) async fn rules(
     State(s): State<AppState>,
     AuthUser(c): AuthUser,
-    AppJson(p): AppJson<Pack>,
+    AppJson(mut p): AppJson<Pack>,
 ) -> Output {
     validate_clean_text("version", &p.version, 1, 128)?;
     if !(1..=5000).contains(&p.rule_ids.len()) {
         return Err(invalid());
     }
     let mut ids = std::collections::HashSet::new();
+    for id in &mut p.rule_ids {
+        *id = id.trim().to_ascii_uppercase();
+    }
+    p.rule_ids.sort();
     for id in &p.rule_ids {
         validate_clean_text("ruleId", id, 1, 64)?;
         if !ids.insert(id) {
@@ -306,6 +333,9 @@ pub(super) async fn progress(State(s): State<AppState>, AuthUser(c): AuthUser) -
 #[test]
 fn sample_accounts_for_embodied_and_functional_unit() {
     let mut p = Sample {
+        window_start: None,
+        energy_source: None,
+        energy_error_kwh: None,
         source_id: Uuid::nil(),
         repository: "web".into(),
         boundary: "service".into(),
@@ -317,6 +347,13 @@ fn sample_accounts_for_embodied_and_functional_unit() {
         requests: 2000.,
     };
     assert_eq!(p.result().unwrap()["sciGPer1kReq"], 110.);
+    p.window_start = Some("2025-02-01T00:00:01Z".into());
+    assert!(p.result().is_err());
+    p.window_start = Some("2025-01-31T23:00:00Z".into());
+    p.energy_error_kwh = Some(-0.01);
+    assert!(p.result().is_err());
+    p.energy_error_kwh = Some(0.1);
+    assert!(p.result().is_ok());
     p.requests = 0.;
     assert!(p.result().is_err());
 }

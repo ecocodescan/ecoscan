@@ -15,6 +15,7 @@ db() { PGPASSWORD="$DB_PASSWORD" psql -X --set ON_ERROR_STOP=on "$@"; }
 case "${1:?}" in
   partitions)
     db -c 'SELECT ensure_monthly_partitions(6);'
+    db -f operations/maintenance.sql
     ;;
   migrate|release)
     db -c "SELECT 'ecoscan_runtime'::regrole;"

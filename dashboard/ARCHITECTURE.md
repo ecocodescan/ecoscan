@@ -52,3 +52,9 @@ See [query boundaries](docs/architecture-decisions/001-query-boundaries.md), [AP
 ## Static hosting
 
 On Pages, the [edge entry point](cloudflare/edge.mjs) forwards only versioned API and health requests. Static files and client routes bypass the function. The server-side origin token is independent of session and scan credentials. Authentication uses a host-only refresh cookie. The gateway allows only that cookie on authentication paths, rejects cross-origin browser requests and upstream redirects, and disables API caching. The [package script](scripts/pages.mjs) embeds only public origins and a release identifier.
+
+## Evidence and account state
+
+The scan comparison loads both cursor chains on demand, up to the ingestion limit of 10,000 occurrences per scan. It stops on incomplete evidence and cancels stale reads when selection changes. Groups use rule and fingerprint. Counts retain duplicate occurrences and display both sets of locations. GitHub links require an owner/repository name and commit identifier.
+
+Measurement comparisons require successive windows and matching repository, boundary, energy source and intensity source. The UI adds absolute energy uncertainties after normalization. Carbon figures use the supplied intensity and embodied allocation. Administrator-issued codes stay in component memory. API mode hides demo Google controls. The user redeems a recovery code on the sign-in form and signs in again.

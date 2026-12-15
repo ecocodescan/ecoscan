@@ -59,6 +59,8 @@ pub fn build_router(state: AppState, cfg: &AppConfig) -> Router {
             get(repositories::lookup_repository),
         )
         .route("/api/v1/leaderboard", get(leaderboard::get_leaderboard))
+        .route("/api/v1/auth/accounts", post(auth::manage_account))
+        .route("/api/v1/auth/recover", post(auth::recover_password))
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/register", post(auth::register))
         .route("/api/v1/auth/refresh", post(auth::refresh))

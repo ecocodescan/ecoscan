@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import catalog from '@/data/catalog.json';
 import meta from '@/data/ruleMetadata.json';
+defineProps<{ selected?: string[] }>();
+defineEmits<{ toggle: [id: string] }>();
 const text = ref(String(useRoute().query.rule || '')),
   family = ref(''),
   page = ref(0);
@@ -23,8 +25,8 @@ watch([text, family], () => (page.value = 0));
   <section class="panel">
     <h2>Rule catalog · CLI {{ meta.version }}</h2>
     <p>
-      {{ meta.entries }} catalog entries · {{ meta.ids }} distinct IDs. Some entries are references or
-      language variants.
+      {{ meta.entries }} catalog entries · {{ meta.ids }} distinct IDs. Some entries are references
+      or language variants.
     </p>
     <div class="toolbar">
       <label>Rule, language or severity<input v-model="text" type="search" /></label>
@@ -38,10 +40,20 @@ watch([text, family], () => (page.value = 0));
     <p role="status">{{ items.length }} matches</p>
     <details v-for="(r, i) in items.slice(page * 20, page * 20 + 20)" :key="r.id + r.language + i">
       <summary>{{ r.id }} · {{ r.language }} · {{ r.title }}</summary>
+      <label v-if="selected && !['GCI519', 'GCI520', 'GCI602'].includes(r.id)"
+        ><input
+          type="checkbox"
+          :checked="selected.includes(r.id)"
+          @change="$emit('toggle', r.id)"
+        />
+        Include {{ r.id }} in draft</label
+      >
       <p>{{ r.family }} · {{ r.severity }} · {{ r.stage }}</p>
       <p>{{ r.fix }}</p>
       <p v-if="r.source">
-        <a :href="r.source" target="_blank" rel="noopener noreferrer">Public guidance for {{ r.id }}</a>
+        <a :href="r.source" target="_blank" rel="noopener noreferrer"
+          >Public guidance for {{ r.id }}</a
+        >
       </p>
       <template v-if="r.examples"
         ><h3>Pattern to review</h3>

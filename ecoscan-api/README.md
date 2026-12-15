@@ -60,7 +60,7 @@ Use `ecoscan scan . --metadata-preview` to inspect the camelCase scan contract w
 
 ## Fleet API
 
-The [generated specification](openapi/ecoscan-api.yaml) covers 58 operations. Paths below are relative to `/api/v1`. Apply Liquibase through 009 before upgrading the API. Existing local certificates can be renewed with `./install.sh prepare` from the workspace root. Restart the affected test containers after renewal.
+The [generated specification](openapi/ecoscan-api.yaml) covers 60 operations. Paths below are relative to `/api/v1`. Apply Liquibase through 010 before upgrading the API. Existing local certificates can be renewed with `./install.sh prepare` from the workspace root. Restart the affected test containers after renewal.
 
 | Workflow | Endpoints and behavior |
 |---|---|
@@ -68,7 +68,7 @@ The [generated specification](openapi/ecoscan-api.yaml) covers 58 operations. Pa
 | Review a scan | `GET /scans/{scanUuid}/findings`, `/comparison` and `/sci` return the full finding pages, branch delta and model inputs respectively. |
 | Check coverage | `GET /repositories/coverage`, `/health`, `/unscanned` and `/stale?days=7` use the default branch. `GET /repositories/branches?repo=org%2Fservice` lists branch heads. |
 | Triage findings | `GET /findings?repo=org%2Fservice`, `GET /findings/summary`, `GET /findings/{findingId}` and `GET /findings/{findingId}/history`. Use PATCH with the current revision to comment, assign or request an exception. |
-| Manage settings | GET and PUT `/policies`, `/targets` and `/rules`. The rules resource stores a version and rule ID manifest. It does not execute uploaded code or change CLI behavior. GET `/targets/progress` shows remaining annual budgets. |
+| Manage settings | GET and PUT `/policies`, `/targets` and `/rules`. The rules resource stores a version, sorted IDs and optional enforcement. With enforcement, inconsistent publications return 409 or fail in the queued worker. GET `/targets/progress` shows remaining annual budgets. |
 | Record measurements | POST `/measurements` with a unique sourceId. GET lists persisted samples. POST `/carbon/estimate` calculates one scenario and POST `/carbon/compare` compares two with a shared boundary. GET `/carbon/regions` currently returns the bundled GCP catalog and accepts If-None-Match. |
 | Protect CI | Specify optional `team` and `repository` when creating a key. POST `/auth/api-keys/{keyId}/rotate` immediately replaces its secret. DELETE `/auth/api-keys/{keyId}` revokes it. A machine key cannot read job results. |
 
@@ -102,3 +102,9 @@ The result is 110 g CO₂e per 1,000 requests. Measurements are reported by the 
 - Use `sort=score|name|waste|issues` on team, repository and leaderboard lists. Use limit and offset for alternate orders. Existing score cursors remain available on team and repository reads.
 - Filter findings by repo, severity, status, assignee and search. The active filter includes open and in-progress findings and expired exceptions. The detail response can include latest-scan evidence.
 - The [consumer guide](../dashboard/API_INTEGRATION.md) explains the generated operation map and browser projections. New provider and consumer changes await execution.
+
+## Account and receipt changes
+
+Apply migration 010 and [runtime grants](../ecoscan-liquibase/scripts/runtime-grants.sql) first. A signed-in administrator uses `POST /api/v1/auth/accounts` with email, action and optional role. Actions are `invite`, `revoke`, `recover` and `role`. Invites last 24 hours. Recovery lasts 15 minutes. Redeem recovery through `POST /api/v1/auth/recover` with email, code and new password. Use the separate operator process for administrators. Session revocation covers role and password changes.
+
+Inspect `scanScope`, `promoted`, `rulesetVersion`, `rulePackVersion`, `expectedPackVersion` and `methodologyVersion` on receipts. Ingestion accepts historical clients. Restrict older publishers to full scans. Measurements accept `windowStart`, `energySource` and `energyErrorKwh` alongside the existing sample fields.

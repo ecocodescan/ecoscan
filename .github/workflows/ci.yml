@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Reject private files in Git
         shell: bash
         run: |
@@ -38,3 +39,10 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: stable
         run: bash tests/check.sh
+      - name: Summarize changes in this pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          cargo run --locked --quiet --manifest-path ecoscan-cli/Cargo.toml -- scan . --since "$BASE" --no-history --format json > "$RUNNER_TEMP/eco.json"
+          node operations/pr-summary.mjs "$RUNNER_TEMP/eco.json" >> "$GITHUB_STEP_SUMMARY"

@@ -703,6 +703,12 @@ impl CarbonModel {
 #[serde(rename_all = "camelCase")]
 pub struct IngestScanRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan_scope: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_pack_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_ids: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(format = DateTime)]
     pub observed_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -818,6 +824,18 @@ fn default_ecoscan_version() -> String {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanRecordSummary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scan_scope: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule_pack_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_pack_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ruleset_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub methodology_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promoted: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<String>,
     pub scan_uuid: Uuid,

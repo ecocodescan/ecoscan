@@ -14,7 +14,7 @@ URL = "https://ecoscan-api:8443/api/v1/"
 RUN = os.environ["CONTRACT_RUN"]
 TENANT = "contract-" + RUN
 LOGIN = {"email": RUN + "@example.org", "password": secrets.token_hex(20) + "Ab5!"}
-PUBLIC = {"register", "login", "refreshSession", "logout", "getHealth", "getHealthz", "getReadyz"}
+PUBLIC = {"recoverPassword","register", "login", "refreshSession", "logout", "getHealth", "getHealthz", "getReadyz"}
 
 
 def post(path, payload, headers=None):
@@ -31,6 +31,14 @@ user = {**LOGIN, "fullName": "Contract Tester", "role": "Developer", "organizati
 owner = post("auth/register", {**user, "invitationCode": os.environ.pop("CONTRACT_CODE")}).json()
 assert owner["role"] == "org_admin"
 auth = {"Authorization": "Bearer " + owner["accessToken"]}
+target_email="recover-"+LOGIN["email"]
+def account(action):
+    return {"action":action,"email":target_email,"role":"developer"}
+invite=post("auth/accounts",account("invite"),auth).json()["code"]
+post("auth/register",{**user,"email":target_email,"invitationCode":invite})
+def recovery():
+    return {"email":target_email,"password":secrets.token_hex(20)+"Ax1!",
+            "code":post("auth/accounts",account("recover"),auth).json()["code"]}
 team = {"name": "Contracts", "lead": "QA", "confluenceUrl": "",
         "languages": ["Rust"], "members": [], "repos": []}
 team_id = post("teams", team, auth).json()["id"]
@@ -68,6 +76,7 @@ bodies = {
     "savePolicy":{"minScore":80,"maxSci":1.5,"maxEdr":5},
     "saveTarget":{"annualKg":1000,"annualKwh":2500},
     "saveRules":{"version":"v1","ruleIds":["GREEN1"]},
+    "manageAccount": account("role"), "recoverPassword": recovery(),
     "login": LOGIN,
     "logout": {},
     "refreshSession": {},
@@ -124,7 +133,9 @@ def after_call(ctx, case, response):
 @schemathesis.hook
 def before_call(ctx, case, kwargs):
     name = ctx.operation.definition.raw["operationId"]
-    if name in {"login","register","refreshSession","logout"}:
+    if name=="recoverPassword" and case.id in control_ids:
+        case.body.update(recovery())
+    if name in {"login","recoverPassword","register","refreshSession","logout"}:
         time.sleep(0.06)
     # Model cross-field dependencies that OpenAPI cannot express. Leave all
     # negative cases untouched, including malformed credentials and envelopes.
@@ -160,6 +171,8 @@ def before_call(ctx, case, kwargs):
 
 
 def bind_scan(item):
+    for key in ("scanScope","rulePackVersion","ruleIds"):
+        item.pop(key,None)
     for field in ("defaultBranch","rulesetVersion","cloudProvider","intensitySource","boundary"):
         if item.get(field) is not None:
             item[field] = "main" if field=="defaultBranch" else "fixture"
@@ -178,6 +191,12 @@ def bind_scan(item):
 def bind_dependencies(name, case):
     if name == "login":
         case.body.update(LOGIN)
+    elif name == "manageAccount":
+        case.body=account("role")
+    elif name=="recoverPassword":
+        case.body=recovery()
+    elif name=="saveRules":
+        case.body["enforce"]=False
     elif name == "register":
         case.body.pop("invitationCode", None)
         case.body.update(organization=bodies[name]["organization"],
@@ -196,6 +215,8 @@ def bind_dependencies(name, case):
         case.path_parameters.update(keyId=fresh_key())
     elif name in ("estimateCarbon","recordMeasurement","compareCarbon"):
         for item in ([case.body] if name!="compareCarbon" else [case.body["baseline"],case.body["candidate"]]):
+            for key in ("windowStart","energyErrorKwh","energySource"):
+                item.pop(key,None)
             item.update(repository=sample["repository"],sourceId=str(uuid.uuid4()),boundary="App",intensitySource="Test",measuredAt=sample["measuredAt"])
     elif name in paths and name != "revokeSession":
         if str(case.meta.phase.name).lower().endswith("stateful"):

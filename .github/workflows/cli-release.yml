@@ -1,0 +1,101 @@
+name: Release Native Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            target: aarch64-apple-darwin
+            ext: tar.gz
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            ext: tar.gz
+          - os: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+            ext: tar.gz
+            use_musl: true
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            ext: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            ext: zip
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install Rust toolchain
+        run: rustup target add ${{ matrix.target }}
+
+      - name: Install musl tools on Linux
+        if: matrix.use_musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build release binary
+        working-directory: ecoscan-cli
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package archive & SHA-256
+        shell: bash
+        run: |
+          cd ecoscan-cli
+          TAG="v$(awk -F'"' '/^version = /{print $2;exit}' Cargo.toml)"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$TAG" ]]; then exit 1; fi
+          STAGE="ecoscan-${TAG}-${{ matrix.target }}"
+          mkdir -p "$STAGE"
+          if [[ "${{ matrix.ext }}" == "zip" ]]; then
+            cp "target/${{ matrix.target }}/release/ecoscan.exe" "$STAGE/"
+            cp README.md RULEBOOK.md LICENSE* "$STAGE/" 2>/dev/null || true
+            7z a -tzip "${STAGE}.zip" "$STAGE"
+            sha256sum "${STAGE}.zip" > "${STAGE}.zip.sha256"
+          else
+            cp "target/${{ matrix.target }}/release/ecoscan" "$STAGE/"
+            cp README.md RULEBOOK.md LICENSE* "$STAGE/" 2>/dev/null || true
+            tar -czf "${STAGE}.tar.gz" "$STAGE"
+            shasum -a 256 "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256" 2>/dev/null || sha256sum "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecoscan-${{ matrix.target }}
+          path: |
+            ecoscan-cli/ecoscan-*.tar.gz*
+            ecoscan-cli/ecoscan-*.zip*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: packages
+      - name: Publish all five binaries and checksums together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd packages
+          test "$(find . -name '*.sha256' | wc -l)" -eq 5
+          sha256sum --check *.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ./*

@@ -25,18 +25,22 @@ const detail = useResource<RepositoryRecord | undefined>(
   () => store.repositories.find((r) => r.name === repo.value),
   () => !!repo.value
 );
-const rules = useResource<{ config: { version: string; ruleIds: string[] } | null }>(
+const rules = useResource<{
+  config: { version: string; ruleIds: string[]; enforce?: boolean } | null;
+}>(
   () => 'getRules',
   () => ({}),
   () => ({ config: demoPack.value })
 );
 const draft = ref<Policy>(),
+  enforce = ref(false),
   version = ref(''),
   ids = ref('');
 watch(policy.data, (v) => (draft.value = v ? { ...v.config } : undefined), { immediate: true });
 watch(
   rules.data,
   (v) => {
+    enforce.value = v?.config?.enforce ?? false;
     version.value = v?.config?.version || '';
     ids.value = v?.config?.ruleIds.join(', ') || '';
   },
@@ -65,14 +69,38 @@ async function apply() {
     'effectivePolicy'
   ]);
 }
+const chosen = computed(() =>
+  [
+    ...new Set(
+      ids.value
+        .toUpperCase()
+        .split(/[,\s]+/)
+        .filter(Boolean)
+    )
+  ].sort()
+);
+function toggle(id: string) {
+  ids.value = (
+    chosen.value.includes(id) ? chosen.value.filter((x) => x !== id) : [...chosen.value, id]
+  ).join(', ');
+}
+function download() {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(rules.data.value?.config, null, 2)], { type: 'application/json' })
+  );
+  link.download = 'ecoscan-rules.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
 async function pack() {
-  const ruleIds = [...new Set(ids.value.split(/[,\s]+/).filter(Boolean))];
+  const ruleIds = chosen.value;
   if (!ruleIds.length || ruleIds.length > 5000 || ruleIds.some((id) => id.length > 64)) {
     error.value = 'Supply 1 to 5,000 valid IDs.';
     return;
   }
   if (!confirm('Replace the organization rule pack?')) return;
-  const body = { version: version.value, ruleIds };
+  const body = { version: version.value, ruleIds, enforce: enforce.value };
   await execute('saveRules', {}, body, () => (demoPack.value = body), ['getRules']);
 }
 </script>
@@ -105,7 +133,12 @@ async function pack() {
             required
         /></label>
         <label
-          >Maximum SCI<input v-model.number="draft.maxSci" type="number" min="0" step="any" required
+          >Maximum SCI<input
+            v-model.number="draft.maxSci"
+            type="number"
+            min="0"
+            step="any"
+            required
         /></label>
         <label
           >Maximum EDR %<input
@@ -125,14 +158,25 @@ async function pack() {
     </form>
     <form class="panel" @submit.prevent="pack">
       <h2>Organization rule pack</h2>
-      <p>Stored selection for tooling. Configure the CLI separately to enforce it.</p>
+      <p>
+        Select catalog entries below or enter custom IDs. Test with
+        <code>ecoscan scan . --rule-pack ecoscan-rules.json --metadata-preview</code> before
+        enforcing. Enforcement rejects uploads without the saved version and IDs.
+      </p>
       <QueryState :busy="rules.busy.value" :error="rules.error.value" @retry="rules.retry()" />
       <fieldset class="stack" :disabled="!govern || pending || !rules.data.value">
+        <label
+          ><input type="checkbox" v-model="enforce" /> Require the saved pack for uploads</label
+        >
         <label>Version<input v-model.trim="version" required maxlength="128" /></label>
-        <label>Rule IDs<textarea v-model.trim="ids" placeholder="Comma-separated IDs" required /></label
+        <label
+          >Rule IDs<textarea v-model.trim="ids" placeholder="Comma-separated IDs" required /></label
         ><button v-if="govern">Save rule pack</button>
       </fieldset>
+      <button v-if="rules.data.value?.config" type="button" @click="download">
+        Download saved manifest
+      </button>
     </form>
-    <Catalog />
+    <Catalog :selected="govern ? chosen : undefined" @toggle="toggle" />
   </AppShell>
 </template>

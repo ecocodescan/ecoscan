@@ -3,6 +3,10 @@ export const operations = {
     "GET",
     "/api/v1/audit-events"
   ],
+  "manageAccount": [
+    "POST",
+    "/api/v1/auth/accounts"
+  ],
   "listApiKeys": [
     "GET",
     "/api/v1/auth/api-keys"
@@ -30,6 +34,10 @@ export const operations = {
   "getCurrentUser": [
     "GET",
     "/api/v1/auth/me"
+  ],
+  "recoverPassword": [
+    "POST",
+    "/api/v1/auth/recover"
   ],
   "refreshSession": [
     "POST",

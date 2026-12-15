@@ -977,6 +977,8 @@ pub struct QualityGateResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BaselineFile {
+    #[serde(default)]
+    pub scope_digest: Option<String>,
     pub version: String,
     pub eco_score: f64,
     pub total_issues: usize,

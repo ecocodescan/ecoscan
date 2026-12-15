@@ -35,10 +35,14 @@ Only accepted scan envelopes enter PostgreSQL. CLI SQLite v7 history and queued 
 
 ## Upgrade and retention
 
-Apply 008 and 009 before upgrading the API. Plan index builds and a maintenance window for the latest-observation and current-finding backfill on large partitions. The backfill only seeds current findings and does not invent historical lifecycle events. Production requires PostgreSQL 19 for this profile. Include the new tables and sequences in explicit grants. Keep writes to federated_subjects restricted to the identity administrator.
+Apply 008 through 010 before upgrading the API. Plan index builds and a maintenance window for the latest-observation and current-finding backfill on large partitions. The backfill only seeds current findings and does not invent historical lifecycle events. Production requires PostgreSQL 19 for this profile. Include the new tables and sequences in explicit grants. Keep writes to federated_subjects restricted to the identity administrator.
 
 Run `SELECT prune_operational_data(10000)` as the maintenance role. Each transaction removes at most that many terminal job rows older than 30 days and that many UTC summaries older than 400 days. Repeat if the removal rate falls behind. Queued payloads remain until processing. The local verification script exercises this function in a transaction and rolls back. Confirm retention requirements and backup recovery before enabling the schedule.
 
 ## Neon permissions
 
 The initial admin owns the database and installs pgcrypto. The migrator owns the application tables, maintenance functions and Liquibase ledger. The runtime role may consume an invitation but cannot create one. Parent partition grants cover ordinary writes through parent relations. Direct partition maintenance stays with the owner. Review [explicit grants](scripts/runtime-grants.sql) whenever a new relation, sequence, upsert or worker path is introduced. Run [the hosted job](../deploy/cloud/database.sh) against a dedicated direct endpoint and keep local overrides out of the job.
+
+## Migration 010
+
+The scan index starts with tenant, repository, branch, scope and rule digest and orders observations by time and ID. Scope and manifest details stay in provenance JSONB. Recovery has one pending digest per user with a unique token hash and expiry. Reissue, revocation and redemption delete old grants transactionally. The runtime role can insert, read and delete both kinds of codes. The [archive verifier](../operations/verify-archive.sh) restores a trusted custom dump into an isolated ephemeral database and runs partition verification there.

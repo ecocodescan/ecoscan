@@ -5,6 +5,17 @@ use serde::Serialize;
 
 #[derive(Debug, Clone, Args, Serialize)]
 pub struct Inputs {
+    /// Send a measured requests window to a repository using ECOSCAN_API_URL and a user token
+    #[arg(long,requires_all=["window_start","source_id","energy_error_kwh"])]
+    #[serde(skip)]
+    pub record_for: Option<String>,
+    #[arg(long, requires = "record_for")]
+    #[serde(skip)]
+    pub window_start: Option<chrono::DateTime<chrono::Utc>>,
+    /// Stable UUID for retries of this exact sample
+    #[arg(long, requires = "record_for")]
+    #[serde(skip)]
+    pub source_id: Option<String>,
     #[arg(long)]
     pub energy_kwh: f64,
     #[arg(long)]
@@ -31,6 +42,22 @@ pub struct Inputs {
 }
 
 impl Inputs {
+    pub fn measurement(&self, repository: &str) -> Result<serde_json::Value> {
+        self.calculate()?;
+        ensure!(
+            self.unit == "requests"
+                && self.units >= 1.
+                && self.units.fract() == 0.
+                && self.window_start.is_some_and(|s| s < self.observed_at),
+            "Use a preceding window start and whole requests"
+        );
+        let id = uuid::Uuid::parse_str(self.source_id.as_deref().unwrap_or_default())?;
+        Ok(
+            serde_json::json!({"sourceId":id.to_string(),"repository":repository,"windowStart":self.window_start,"measuredAt":self.observed_at,
+        "boundary":self.boundary,"energySource":self.energy_source,"intensitySource":self.grid_source,"energyErrorKwh":self.energy_error_kwh,
+        "energyKwh":self.energy_kwh,"gridGPerKwh":self.grid_g_kwh,"embodiedG":self.embodied_g,"requests":self.units}),
+        )
+    }
     pub fn calculate(&self) -> Result<serde_json::Value> {
         let error = self.energy_error_kwh.unwrap_or(0.);
         ensure!(

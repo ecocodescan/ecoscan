@@ -44,7 +44,7 @@ impl AuthService {
         }
     }
 
-    async fn password_work<T: Send + 'static>(
+    pub(crate) async fn password_work<T: Send + 'static>(
         &self,
         job: impl FnOnce(&PasswordAndJwtManager) -> AppResult<T> + Send + 'static,
     ) -> AppResult<T> {

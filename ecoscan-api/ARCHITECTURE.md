@@ -1,6 +1,6 @@
 # Rust API architecture
 
-The release unit includes the schema, API and UI contract. Keep ingestion credentials distinct from deployment credentials. Readiness checks current schema fields and representative runtime grants through migration 009 without reading tenant records. It does not replace a live scan and session exercise.
+The release unit includes the schema, API and UI contract. Keep ingestion credentials distinct from deployment credentials. Readiness checks current schema fields and representative runtime grants through migration 010 without reading tenant records. It does not replace a live scan and session exercise.
 
 ![Proposed release sequence](../docs/images/release.svg)
 
@@ -47,13 +47,13 @@ HTTP 201 confirms a durable transaction. Summary freshness can lag that response
 
 ## CLI retry semantics
 
-The client can retain a failed full scan locally for up to seven days. A replay preserves the body and idempotency key and authenticates again. The API remains responsible for tenant validation and receipt deduplication. A delayed delivery can arrive after a newer scan. Preserve observedAt on retries to avoid overwriting a newer result. Component history and affected-scan reports remain local.
+The client can retain a failed full scan locally for up to seven days. A replay preserves the body and idempotency key and authenticates again. The API remains responsible for tenant validation and receipt deduplication. A delayed delivery can arrive after a newer scan. Preserve observedAt on retries to avoid overwriting a newer result. Component receipts are history-only. Affected-file reports stay local.
 
 ## Observation order and comparison
 
 The API serializes writes per organization and repository. A new repository uses `defaultBranch` if declared, otherwise the first reported branch. Team registration preconfigures main. Once registered the default is stable. Configure the authoritative branch before first publication, particularly for feature-first CI. The canonical time is `observedAt` with a five-minute future tolerance and a receipt-time fallback for legacy clients. Ties use insertion order. Receipt pagination uses the immutable UTC receipt timestamp and database ID. Restart old scan pagination after upgrade.
 
-The latest observation on the default branch drives repository facts, the UTC daily snapshot and the review queue. Earlier uploads remain in history and compare to their own preceding observation. Stored comparisons are snapshots taken at receipt and are not rewritten on backfill. A first scan treats every finding as new. The diff counts duplicate occurrences by fingerprint. Review state groups identical occurrences and records detection, resolution, reopening and user edits. Fallback identities hash the rule, path, line and column. Old fallback IDs may appear as replacements after upgrade.
+The latest eligible repository-wide observation on the default branch drives repository facts, the UTC daily snapshot and the review queue. Earlier uploads remain in history and compare to their own preceding observation. Stored comparisons are snapshots taken at receipt and are not rewritten on backfill. A first scan treats every finding as new. The diff counts duplicate occurrences by fingerprint. Review state groups identical occurrences and records detection, resolution, reopening and user edits. Fallback identities hash the rule, path, line and column. Old fallback IDs may appear as replacements after upgrade.
 
 ## Authorization and operations
 
@@ -80,3 +80,9 @@ The scan-job list applies owner or tenant administrator visibility and returns n
 The explicit Render configuration accepts internal HTTP only with the production checks, Render marker, a single canonical HTTPS origin, redirect disabled and a 64-hex origin secret. The gateway removes any client-supplied origin credential by building an allowlist of forwarded headers. The API compares the expected secret in constant time and removes the header before downstream processing. It permits direct GET liveness for Render. Do not use this profile for a directly exposed container.
 
 The deployment job checks the actual Git revision, authenticated readiness and rejection of a direct request before publishing Pages. Runtime database pools start at zero minimum and cap at five connections per instance in the pilot. The job workers poll idle queues every five seconds. This reduces query volume but can keep Neon awake while the API runs. Counters based on socket IP see the proxy, so apply edge rate limits wherever available. See [the selected deployment](deploy/render/render.yaml).
+
+## Scope and account transactions
+
+A repository lock serializes promotion. Observation time protects current facts even when the digest changes. Previous evidence must match branch, scope, ruleset and SCI methodology. Receipt history includes component, filtered and incomplete scans. The latest repository pointer, daily metrics and finding resolution change only on promotion. The server accepts a declared manifest only for promotion when the organization enforces its version and IDs. Clients omitting scope retain legacy repository behavior while enforcement is off.
+
+The account handler requires a local administrator session and the caller's organization. It restricts role assignment to non-administrator human roles. Recovery codes are random, stored as digests, single-use and time-limited. Redemption updates the password through the bounded Argon2 worker pool, revokes sessions and commits an audit event atomically. External identity linking remains operator-managed.

@@ -36,7 +36,7 @@ fn native_tls_retry_replay_and_permanent_failure() {
     let base = format!("https://{}", socket.local_addr().unwrap());
     let worker = std::thread::spawn(move || {
         let mut payloads = Vec::new();
-        for code in [503, 503, 503, 201, 403] {
+        for code in [503, 503, 503, 201, 403, 202, 200] {
             let (stream, _) = socket.accept().unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(10)))
@@ -49,7 +49,12 @@ fn native_tls_retry_replay_and_permanent_failure() {
                 assert!(header.len() < 8192);
             }
             let header = header.to_ascii_lowercase();
-            assert!(header.starts_with("post /api/v1/scans http/1.1"));
+            let route = match code {
+                202 => "scan-jobs",
+                200 => "measurements",
+                _ => "scans",
+            };
+            assert!(header.starts_with(&format!("post /api/v1/{route} http/1.1")));
             assert!(header.contains("authorization: bearer mock.test.token"));
             let len = header
                 .lines()
@@ -60,14 +65,29 @@ fn native_tls_retry_replay_and_permanent_failure() {
             let mut body = vec![0; len];
             request.read_exact(&mut body).unwrap();
             let json: Value = serde_json::from_slice(&body).unwrap();
-            let id = json["scanId"].as_str().unwrap();
+            let id = json[if code == 200 { "sourceId" } else { "scanId" }]
+                .as_str()
+                .unwrap();
             assert!(header.contains(&format!("idempotency-key: {id}")));
-            assert_eq!(json["findings"][0]["ruleId"], "ES-PY-16");
+            if code == 200 {
+                assert_eq!(json["energySource"], "meter");
+                assert_eq!(json["requests"], 500.0);
+                assert_eq!(json["energyErrorKwh"], 0.05);
+            } else {
+                assert_eq!(json["scanScope"], "repository");
+                assert_eq!(json["findings"][0]["ruleId"], "ES-PY-16");
+            }
             assert!(json["findings"][0].get("snippet").is_none());
             payloads.push(body);
+            let reply = if code == 202 {
+                r#"{"jobId":"12345678-1234-4234-a234-123456789abc"}"#
+            } else {
+                "{}"
+            };
             write!(
                 tls,
-                "HTTP/1.1 {code} Status\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                "HTTP/1.1 {code} Status\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                reply.len()
             )
             .unwrap();
             tls.flush().unwrap();
@@ -121,6 +141,57 @@ fn native_tls_retry_replay_and_permanent_failure() {
             .unwrap()
             .len(),
         0
+    );
+    let submitted = run(&["scan", ".", "--async-upload", "--no-history", "-f", "json"]);
+    assert!(
+        submitted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&submitted.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&submitted.stderr).contains("12345678-1234-4234-a234-123456789abc")
+    );
+    let measured = Command::new(env!("CARGO_BIN_EXE_ecoscan"))
+        .current_dir(path)
+        .env_clear()
+        .env("ECOSCAN_API_URL", &base)
+        .env("ECOSCAN_API_TOKEN", "mock.test.token")
+        .env("ECOSCAN_API_CA_CERT", &ca)
+        .args([
+            "sci",
+            "--energy-kwh",
+            "2",
+            "--grid-g-kwh",
+            "200",
+            "--embodied-g",
+            "5",
+            "--units",
+            "500",
+            "--unit",
+            "requests",
+            "--boundary",
+            "app",
+            "--energy-source",
+            "meter",
+            "--grid-source",
+            "grid",
+            "--observed-at",
+            "2025-02-01T02:00:00Z",
+            "--window-start",
+            "2025-02-01T01:00:00Z",
+            "--energy-error-kwh",
+            "0.05",
+            "--source-id",
+            "12345678-1234-4234-a234-123456789abc",
+            "--record-for",
+            "acme/app",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        measured.status.success(),
+        "{}",
+        String::from_utf8_lossy(&measured.stderr)
     );
     worker.join().unwrap();
 }

@@ -1,0 +1,44 @@
+name: Optional fleet operations
+on:
+  schedule:
+    - cron: '32 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    if: vars.ECOSCAN_REPORTS == 'enabled' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: dashboard/.nvmrc
+          package-manager-cache: false
+      - name: Summarize sustainability and delivery alerts
+        env:
+          ECOSCAN_API_URL: ${{ vars.PUBLIC_ORIGIN }}
+          REPORT_EMAIL: ${{ secrets.REPORT_EMAIL }}
+          REPORT_PASSWORD: ${{ secrets.REPORT_PASSWORD }}
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+          REPORT_WEBHOOK: ${{ secrets.REPORT_WEBHOOK }}
+        run: node operations/report.mjs --notify >> "$GITHUB_STEP_SUMMARY"
+  partitions:
+    if: vars.ECOSCAN_PARTITIONS == 'enabled' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: ecoscan-pilot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Extend partitions and preview retention
+        env:
+          DB_HOST: ${{ vars.NEON_HOST }}
+          DB_NAME: ${{ vars.NEON_DATABASE }}
+          DB_USER: ${{ vars.NEON_MIGRATOR }}
+          DB_PASSWORD: ${{ secrets.NEON_MIGRATION_PASSWORD }}
+        run: bash deploy/cloud/database.sh partitions

@@ -105,7 +105,7 @@ pub fn run_scan_with_cache(
     let canonical_root = resolve_canonical_root(root);
     let canonical_root_str = canonical_root.display().to_string();
     let filter_hash = format!(
-        "engine-v3:{}:{:?}:{}",
+        "engine-v5:{}:{:?}:{}",
         opts.filter.signature(),
         opts.filter.policy,
         if opts.filter.policy.suppression_expiry_days.is_some() {
@@ -643,6 +643,7 @@ pub fn build_baseline(report: &ScanReport) -> BaselineFile {
         })
         .collect();
     BaselineFile {
+        scope_digest: None,
         version: report.version.clone(),
         eco_score: report.eco_score,
         total_issues: report.issues.len(),

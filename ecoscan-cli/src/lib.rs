@@ -17,6 +17,7 @@ pub mod registry;
 pub mod review;
 pub mod scanner;
 pub mod sci;
+pub mod scope;
 pub mod server;
 pub mod storage;
 pub mod suppress;

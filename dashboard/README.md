@@ -61,3 +61,7 @@ The overview shows repositories with an observed default-branch scan, total trac
 ## Publishing
 
 Use the [Pages release process](DEPLOYMENT.md) for the hosted frontend. A production Pages bundle routes API requests through the same hostname and keeps the origin credential in a Pages secret. Podman uses nginx for that role.
+
+## New API workflows
+
+Use a server with migration 010 and the matching [OpenAPI contract](openapi/ecoscan-api.draft.yaml). In Administration, verify a recipient before issuing an invitation or recovery code. In Governance, expand a catalog entry to include it in a draft, save the pack and download it for CLI testing. Scans labels each receipt by scope and promotion. Set a baseline and choose a compatible receipt to compare every occurrence. In Sustainability, select the repository before recording a measurement. Compare two complete windows separately from the modeled annual budget.

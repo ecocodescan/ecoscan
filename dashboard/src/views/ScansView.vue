@@ -8,6 +8,7 @@ import { useTelemetryStore } from '@/stores/telemetry';
 import { usePages } from '@/features/pages';
 import { useResource } from '@/api/queries';
 import { demoScans, type Scan, type Branch, type Health } from '@/features/scans/model';
+import Occurrences from '@/features/scans/Occurrences.vue';
 import ScanEvidence from '@/features/scans/ScanEvidence.vue';
 
 const store = useTelemetryStore(),
@@ -78,7 +79,12 @@ const recent = useResource<{
   () => ({ jobs: [{ jobId: 'demo', queuedAt: 'Demo', attempts: 1, state: 'completed' }] }),
   () => view.value === 'jobs'
 );
-const jobs = useResource<{ state: string; attempts: number; queuedAt: string; finishedAt?: string }>(
+const jobs = useResource<{
+  state: string;
+  attempts: number;
+  queuedAt: string;
+  finishedAt?: string;
+}>(
   () => 'jobStatus',
   () => ({ jobId: jobId.value }),
   () => ({ state: 'completed', attempts: 1, queuedAt: 'Demo' }),
@@ -96,12 +102,19 @@ watch(
 );
 watch([repo, branch], () => {
   selected.value = baseline.value = undefined;
-  if (repo.value === (route.query.repo || '') && branch.value === (route.query.branch || '')) return;
+  if (repo.value === (route.query.repo || '') && branch.value === (route.query.branch || ''))
+    return;
   void router.replace({
     query: { ...route.query, repo: repo.value || undefined, branch: branch.value || undefined }
   });
 });
-const metrics = ['ecoScore', 'totalIssues', 'co2KgYr', 'sciGPer1kReq', 'avoidableWasteKwh'] as const;
+const metrics = [
+  'ecoScore',
+  'totalIssues',
+  'co2KgYr',
+  'sciGPer1kReq',
+  'avoidableWasteKwh'
+] as const;
 function metric(s: Scan, k: (typeof metrics)[number]) {
   return k === 'sciGPer1kReq' && s.gate === 'PENDING' ? null : s[k];
 }
@@ -168,6 +181,12 @@ function metric(s: Scan, k: (typeof metrics)[number]) {
         <div v-for="s in scans.data.value?.items" :key="s.scanUuid" class="toolbar">
           <button @click="selected = s">{{ s.repository }} · {{ s.gitBranch }}</button
           ><span>{{ s.observedAt || s.recordedAt }}</span>
+          <span
+            >{{ s.scanScope || 'Legacy scope' }} ·
+            {{
+              s.promoted == null ? 'Promotion unknown' : s.promoted ? 'Promoted' : 'History only'
+            }}</span
+          >
           <span class="status" :data-gate="s.gate">{{ s.gate }}</span>{{ s.ecoScore }} points ·
           {{ s.totalIssues }} issues
           <button @click="baseline = s" :aria-pressed="s.scanUuid === baseline?.scanUuid">
@@ -190,7 +209,8 @@ function metric(s: Scan, k: (typeof metrics)[number]) {
         ><div v-for="h in health.data.value?.items" :key="h.repository" class="toolbar">
           <RouterLink :to="{ name: 'repository-detail', query: { repo: h.repository } }">{{
             h.repository
-          }}</RouterLink>{{ h.defaultBranch }} · {{ h.status }} · {{ h.observedAt || 'Never scanned' }} ·
+          }}</RouterLink>{{ h.defaultBranch }} · {{ h.status }} ·
+          {{ h.observedAt || 'Never scanned' }} ·
           {{ h.gate }}
         </div></template
       >
@@ -206,11 +226,23 @@ function metric(s: Scan, k: (typeof metrics)[number]) {
       <p v-if="!selected || selected.repository !== baseline.repository">
         Select a scan of this repository to compare reported values.
       </p>
+      <p
+        v-else-if="
+          selected.scanScope !== baseline.scanScope ||
+          selected.rulesetVersion !== baseline.rulesetVersion ||
+          selected.methodologyVersion !== baseline.methodologyVersion
+        "
+        role="alert"
+      >
+        Scope, rules or SCI methodology changed. Select a comparable baseline.
+      </p>
       <template v-else
-        ><p>Check that measurement boundaries match before drawing conclusions.</p>
+        ><Occurrences v-if="store.dataMode === 'api'" :baseline="baseline" :scan="selected" />
+        <p>Check that measurement boundaries match before drawing conclusions.</p>
         <div class="tiles">
           <article v-for="k in metrics" :key="k">
-            {{ k }}<strong>{{ metric(baseline, k) ?? '—' }} → {{ metric(selected, k) ?? '—' }}</strong>
+            {{ k
+            }}<strong>{{ metric(baseline, k) ?? '—' }} → {{ metric(selected, k) ?? '—' }}</strong>
           </article>
         </div></template
       >

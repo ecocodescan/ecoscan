@@ -6,6 +6,7 @@ import { usePages } from '@/features/pages';
 import CursorButtons from '@/components/CursorButtons.vue';
 import QueryState from '@/components/QueryState.vue';
 import type { SustainabilityFinding } from '@/types/telemetry';
+import { githubSource } from './occurrences';
 import type { Scan, Comparison } from './model';
 const props = defineProps<{ scan: Scan }>();
 const store = useTelemetryStore();
@@ -31,7 +32,14 @@ const { data, error, busy, retry, previous, next, forward, back } = usePages<Sus
         >Explore SCI</RouterLink
       >
     </div>
-    <p>Scan {{ scan.scanUuid }} · Commit {{ scan.gitCommit || 'unavailable' }} · {{ scan.gcpRegion }}</p>
+    <p>
+      {{ scan.scanScope || 'Legacy scope' }} · Expected pack
+      {{ scan.expectedPackVersion || 'none' }} · Supplied {{ scan.rulePackVersion || 'none' }} ·
+      Rules <code>{{ scan.rulesetVersion || 'unknown' }}</code>
+    </p>
+    <p>
+      Scan {{ scan.scanUuid }} · Commit {{ scan.gitCommit || 'unavailable' }} · {{ scan.gcpRegion }}
+    </p>
     <p>Observed {{ scan.observedAt || 'unavailable' }} · Received {{ scan.recordedAt }}</p>
     <QueryState
       :busy="comparison.busy.value"
@@ -47,7 +55,15 @@ const { data, error, busy, retry, previous, next, forward, back } = usePages<Sus
     <QueryState :busy="busy" :error="error" :empty="!data?.items.length" @retry="retry()" />
     <article v-for="f in data?.items" :key="f.id">
       <strong>{{ f.severity }} · {{ f.ruleId }} · {{ f.ruleName }}</strong>
-      <p>{{ f.location }} · {{ f.suggestedFix }}</p>
+      <p>
+        <a
+          v-if="githubSource(scan, f.location)"
+          :href="githubSource(scan, f.location)"
+          target="_blank"
+          rel="noreferrer"
+          >{{ f.location }}</a
+        ><span v-else>{{ f.location }}</span> · {{ f.suggestedFix }}
+      </p>
     </article>
     <CursorButtons :previous="previous" :next="next" @back="back" @forward="forward" />
   </section>

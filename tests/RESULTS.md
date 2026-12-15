@@ -1,6 +1,14 @@
 # EcoScan verification record
 
-> Historical results from before the dashboard expansion. The 58-operation API, workspace screens, new browser matrix and deployment changes await a new validation run.
+## Scope and fleet update verification
+
+On 15 December 2026, local verification used the locked Rust crates, Node 26, Chromium, a fresh PostgreSQL 19 container and the API over loopback TLS. The workspace check passed. The isolated test run applied all 10 changesets, exercised the recovery and manifest checks with a dedicated administrator invitation, and passed 12 live HTTP tests. The browser run used the temporary API behind a Vite HTTPS proxy. All 10 integrated cases passed, including a persisted scan, review, occurrence comparison and measured window. The mock suite passed 36 browser and accessibility cases and 16 component cases. The final unit suite passed 53 tests, and Pact passed 29 cases.
+
+The explicit CLI scale test reached 100,000 generated Rust files. A synthetic inventory import, read-only retention preview and custom archive restore completed on disposable databases. The source tests do not certify release binaries for every platform, a hosted rollout, an external identity provider, a production backup or delivery to external recipients.
+
+## Earlier profile results
+
+The following records describe earlier runs. Their workload timings belong to the specific configurations listed.
 
 
 13–14 December 2026 · Apple Silicon host · isolated local Podman VM · PostgreSQL 19

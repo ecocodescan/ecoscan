@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const DEFAULT_RELEASE_REPO: &str = "green-code-initiative/ecoscan";
+pub const DEFAULT_RELEASE_REPO: &str = "gnanendra-bogireddy/ecoscan";
 
 #[derive(Debug, Clone)]
 pub struct UpgradeOptions {
@@ -146,7 +146,7 @@ pub fn is_newer_version(current: &str, candidate: &str) -> bool {
     }
 }
 
-/// Builds the GitHub release asset filename matching `.github/workflows/release.yml`.
+/// Builds the GitHub release asset filename matching `../.github/workflows/cli-release.yml`.
 pub fn release_asset_filename(tag: &str, target_triple: &str) -> String {
     let norm_tag = normalize_tag(tag);
     let ext = if target_triple.contains("windows") {

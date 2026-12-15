@@ -93,20 +93,26 @@ async function handleGoogleSignUp() {
             class="font-body text-body-md text-light-on-primary-container text-pretty"
             data-design-text-token="body-md"
           >
-            Connect GitHub repositories, track ISO/IEC 21031 SCI across cloud regions, and enforce green
-            Quality Gates on every pull request.
+            Connect GitHub repositories, track ISO/IEC 21031 SCI across cloud regions, and enforce
+            green Quality Gates on every pull request.
           </p>
         </div>
 
-        <div class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-on-primary/20">
+        <div
+          class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-on-primary/20"
+        >
           <div class="flex flex-col gap-gutter-xs">
             <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">{{
               catalog.ids
             }}</span>
-            <span class="font-body text-body-sm text-light-on-primary-container">Distinct rule IDs</span>
+            <span class="font-body text-body-sm text-light-on-primary-container"
+              >Distinct rule IDs</span
+            >
           </div>
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">23</span>
+            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums"
+              >23</span
+            >
             <span class="font-body text-body-sm text-light-on-primary-container"
               >Languages &amp; IaC</span
             >
@@ -149,6 +155,7 @@ async function handleGoogleSignUp() {
         </header>
 
         <button
+          v-if="store.dataMode === 'mock'"
           type="button"
           class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change"
           @click="handleGoogleSignUp"
@@ -174,7 +181,7 @@ async function handleGoogleSignUp() {
           <span>Sign up with Google</span>
         </button>
 
-        <div class="relative flex items-center justify-center">
+        <div v-if="store.dataMode === 'mock'" class="relative flex items-center justify-center">
           <div class="border-t border-light-outline-variant w-full" />
           <span
             class="bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-on-surface-variant whitespace-nowrap"
@@ -247,7 +254,9 @@ async function handleGoogleSignUp() {
               />
             </div>
             <div v-else class="flex flex-col gap-gutter-xs">
-              <label for="reg-role" class="font-label text-label-lg text-light-on-surface"> Role </label>
+              <label for="reg-role" class="font-label text-label-lg text-light-on-surface">
+                Role
+              </label>
               <select
                 id="reg-role"
                 v-model="role"
@@ -297,7 +306,9 @@ async function handleGoogleSignUp() {
             class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm hover:bg-light-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change disabled:opacity-60"
           >
             <span>{{ submitting ? 'Creating Account...' : 'Create Account' }}</span>
-            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true"
+              >arrow_forward</span
+            >
           </button>
         </form>
 

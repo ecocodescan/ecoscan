@@ -21,6 +21,7 @@ Run `./install.sh up` to create a disposable PostgreSQL 19 instance, wait for re
 | 007 | UTC month boundaries for scheduled partition creation regardless of the caller's time zone |
 | 008 | Observation times, provenance, branch indexes, jobs, review events, settings, measurements and invitation roles |
 | 009 | Pre-linked external subjects, repository freshness, current-finding backfill and bounded maintenance |
+| 010 | One-use password recovery and scoped scan history index |
 
 The [partition verification script](scripts/verify.sql) runs from `tests/live.sh` on the local disposable stack. It creates future partitions twice inside a transaction, checks four tables over eight months and rolls back. Run it only where acquiring temporary DDL locks is acceptable.
 
@@ -33,3 +34,7 @@ The CLI uses its own SQLite migration for component scores and benchmark commits
 ## Hosted database
 
 Use the [Actions database step](../deploy/cloud/database.sh) and [reviewed grants](scripts/runtime-grants.sql) for Neon. Run migrate once before importing the Render service. Run partitions monthly to extend the UTC partition horizon. Assign a named operator to this task. The workflow never drops the database or prunes stored scans.
+
+## Upgrade and verification
+
+Apply 010 before updating API replicas. Allow time for the partitioned history index. Rerun [runtime grants](scripts/runtime-grants.sql) as the owner. Check readiness and use the [maintenance guide](../operations/README.md) for weekly partition checks, retention previews and restore drills. No existing scans or audit records are removed by 010.

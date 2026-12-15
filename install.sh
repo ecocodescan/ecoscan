@@ -36,7 +36,7 @@ RUNTIME_ENV="${ROOT_DIR}/.env"
 
 mkdir -p "${LOG_ROOT}"/{setup,db,liquibase,api,web,cli,e2e} "${PID_DIR}"
 
-CMD="${1:-up}"
+CMD="${1:-help}"
 shift || true
 
 RUN_TS="$(date +%Y%m%d-%H%M%S)"

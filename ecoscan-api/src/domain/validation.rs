@@ -227,6 +227,41 @@ pub fn observation_time(raw: &str) -> AppResult<time::OffsetDateTime> {
 }
 /// Validates single scan ingestion payload.
 pub fn validate_ingest_scan(scan: &IngestScanRequest) -> AppResult<()> {
+    if let Some(scope) = scan.scan_scope.as_deref() {
+        validate_clean_text("scanScope", scope, 1, 200)?;
+        if !(matches!(scope, "repository" | "filtered" | "incomplete")
+            || scope
+                .strip_prefix("component:")
+                .is_some_and(|p| !p.trim().is_empty()))
+            || scan.ruleset_version.is_none()
+        {
+            return Err(AppError::Validation(
+                "Invalid scan scope or missing rulesetVersion".into(),
+            ));
+        }
+    }
+    if scan.rule_ids.is_some() != scan.rule_pack_version.is_some()
+        || (scan.rule_ids.is_some() && scan.scan_scope.is_none())
+    {
+        return Err(AppError::Validation(
+            "A rule pack requires scope, version and IDs".into(),
+        ));
+    }
+    if let Some(ids) = &scan.rule_ids {
+        let mut unique = std::collections::HashSet::new();
+        for id in ids {
+            validate_clean_text("ruleId", id, 1, 64)?;
+            unique.insert(id);
+        }
+        if !(1..=5000).contains(&ids.len())
+            || ids.len() != unique.len()
+            || scan.findings.iter().any(|f| !unique.contains(&f.rule_id))
+        {
+            return Err(AppError::Validation(
+                "Invalid or inconsistent rule manifest".into(),
+            ));
+        }
+    }
     if let Some(raw) = &scan.observed_at {
         observation_time(raw)?;
     }
@@ -238,6 +273,7 @@ pub fn validate_ingest_scan(scan: &IngestScanRequest) -> AppResult<()> {
     }
     for (name, value, max) in [
         ("defaultBranch", &scan.default_branch, 160),
+        ("rulePackVersion", &scan.rule_pack_version, 128),
         ("rulesetVersion", &scan.ruleset_version, 128),
         ("cloudProvider", &scan.cloud_provider, 64),
         ("boundary", &scan.boundary, 240),
@@ -460,6 +496,9 @@ mod tests {
         let base = IngestScanRequest {
             observed_at: None,
             default_branch: None,
+            scan_scope: None,
+            rule_ids: None,
+            rule_pack_version: None,
             ruleset_version: None,
             coverage_percentage: None,
             cloud_provider: None,

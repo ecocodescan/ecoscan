@@ -16,7 +16,9 @@ async function register(page: Page, name: string) {
   return { email, password };
 }
 
-test('register, reload from secure cookie and fail closed on a live API outage', async ({ page }) => {
+test('register, reload from secure cookie and fail closed on a live API outage', async ({
+  page
+}) => {
   await register(page, 'Dashboard Tester');
   const nav = page.getByRole('navigation', { name: 'Primary Navigation' });
   await expect(nav).toBeVisible();
@@ -32,7 +34,9 @@ test('register, reload from secure cookie and fail closed on a live API outage',
   await expect(page.getByTestId('mock-live-badge')).toHaveCount(0);
 });
 
-test('a failed login stays signed out and preserves the protected destination', async ({ page }) => {
+test('a failed login stays signed out and preserves the protected destination', async ({
+  page
+}) => {
   await page.goto('/teams');
   await expect(page).toHaveURL(/login\?redirect=/);
   await page.locator('#login-email').fill(randomUUID() + '@example.org');
@@ -53,7 +57,9 @@ test('sign out expires the session and blocks a fresh protected navigation', asy
   await expect(page.getByTestId('user-menu-btn')).toHaveCount(0);
 });
 
-test('developers see a read-only directory and cannot open the management route', async ({ page }) => {
+test('developers see a read-only directory and cannot open the management route', async ({
+  page
+}) => {
   await register(page, 'Directory Reader');
   await page.getByTestId('user-menu-btn').click();
   // The first account in a fresh local organization bootstraps its owner.
@@ -97,7 +103,9 @@ test('Retry restores the real directory after a temporary service failure', asyn
   await expect(page.getByTestId('mock-live-badge')).toHaveCount(0);
 });
 
-test('loading the overview and one directory never drains the remaining pages', async ({ page }) => {
+test('loading the overview and one directory never drains the remaining pages', async ({
+  page
+}) => {
   let calls = 0;
   await page.route('**/api/v1/teams?*', (route) => {
     calls++;
@@ -126,7 +134,10 @@ test('a successful login returns to the requested directory after sign out', asy
   await expect(page.getByTestId('user-menu-btn')).toContainText('Return Tester');
 });
 
-test('clearing the refresh cookie prevents session recovery on reload', async ({ page, context }) => {
+test('clearing the refresh cookie prevents session recovery on reload', async ({
+  page,
+  context
+}) => {
   await register(page, 'Cookie Tester');
   const cookies = await context.cookies();
   expect(
@@ -167,6 +178,8 @@ test('persisted scan appears in the live directory with its gate and finding aft
           filesScanned: 2,
           linesScanned: 150,
           ecoScore: 72,
+          scanScope: 'repository',
+          rulesetVersion: 'browser-test',
           methodologyVersion: 'ecoscan-1',
           carbonModel: {
             profile: 'test',
@@ -199,7 +212,7 @@ test('persisted scan appears in the live directory with its gate and finding aft
   expect(status).toBe(201);
   await page.goto('/repositories');
   await page.getByTestId('repos-search').fill(repository);
-  await page.getByRole('link', { name: repository, exact: true }).click();
+  await page.getByRole('table').getByRole('link', { name: repository, exact: true }).click();
   await expect(page).toHaveURL(
     (url) => url.pathname === '/repositories/detail' && url.searchParams.get('repo') === repository
   );
@@ -220,6 +233,29 @@ test('persisted scan appears in the live directory with its gate and finding aft
   await expect(page.locator('tbody')).toContainText('in_progress');
   await page.goto('/repositories/detail?repo=' + encodeURIComponent(repository));
   await expect(page.getByLabel('Repository KPIs')).not.toContainText('Month Trend');
+  await page.goto('/scans?repo=' + encodeURIComponent(repository));
+  await page.getByRole('button', { name: 'Set baseline' }).click();
+  await page.getByRole('button', { name: new RegExp(repository) }).click();
+  await page.getByRole('button', { name: 'Compare occurrences' }).click();
+  await expect(page.getByText(/ES-RS-01 · 0 added · 1 persisting · 0 resolved/)).toBeVisible();
+  await page.goto('/sustainability?repo=' + encodeURIComponent(repository));
+  await page.getByText('Record a measured window').click();
+  const fields = {
+    windowStart: '2025-02-01T01:00',
+    measuredAt: '2025-02-01T02:00',
+    energySource: 'Benchmark meter',
+    intensitySource: 'Grid fixture',
+    boundary: 'Worker',
+    energyErrorKwh: '0.1',
+    energyKwh: '2',
+    requests: '2000',
+    embodiedG: '20',
+    gridGPerKwh: '100'
+  };
+  for (const [name, value] of Object.entries(fields))
+    await page.locator('input[name="' + name + '"]').fill(value);
+  await page.getByRole('button', { name: 'Record for ' + repository }).click();
+  await expect(page.getByText(/Benchmark meter.*110 g CO₂e/)).toBeVisible();
   await expect(page.getByTestId('mock-live-badge')).toHaveCount(0);
 });
 
