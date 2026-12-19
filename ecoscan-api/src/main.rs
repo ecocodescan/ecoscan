@@ -3,7 +3,6 @@
 //! Supports:
 //! - Default server run (`Strict TLS 1.3 + Post-Quantum X25519MLKEM768` + optional HTTP->HTTPS 301 redirector)
 //! - `--export-oas [PATH]` to emit authoritative OpenAPI 3.1.0 YAML directly from Rust schemas
-//! - `--migrate-only` to apply PostgreSQL migrations and optional demo seed cleanly in CI/Cloud Run jobs
 
 use anyhow::{Context, Result};
 use axum::http::{header, HeaderMap, StatusCode, Uri};
@@ -23,7 +22,6 @@ use ecoscan_api::infrastructure::auth::PasswordAndJwtManager;
 use ecoscan_api::infrastructure::db::DatabasePools;
 use ecoscan_api::infrastructure::observability::{init_tracing, AppMetrics};
 use ecoscan_api::infrastructure::postgres_repo::PostgresTelemetryRepo;
-use ecoscan_api::infrastructure::seed::seed_demo_data_if_empty;
 use ecoscan_api::infrastructure::tls::{build_strict_pqc_tls_config, PQC_KEM_LABEL};
 use std::fs;
 use std::net::SocketAddr;
@@ -42,10 +40,6 @@ struct CliFlags {
     /// Export the OpenAPI 3.1.0 YAML specification to stdout or file and exit
     #[arg(long = "export-oas", value_name = "FILE")]
     export_oas: Option<Option<PathBuf>>,
-
-    /// Apply PostgreSQL migrations (and demo seed if enabled) then exit without starting HTTP server
-    #[arg(long = "migrate-only")]
-    migrate_only: bool,
 }
 
 #[tokio::main]
@@ -87,18 +81,6 @@ async fn main() -> Result<()> {
     }
     let pools = DatabasePools::connect(&cfg).await?;
     let jwt_mgr = Arc::new(PasswordAndJwtManager::from_config(&cfg));
-
-    if cfg.seed_demo_data {
-        seed_demo_data_if_empty(&pools, &jwt_mgr)
-            .await
-            .context("Failed to seed initial enterprise demo telemetry")?;
-    }
-
-    if flags.migrate_only {
-        info!("Migration/seed completed (--migrate-only); shutting down cleanly");
-        pools.close().await;
-        return Ok(());
-    }
 
     let metrics = AppMetrics::new();
     let background = metrics.clone();

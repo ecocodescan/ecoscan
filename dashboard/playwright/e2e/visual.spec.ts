@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './standalone';
 for (const width of [390, 768, 1440]) {
   for (const path of [
     '/',

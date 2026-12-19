@@ -85,8 +85,6 @@ services:
       TLS_CA_PATH: /etc/ecoscan-certs/ca/ecoscan-root-ca.crt
       DEFAULT_ORG_SLUG: ${ECOSCAN_ORG:-acme}
       AUTH_MODE: ${AUTH_MODE:-enforced}
-      SEED_DEMO_DATA: "false"
-      RUN_MIGRATIONS: "false"
       DB_SSL_MODE: ${DB_SSL_MODE:-verify-full}
       DB_SSL_ROOT_CERT: /etc/ecoscan-certs/ca/ecoscan-root-ca.crt
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in environment}

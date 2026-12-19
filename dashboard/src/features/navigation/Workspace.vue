@@ -22,7 +22,7 @@ const links = [
   ['Administration', '/administration'],
   ['Reports', '/reports']
 ] as const;
-const theme = ref(localStorage.getItem('eco.theme') || 'system');
+const theme = ref(localStorage.getItem('eco.themePreference') || 'light');
 const compact = ref(localStorage.getItem('eco.density') === 'compact');
 const minutes = ref(Number(localStorage.getItem('eco.refresh')) || 0);
 const scheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -32,7 +32,7 @@ function apply() {
     !store.highContrast && (theme.value === 'dark' || (theme.value === 'system' && scheme.matches))
   );
   document.body.classList.toggle('compact', compact.value);
-  localStorage.setItem('eco.theme', theme.value);
+  localStorage.setItem('eco.themePreference', theme.value);
   localStorage.setItem('eco.density', compact.value ? 'compact' : 'comfortable');
 }
 watch([theme, compact, () => store.highContrast], apply, { immediate: true });
@@ -122,6 +122,7 @@ onMounted(() => {
   scheme.addEventListener('change', apply);
 });
 onUnmounted(() => {
+  document.body.classList.remove('night', 'compact');
   window.removeEventListener('keydown', shortcut);
   scheme.removeEventListener('change', apply);
 });

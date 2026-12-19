@@ -4,7 +4,7 @@ import { defineStore } from 'pinia';
 import { type Coverage, createEcoScanApiClient } from '@/api/client';
 import { getEnvConfig } from '@/config/env';
 import { dataset, mockProfile } from '@/data/profiles';
-import { deriveOverviewFromState } from '@/data/mockTelemetry';
+import { buildDemoRepository, deriveOverviewFromState, summarizeDemoTeam } from '@/data/mockTelemetry';
 import type {
   AuthCredentials,
   DataMode,
@@ -15,24 +15,15 @@ import type {
   TeamSummary,
   UserSession
 } from '@/types/telemetry';
-import {
-  calculateRealWorldImpact,
-  calculateWasteCostUsd,
-  computeEcoGrade,
-  deriveGateStatus,
-  evaluateQualityGate,
-  extractInitials
-} from '@/utils/calculations';
-
 const A11Y_STORAGE_KEY = 'ecoscan.a11yHighContrast';
+const DEMO_SESSION = 'ecoscan.standalone';
+function demoSession(): UserSession {
+  return {
+    name: 'John Doe', initials: 'JD', email: 'john.doe@acme.io',
+    role: 'VP Engineering', organization: 'acme', authenticated: true
+  };
+}
 const SESSION_STORAGE_KEY = 'ecoscan.session';
-
-const EMPTY_TRENDS = {
-  score: { wow: [0, 0, 0, 0], qtr: [0, 0, 0, 0], year: Array(12).fill(0) as number[] },
-  energy: { wow: [0, 0, 0, 0], qtr: [0, 0, 0, 0], year: Array(12).fill(0) as number[] },
-  co2: { wow: [0, 0, 0, 0], qtr: [0, 0, 0, 0], year: Array(12).fill(0) as number[] },
-  sci: { wow: [0, 0, 0, 0], qtr: [0, 0, 0, 0], year: Array(12).fill(0) as number[] }
-};
 
 function guestSession(): UserSession {
   return {
@@ -48,6 +39,7 @@ function guestSession(): UserSession {
 export const useTelemetryStore = defineStore('telemetry', () => {
   const env = getEnvConfig();
   const dataMode = ref<DataMode>(env.dataMode);
+  const stitchDemo = computed(() => dataMode.value === 'mock' && mockProfile() === 'stitch');
   const seed = dataMode.value === 'mock' ? dataset(mockProfile()) : null;
 
   // Never load mock dummy rows into state when running against live API / empty DB
@@ -84,15 +76,8 @@ export const useTelemetryStore = defineStore('telemetry', () => {
   // Purge tokens left by previous versions. Only the HttpOnly cookie survives reload.
   if (typeof window !== 'undefined') window.localStorage?.removeItem?.(SESSION_STORAGE_KEY);
   const userSession = ref<UserSession>(
-    dataMode.value === 'mock'
-      ? {
-          name: 'John Doe',
-          initials: 'JD',
-          email: 'john.doe@acme.io',
-          role: 'VP Engineering',
-          organization: 'acme',
-          authenticated: true
-        }
+    dataMode.value === 'mock' && window.sessionStorage.getItem(DEMO_SESSION) === 'active'
+      ? demoSession()
       : guestSession()
   );
 
@@ -222,203 +207,67 @@ export const useTelemetryStore = defineStore('telemetry', () => {
   }
 
   function getRepositoryByName(repoName: string): RepositoryRecord | undefined {
-    const decoded = repoName;
+    const decoded = repoName || (stitchDemo.value ? 'acme/payment-gateway' : '');
     return (
       repositories.value.find((r) => r.name.toLowerCase() === decoded.toLowerCase()) ??
       (dataMode.value === 'mock' ? repositories.value[0] : undefined)
     );
   }
 
-  function createRepoRecordFromReference(
-    teamId: number,
-    teamName: string,
-    refRepo: { name: string; url: string; language: string },
-    baseScore = 85.4
-  ): RepositoryRecord {
-    const wasteKwh = 44;
-    const totalEnergyKwh = 1320;
-    const co2KgYr = 88.4;
-    const sci = 0.96;
-    const edr = 2.2;
-    const policy = evaluateQualityGate(baseScore, sci, 0, edr);
-    const gate = deriveGateStatus(policy);
-    const templateRepo = repositories.value[0];
+  function saveDemoTeam(id: number, payload: TeamMutationPayload): TeamSummary {
+    const owner = { ...payload, id };
+    const affected = new Set([id]);
+    const desired = new Map(payload.repos.map((repo) => [repo.name.toLowerCase(), repo]));
+    const retained = repositories.value.filter(
+      (repo) => repo.teamId !== id && !desired.has(repo.name.toLowerCase())
+    );
+    const attached = [...desired].map(([key, ref]) => {
+      const existing = repositories.value.find((repo) => repo.name.toLowerCase() === key);
+      if (existing) {
+        affected.add(existing.teamId);
+        return { ...existing, teamId: id, teamName: payload.name,
+          language: ref.language || existing.language, url: ref.url || existing.url };
+      }
+      const repo = buildDemoRepository(owner, {
+        name: ref.name, language: ref.language || 'Go', secondaryLanguage: 'SQL',
+        repoType: 'Single Repo', cloudRegion: 'eu-north-1 (Stockholm)', pue: 1.09,
+        score: 86.4, totalEnergyKwh: 1320, avoidableWasteKwh: 44, co2KgYr: 88.4,
+        sciGPer1kReq: 0.96, sqaleEdrPct: 2.2, critical: 0, high: 1, medium: 3, low: 4
+      });
+      if (ref.url) repo.url = ref.url;
+      return repo;
+    });
+    repositories.value = [...retained, ...attached];
 
-    return {
-      id: refRepo.name,
-      name: refRepo.name,
-      teamId,
-      teamName,
-      url: refRepo.url || `https://github.com/${refRepo.name}`,
-      language: refRepo.language || 'Go',
-      secondaryLanguage: 'SQL',
-      repoType: 'Single Repo',
-      defaultBranch: 'main',
-      cloudRegion: 'us-west-2 (Oregon)',
-      pue: 1.14,
-      score: baseScore,
-      grade: computeEcoGrade(baseScore),
-      gate,
-      totalEnergyKwh,
-      avoidableWasteKwh: wasteKwh,
-      wasteCostUsd: calculateWasteCostUsd(wasteKwh),
-      co2KgYr,
-      sciGPer1kReq: sci,
-      sqaleEdrPct: edr,
-      openIssues: templateRepo ? 8 : 0,
-      severity: templateRepo
-        ? { critical: 0, high: 2, medium: 4, low: 2, total: 8 }
-        : { critical: 0, high: 0, medium: 0, low: 0, total: 0 },
-      trends: templateRepo?.trends ?? EMPTY_TRENDS,
-      realWorldImpact: calculateRealWorldImpact(
-        Math.round(totalEnergyKwh * 0.16),
-        co2KgYr * 2.1,
-        totalEnergyKwh * 1.9
-      ),
-      qualityGatePolicy: policy,
-      scanComparison: templateRepo
-        ? { ...templateRepo.scanComparison, currScore: baseScore, totalIssues: 8 }
-        : {
-            cacheHitPct: 92,
-            totalIssues: 0,
-            issuesDelta: 0,
-            resolvedIssues: 0,
-            newlyAdded: 0,
-            filesChanged: 0,
-            filesReanalyzed: 0,
-            energyImpactKwh: 0,
-            co2ImpactKg: 0,
-            prevScore: baseScore,
-            currScore: baseScore,
-            sqaleEdrPct: edr,
-            sqaleGrade: computeEcoGrade(baseScore)
-          },
-      topOffendingFiles: templateRepo?.topOffendingFiles ?? [],
-      topOffendingRules: templateRepo?.topOffendingRules ?? [],
-      findings: templateRepo?.findings.slice(0, 8) ?? []
-    };
+    // Stitch's registration example includes an already owned repository.
+    // Recalculate both owners when a service moves between teams.
+    for (const teamId of affected) {
+      const index = teams.value.findIndex((team) => team.id === teamId);
+      const previous = teams.value[index];
+      const fraction = previous?.co2EmissionsKgYr
+        ? previous.co2SavedKgYr / previous.co2EmissionsKgYr
+        : undefined;
+      const updated = summarizeDemoTeam(
+        teamId === id ? owner : previous!, getRepositoriesForTeam(teamId), fraction
+      );
+      if (previous) teams.value[index] = updated;
+      else teams.value.push(updated);
+    }
+    return teams.value.find((team) => team.id === id)!;
   }
 
   function registerTeam(payload: TeamMutationPayload): TeamSummary {
     const nextId = teams.value.reduce((max, t) => Math.max(max, t.id), 0) + 1;
-    const baseScore = 86.4;
-    const attachedRepos = payload.repos.map((r) => {
-      const existing = repositories.value.find(
-        (repo) => repo.name.toLowerCase() === r.name.toLowerCase()
-      );
-      if (existing) {
-        existing.teamId = nextId;
-        existing.teamName = payload.name;
-        existing.language = r.language || existing.language;
-        existing.url = r.url || existing.url;
-        return existing;
-      }
-      const created = createRepoRecordFromReference(nextId, payload.name, r, baseScore);
-      repositories.value.push(created);
-      return created;
-    });
-
-    const totalWaste = attachedRepos.reduce((acc, r) => acc + r.avoidableWasteKwh, 0) || 44;
-    const totalCo2 = Number(attachedRepos.reduce((acc, r) => acc + r.co2KgYr, 0).toFixed(1)) || 88.4;
-    const avgScore = attachedRepos.length
-      ? Number((attachedRepos.reduce((acc, r) => acc + r.score, 0) / attachedRepos.length).toFixed(1))
-      : baseScore;
-
-    const newTeam: TeamSummary = {
-      id: nextId,
-      slug: encodeURIComponent(payload.name),
-      name: payload.name,
-      lead: payload.lead,
-      confluenceUrl: payload.confluenceUrl,
-      languages: [...payload.languages],
-      members: payload.members.map((m) => ({ ...m })),
-      membersCount: payload.members.length,
-      reposCount: attachedRepos.length,
-      score: avgScore,
-      grade: computeEcoGrade(avgScore),
-      gate: attachedRepos.every((r) => r.gate === 'PASSED') ? 'PASSED' : 'FAILED',
-      avoidableWasteKwh: totalWaste,
-      wasteCostUsd: calculateWasteCostUsd(totalWaste),
-      co2SavedKgYr: Math.round(totalCo2 * 3.8),
-      co2EmissionsKgYr: totalCo2,
-      sciGPer1kReq: attachedRepos.length
-        ? Number(
-            (attachedRepos.reduce((acc, r) => acc + r.sciGPer1kReq, 0) / attachedRepos.length).toFixed(2)
-          )
-        : 0.96,
-      sqaleEdrPct: 2.2,
-      severity: attachedRepos.reduce(
-        (acc, r) => ({
-          critical: acc.critical + r.severity.critical,
-          high: acc.high + r.severity.high,
-          medium: acc.medium + r.severity.medium,
-          low: acc.low + r.severity.low,
-          total: acc.total + r.severity.total
-        }),
-        { critical: 0, high: 0, medium: 0, low: 0, total: 0 }
-      ),
-      trends: teams.value[0]?.trends ?? EMPTY_TRENDS,
-      realWorldImpact: calculateRealWorldImpact(totalWaste * 5, totalCo2 * 2.2, totalWaste * 42)
-    };
-
-    teams.value.push(newTeam);
-    srAnnouncement.value = `Team ${newTeam.name} registered with ${newTeam.membersCount} members and ${newTeam.reposCount} repositories.`;
-    return newTeam;
+    const team = saveDemoTeam(nextId, payload);
+    srAnnouncement.value = `Team ${team.name} registered with ${team.membersCount} members and ${team.reposCount} repositories.`;
+    return team;
   }
 
   function updateTeam(teamId: number, payload: TeamMutationPayload): TeamSummary | null {
-    const idx = teams.value.findIndex((t) => t.id === teamId);
-    if (idx === -1) return null;
-    const existing = teams.value[idx]!;
-
-    const desiredRepoNames = new Set(payload.repos.map((r) => r.name.toLowerCase()));
-    repositories.value = repositories.value.filter(
-      (r) => r.teamId !== teamId || desiredRepoNames.has(r.name.toLowerCase())
-    );
-
-    const teamRepos: RepositoryRecord[] = [];
-    for (const refRepo of payload.repos) {
-      const found = repositories.value.find((r) => r.name.toLowerCase() === refRepo.name.toLowerCase());
-      if (found) {
-        found.teamId = teamId;
-        found.teamName = payload.name;
-        found.language = refRepo.language || found.language;
-        found.url = refRepo.url || found.url;
-        teamRepos.push(found);
-      } else {
-        const created = createRepoRecordFromReference(teamId, payload.name, refRepo, existing.score);
-        repositories.value.push(created);
-        teamRepos.push(created);
-      }
-    }
-
-    const totalWaste = teamRepos.reduce((acc, r) => acc + r.avoidableWasteKwh, 0);
-    const totalCo2 = Number(teamRepos.reduce((acc, r) => acc + r.co2KgYr, 0).toFixed(1));
-    const avgScore = teamRepos.length
-      ? Number((teamRepos.reduce((acc, r) => acc + r.score, 0) / teamRepos.length).toFixed(1))
-      : existing.score;
-
-    const updated: TeamSummary = {
-      ...existing,
-      name: payload.name,
-      slug: encodeURIComponent(payload.name),
-      lead: payload.lead,
-      confluenceUrl: payload.confluenceUrl,
-      languages: [...payload.languages],
-      members: payload.members.map((m) => ({ ...m })),
-      membersCount: payload.members.length,
-      reposCount: teamRepos.length,
-      score: avgScore,
-      grade: computeEcoGrade(avgScore),
-      gate: teamRepos.every((r) => r.gate === 'PASSED') ? 'PASSED' : 'FAILED',
-      avoidableWasteKwh: totalWaste,
-      wasteCostUsd: calculateWasteCostUsd(totalWaste),
-      co2EmissionsKgYr: totalCo2
-    };
-
-    teams.value[idx] = updated;
-    srAnnouncement.value = `Team ${updated.name} updated with ${updated.membersCount} members and ${updated.reposCount} repositories.`;
-    return updated;
+    if (!teams.value.some((team) => team.id === teamId)) return null;
+    const team = saveDemoTeam(teamId, payload);
+    srAnnouncement.value = `Team ${team.name} updated with ${team.membersCount} members and ${team.reposCount} repositories.`;
+    return team;
   }
 
   async function registerTeamAsync(payload: TeamMutationPayload): Promise<TeamSummary> {
@@ -457,21 +306,11 @@ export const useTelemetryStore = defineStore('telemetry', () => {
   }
 
   function signIn(credentials: AuthCredentials) {
-    const localPart = credentials.email.split('@')[0] || 'john.doe';
-    const prettyName = localPart
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-      .join(' ');
-    const org = credentials.email.split('@')[1]?.split('.')[0] || 'acme';
-    userSession.value = {
-      name: prettyName || 'John Doe',
-      initials: extractInitials(prettyName || 'John Doe'),
-      email: credentials.email,
-      role: 'VP Engineering',
-      organization: org,
-      authenticated: true
-    };
+    if (dataMode.value !== 'mock' || credentials.email !== 'admin' || credentials.password !== 'password') {
+      throw new Error('Invalid username or password.');
+    }
+    window.sessionStorage.setItem(DEMO_SESSION, 'active');
+    userSession.value = demoSession();
   }
 
   async function signInAsync(credentials: AuthCredentials): Promise<UserSession> {
@@ -486,21 +325,9 @@ export const useTelemetryStore = defineStore('telemetry', () => {
     return userSession.value;
   }
 
-  function registerAccount(payload: RegisterPayload) {
-    userSession.value = {
-      name: payload.fullName,
-      initials: extractInitials(payload.fullName),
-      email: payload.email,
-      role: payload.role,
-      organization: payload.organization,
-      authenticated: true
-    };
-  }
-
   async function registerAccountAsync(payload: RegisterPayload): Promise<UserSession> {
     if (dataMode.value !== 'api') {
-      registerAccount(payload);
-      return userSession.value;
+      throw new Error('Account registration requires the EcoScan API.');
     }
     const client = createEcoScanApiClient();
     const session = await client.register(payload);
@@ -510,12 +337,14 @@ export const useTelemetryStore = defineStore('telemetry', () => {
   }
 
   function signOut() {
+    window.sessionStorage.removeItem(DEMO_SESSION);
     generation++;
     queries.clear();
     userSession.value = guestSession();
   }
 
   async function signOutAsync() {
+    if (dataMode.value === 'mock') return signOut();
     generation++;
     await queries.cancelQueries();
     if (dataMode.value === 'api') {
@@ -614,6 +443,7 @@ export const useTelemetryStore = defineStore('telemetry', () => {
   }
 
   return {
+    stitchDemo,
     refreshedAt,
     buildAuthenticatedClient,
     dataMode,
@@ -644,7 +474,6 @@ export const useTelemetryStore = defineStore('telemetry', () => {
     updateTeamAsync,
     signIn,
     signInAsync,
-    registerAccount,
     registerAccountAsync,
     signOut,
     signOutAsync,

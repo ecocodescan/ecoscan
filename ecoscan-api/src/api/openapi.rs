@@ -10,14 +10,14 @@ use crate::domain::gcp_carbon::{GcpRegionProfile, GcpRegionsResponse};
 use crate::domain::models::{
     ApiKeyCreateRequest, ApiKeyCreatedResponse, ApiKeySummary, ApiKeysResponse, AuditEventRecord,
     AuditEventsResponse, AuthCredentials, BatchScanRequest, BatchScanResponse, CarbonModel,
-    EcoGrade, GateConditionF64, GateConditionI64, GcpPubSubMessage, GcpPubSubPushRequest,
-    HealthResponse, IngestFindingInput, IngestScanRequest, LogoutResponse, MetricTimeSeries,
-    MultiMetricTrends, OffendingFile, OffendingRule, OverviewSummary, PubSubAckResponse,
-    QualityGatePolicy, QualityGateStatus, RealWorldImpact, RefreshTokenRequest, RegisterPayload,
-    RepoReference, RepoType, RepositoriesResponse, RepositoryRecord, ScanComparison,
-    ScanRecordSummary, ScansListResponse, SessionRecord, SessionsResponse, SeverityBreakdown,
-    SeverityLevel, SustainabilityFinding, TeamDetailResponse, TeamMember, TeamMutationPayload,
-    TeamSummary, TeamsResponse, UserSession,
+    DirectoryTotals, EcoGrade, GateConditionF64, GateConditionI64, GcpPubSubMessage,
+    GcpPubSubPushRequest, HealthResponse, IngestFindingInput, IngestScanRequest, LogoutResponse,
+    MetricTimeSeries, MultiMetricTrends, OffendingFile, OffendingRule, OverviewSummary,
+    PubSubAckResponse, QualityGatePolicy, QualityGateStatus, RealWorldImpact, RefreshTokenRequest,
+    RegisterPayload, RepoReference, RepoType, RepositoriesResponse, RepositoryRecord,
+    ScanComparison, ScanRecordSummary, ScansListResponse, SessionRecord, SessionsResponse,
+    SeverityBreakdown, SeverityLevel, SustainabilityFinding, TeamDetailResponse, TeamMember,
+    TeamMutationPayload, TeamSummary, TeamsResponse, UserSession,
 };
 use crate::error::ErrorResponse;
 use axum::http::{header, StatusCode};
@@ -113,6 +113,7 @@ impl Modify for SecurityAddon {
             TeamMutationPayload,
             TeamSummary,
             TeamsResponse,
+            DirectoryTotals,
             GateConditionF64,
             GateConditionI64,
             QualityGatePolicy,

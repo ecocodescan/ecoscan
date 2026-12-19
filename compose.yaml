@@ -89,8 +89,6 @@ services:
       DB_SSL_MODE: verify-full
       DB_SSL_ROOT_CERT: /etc/ecoscan-certs/ca/ecoscan-root-ca.crt
       DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-40}
-      RUN_MIGRATIONS: "false"
-      SEED_DEMO_DATA: "false"
       DEFAULT_ORG_SLUG: ${ECOSCAN_ORG:-acme}
       AUTH_MODE: ${AUTH_MODE:-enforced}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env or environment}

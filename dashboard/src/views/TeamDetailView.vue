@@ -26,7 +26,8 @@ const team = computed(() => {
 });
 
 const teamRank = computed(() => {
-  if (!team.value) return 1;
+  if (!team.value) return undefined;
+  if (store.dataMode === 'api') return team.value.rank;
   const sorted = [...store.teams].sort((a, b) => b.score - a.score);
   return Math.max(1, sorted.findIndex((t) => t.id === team.value!.id) + 1);
 });
@@ -38,7 +39,7 @@ const cleanestRepos = computed(() => [...teamRepos.value].sort((a, b) => b.score
 const passedRepoCount = computed(() => teamRepos.value.filter((r) => r.gate === 'PASSED').length);
 
 const gatePassRatePct = computed(() =>
-  teamRepos.value.length ? Math.round((passedRepoCount.value / teamRepos.value.length) * 100) : 100
+  teamRepos.value.length ? Math.round((passedRepoCount.value / teamRepos.value.length) * 100) : 0
 );
 
 const filteredRepos = computed(() => {
@@ -86,8 +87,8 @@ watch(
           <span
             class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-on-primary/15 text-light-on-primary font-body text-body-sm font-medium"
           >
-            <template v-if="store.dataMode === 'mock'">Rank #{{ teamRank }} · </template>Led by
-            {{ team.lead }} · {{ team.membersCount }} Engineers · {{ teamRepos.length }} Repositories
+            <template v-if="teamRank">Rank #{{ teamRank }} · </template>Led by
+            {{ team.lead || '—' }} · {{ team.membersCount }} Engineers · {{ teamRepos.length }} Repositories
           </span>
         </template>
         <template #actions>
@@ -101,13 +102,6 @@ watch(
           </RouterLink>
         </template>
       </HeroBanner>
-      <div class="toolbar">
-        <RouterLink :to="{ path: '/scans', query: { team: team.id } }">Scan history</RouterLink>
-        <RouterLink :to="{ path: '/repositories', query: { team: team.id } }"
-          >Repository directory</RouterLink
-        >
-        <RouterLink :to="{ path: '/reports', query: { team: team.id } }">Team report</RouterLink>
-      </div>
 
       <section
         aria-label="Team KPIs"
@@ -115,7 +109,8 @@ watch(
       >
         <KpiCard
           title="Eco-Score"
-          :value="team.score.toFixed(1)"
+          :history="team.trends" metric="score"
+          :value="team.grade === 'N/A' ? '—' : team.score.toFixed(1)"
           :badge="`Grade ${team.grade}`"
           badge-tone="success"
           icon-bg-tone="success"
@@ -143,8 +138,9 @@ watch(
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="Energy & Cost"
+          :history="team.trends" metric="energy"
           :value="team.avoidableWasteKwh.toLocaleString('en-US')"
           unit="kWh"
           :badge="`$${team.wasteCostUsd.toLocaleString('en-US')}`"
@@ -172,6 +168,7 @@ watch(
 
         <KpiCard
           title="CO2 Emissions"
+          :history="team.trends" metric="co2"
           :value="team.co2EmissionsKgYr.toFixed(1)"
           unit="kg/yr"
           icon-bg-tone="success"
@@ -197,6 +194,7 @@ watch(
 
         <KpiCard
           title="SCI"
+          :history="team.trends" metric="sci"
           :value="team.gate === 'PENDING' ? 'Unavailable' : team.sciGPer1kReq.toFixed(2)"
           unit="g/1k req"
           icon-bg-tone="warning"
@@ -250,7 +248,7 @@ watch(
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="Quality Gates"
           :value="`${gatePassRatePct}%`"
           :badge="`${passedRepoCount}/${teamRepos.length} passed`"
@@ -314,18 +312,9 @@ watch(
                 class="font-body text-body-sm text-light-on-surface-variant"
                 data-design-text-token="body-sm"
               >
-                Lead: {{ team.lead }} · Languages: {{ team.languages.join(', ') }}
+                Lead: {{ team.lead || '—' }} · Highest Eco-Score repositories with energy &amp; CO2 telemetry
               </p>
             </div>
-            <a
-              v-if="team.confluenceUrl"
-              :href="team.confluenceUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="font-label text-label-sm font-bold text-light-primary hover:underline"
-            >
-              Team Wiki →
-            </a>
           </header>
 
           <div class="overflow-hidden rounded border border-light-outline-variant">
@@ -383,7 +372,7 @@ watch(
                     <span
                       class="inline-flex items-center gap-1 font-mono text-mono-sm font-bold text-success tabular-nums"
                     >
-                      {{ repo.score.toFixed(1) }}
+                      {{ repo.grade === 'N/A' ? '—' : repo.score.toFixed(1) }}
                       <span
                         class="px-1.5 rounded bg-success-container text-on-success-container font-label text-label-sm"
                       >
@@ -430,7 +419,7 @@ watch(
                 class="font-body text-body-sm text-light-on-surface-variant"
                 data-design-text-token="body-sm"
               >
-                All repositories owned by {{ team.name }} with Eco-Score, cost waste, CO2, and direct
+                All repositories owned by this team with Eco-Score, cost waste, CO2, and direct
                 repository links
               </p>
             </div>
@@ -542,7 +531,7 @@ watch(
                     <span
                       class="inline-flex items-center gap-1.5 font-mono text-mono-sm font-bold text-light-on-surface tabular-nums"
                     >
-                      {{ repo.score.toFixed(1) }}
+                      {{ repo.grade === 'N/A' ? '—' : repo.score.toFixed(1) }}
                       <span
                         class="px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm font-bold"
                       >

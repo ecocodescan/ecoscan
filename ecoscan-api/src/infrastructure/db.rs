@@ -1,5 +1,5 @@
 //! PostgreSQL / Neon / Supabase / Cloud SQL connection pooling, read-replica routing,
-//! Supavisor statement-cache tuning, and migrations.
+//! Supavisor statement-cache tuning.
 
 use crate::config::{AppConfig, DbSslMode};
 use anyhow::{bail, Context, Result};
@@ -44,9 +44,6 @@ impl DatabasePools {
             None => primary.clone(),
         };
 
-        if cfg.run_migrations {
-            bail!("Schema changes belong to ecoscan-liquibase. Run the migration job first");
-        }
         Ok(Self { primary, read })
     }
 

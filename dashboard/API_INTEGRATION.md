@@ -14,6 +14,21 @@ The Rust service owns the [OpenAPI document](../ecoscan-api/openapi/ecoscan-api.
 | Account access | manageAccount, recoverPassword |
 | Administration | listSessions, revokeSession, listApiKeys, createApiKey, rotateKey, revokeKey, listAuditEvents |
 
-Directory sorting accepts score, name, waste and issues. Use offset for alternate orderings. Scan history uses nextCursor. Fleet collections use nextAfter. The findings API accepts repository, severity, status, assignee and text filters. A review sends the revision read from the list. A conflict requires reopening the latest record.
+Team, repository and leaderboard responses include `total` and `totals` for the full filtered result. The dashboard keeps the unfiltered totals for the summary cards while the table uses the filtered count. For directories larger than 100 entries, the API handles filtering and sorting across pages. Use `offset` for alternate orderings.
+
+| Directory column | Ascending `sort` | Descending `sort` |
+|---|---|---|
+| Eco-Score | `scoreasc` | `score` (default) |
+| Name | `name` | — |
+| Energy waste | `waste` | `wastedesc` |
+| Issues | `issuesasc` | `issues` |
+| CO2 emissions | `carbonasc` | `carbondesc` |
+| Members per team | `membersasc` | `membersdesc` |
+| Repositories per team | `reposasc` | `reposdesc` |
+| CO2 saved per team | `savedasc` | `saveddesc` |
+
+The API compares compatible scans of the same repository to estimate savings. A missing savings value means no comparable baseline was available. Zero means the comparison showed no savings. The dashboard displays missing measurements as a dash and plots a single observation as a point.
+
+Scan history uses `nextCursor`. Fleet collections use `nextAfter`. The findings API accepts repository, severity, status, assignee and text filters. A review sends the revision read from the list. A conflict requires reopening the latest record.
 
 Remote writes use the authenticated client and invalidate affected query keys. Only session refresh can trigger an automatic replay. Reports and review history never include API-key secrets. The operational contract contains 60 operations including account management and recovery. Regenerate and compare the files before releasing.

@@ -6,13 +6,13 @@ The dashboard shares the API contract in this repository. Build the live version
 
 [Local runbook](../LOCAL_SETUP.md) · [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
 
-The Vue 3 and TypeScript dashboard has two distinct modes. The default standalone profile uses a reproducible, realistic dataset with 28 teams and 61 repositories. The integrated profile uses authenticated PostgreSQL data through the API. An empty database, failed request or expired session never starts the demo generator.
+The Vue 3 and TypeScript dashboard has two distinct modes. The default standalone profile uses a reproducible, realistic dataset with 32 teams and 69 repositories. The integrated profile uses authenticated PostgreSQL data through the API. An empty database, failed request or expired session never starts the demo generator.
 
 ## Workspace
 
-The rule catalog contains **334 entries and 307 distinct IDs**. Sign-in and registration display the distinct count from the same generated metadata. After editing the [CLI rulebook](../ecoscan-cli/RULEBOOK.md) or [native examples](../ecoscan-cli/rules/native.inc), run `npm run generate:catalog` from this directory and compare the totals with `../ecoscan-cli/target/release/ecoscan rules verify` from a fresh CLI build.
+The rule catalog contains **334 entries and 307 distinct IDs**. Sign-in and registration retain the supplied Stitch copy. After editing the [CLI rulebook](../ecoscan-cli/RULEBOOK.md) or [native examples](../ecoscan-cli/rules/native.inc), run `npm run generate:catalog` from this directory and compare the totals with `../ecoscan-cli/target/release/ecoscan rules verify` from a fresh CLI build.
 
-Use **Menu & search** or Ctrl+K / Command+K to open the dashboard workspace. The overview offers executive, manager and developer perspectives. Live directories load one sorted page. Open Findings for cross-repository reviews and Scans for immutable evidence, branches, comparisons, freshness and recent jobs. Sustainability shows SCI inputs, regional scenarios, budgets and measurements. Governance, Administration and Reports expose role-appropriate actions.
+The dashboard navigation covers Overview, Leaderboard, Teams and Repositories. Other workspace pages such as `/findings` retain **Menu & search** and Ctrl+K / Command+K. Live directories load one sorted page. Open Findings for cross-repository reviews and Scans for immutable evidence, branches, comparisons, freshness and recent jobs. Sustainability shows SCI inputs, regional scenarios, budgets and measurements. Governance, Administration and Reports expose role-appropriate actions.
 
 - [User guide](docs/user-guide.md) · [Administration](docs/administration.md) · [Sustainability methodology](docs/sustainability-methodology.md)
 - [Design system](DESIGN_SYSTEM.md) · [Component library](docs/component-library.md) · [Accessibility](ACCESSIBILITY.md)
@@ -29,7 +29,7 @@ The current implementation awaits validation. The new consumer interactions and 
 
 For 25 teams and 50 repositories use `VITE_MOCK_PROFILE=demo ./install.sh up`. The other standalone profiles are empty, small, standard, enterprise and stress.
 
-The UI follows the supplied Stitch design direction. The mock badge identifies example data. The API view omits sample savings equivalents and KPI change animations. A history chart needs observations on two or more dates.
+Standalone sign-in is a browser-only demo. Use `admin` in **Work Email** and `password` in **Password**. The tab remembers the session across reloads until sign-out. Use API mode to protect real data. The dashboard plots a single observation as a point and displays a dash for missing measurements.
 
 ## Configuration
 

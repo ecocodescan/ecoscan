@@ -5,6 +5,7 @@ withDefaults(
     title: string;
     subtitle: string;
     compact?: boolean;
+    spacious?: boolean;
   }>(),
   {
     compact: false
@@ -43,7 +44,8 @@ withDefaults(
       aria-hidden="true"
     />
 
-    <div class="relative z-10 flex flex-col gap-gutter-xs max-w-4xl">
+    <div class="relative z-10 flex flex-col min-w-0 break-words"
+      :class="[spacious ? 'gap-gutter-sm' : 'gap-gutter-xs', { 'w-full': !$slots.actions }]">
       <div class="flex flex-wrap items-center gap-gutter-sm">
         <h1
           class="font-headline text-headline-lg font-bold text-light-on-primary tracking-tight"

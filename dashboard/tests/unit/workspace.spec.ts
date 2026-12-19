@@ -17,6 +17,25 @@ describe('workspace', () => {
       expect(repositories.every((r) => ids.has(r.teamId))).toBe(true);
       expect(teams.reduce((sum, t) => sum + t.reposCount, 0)).toBe(repositories.length);
     });
+  it('reconciles the Stitch team totals, findings and waste with their repositories', () => {
+    const { teams, repositories } = dataset('stitch');
+    for (const team of teams) {
+      const owned = repositories.filter((r) => r.teamId === team.id);
+      expect(owned).toHaveLength(team.reposCount);
+      expect(owned.every((r) => r.gate === 'PASSED')).toBe(team.gate === 'PASSED');
+      expect(owned.reduce((n, r) => n + r.openIssues, 0)).toBe(team.severity.total);
+      expect(owned.reduce((n, r) => n + r.avoidableWasteKwh, 0)).toBe(team.avoidableWasteKwh);
+    }
+    for (const repo of repositories) {
+      expect(repo.findings).toHaveLength(repo.severity.total);
+      expect(repo.topOffendingFiles.reduce((n, f) => n + f.issues, 0)).toBe(repo.openIssues);
+      expect(repo.topOffendingRules.reduce((n, r) => n + r.count, 0)).toBe(repo.openIssues);
+      const counts = repo.topOffendingRules.map((rule) => rule.count);
+      expect(counts).toEqual([...counts].sort((a, b) => b - a));
+      expect(repo.avoidableWasteKwh).toBeLessThan(repo.totalEnergyKwh);
+      expect(repo.trends.energy.year.at(-1)).toBe(repo.avoidableWasteKwh);
+    }
+  });
   it('distinguishes entries from IDs', () => {
     expect(catalog).toHaveLength(meta.entries);
     expect(new Set(catalog.map((r) => r.id)).size).toBe(meta.ids);

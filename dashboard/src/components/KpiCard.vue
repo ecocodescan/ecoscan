@@ -1,16 +1,8 @@
 <script setup lang="ts">
 import { getEnvConfig } from '@/config/env';
-const destinations: Record<string, string> = {
-  'Eco-Score': '/leaderboard',
-  'Energy & Cost': '/sustainability',
-  'CO2 Emissions': '/sustainability',
-  SCI: '/sustainability',
-  'Teams & Repos': '/teams',
-  'Quality Gates': '/repositories?gate=FAILED'
-};
 const demo = getEnvConfig().dataMode === 'mock';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import type { KpiTrendSlide } from '@/types/telemetry';
+import type { KpiTrendSlide, MultiMetricTrends } from '@/types/telemetry';
 
 const props = withDefaults(
   defineProps<{
@@ -22,6 +14,8 @@ const props = withDefaults(
     iconBgTone?: 'success' | 'info' | 'warning' | 'error';
     valueTone?: 'primary' | 'default' | 'warning';
     trends: KpiTrendSlide[];
+    history?: MultiMetricTrends;
+    metric?: 'score' | 'energy' | 'co2' | 'sci';
     rotationMs?: number;
   }>(),
   {
@@ -42,10 +36,22 @@ let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
 const activeSlide = computed<KpiTrendSlide>(() => {
   const slide = props.trends[currentSlideIdx.value] ??
     props.trends[0] ?? { label: 'Month Trend', value: '0%', positive: true };
-  if (/energy|waste|emissions|^sci$|issues/i.test(props.title) && /[▲▼]/.test(slide.value)) {
-    return { ...slide, positive: slide.value.includes('▼') };
-  }
-  return slide;
+  if (demo) return slide;
+  const label = slide.label;
+  const missing = { label, value: '—', positive: true };
+  const dates = props.history?.dates;
+  if (!props.metric || !dates?.length || !props.history) return missing;
+  const series = props.history[props.metric].year;
+  const current = series.at(-1);
+  const days = label === '10D Trend' ? 10 : label === 'Quarter Trend' ? 90 : 30;
+  const cutoff = Date.parse(dates[dates.length - 1]!) - days * 86400000;
+  let index = dates.length - 2;
+  while (index >= 0 && Date.parse(dates[index]!) > cutoff) index--;
+  const previous = series[index];
+  if (previous == null || current == null || !previous) return missing;
+  const change = (current - previous) / previous * 100;
+  const direction = change > 0 ? '▲ +' : change < 0 ? '▼ ' : '';
+  return { label, value: direction + change.toFixed(1) + '%', positive: change >= 0 };
 });
 
 function toneClass(tone: 'success' | 'info' | 'warning' | 'error'): string {
@@ -63,7 +69,7 @@ function toneClass(tone: 'success' | 'info' | 'warning' | 'error'): string {
 
 onMounted(() => {
   if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (!demo || props.trends.length <= 1 || props.rotationMs <= 0) return;
+  if ((!demo && !props.history?.dates?.length) || props.trends.length <= 1 || props.rotationMs <= 0) return;
   const prefersReduced =
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
@@ -94,9 +100,7 @@ onBeforeUnmount(() => {
   >
     <header class="flex items-center justify-between gap-gutter-xs">
       <h2 class="font-headline text-body-md font-bold text-light-on-surface truncate">
-        <RouterLink v-if="destinations[title]" :to="destinations[title]!" class="hover:underline">{{
-          title
-        }}</RouterLink><template v-else>{{ title }}</template>
+        {{ title }}
       </h2>
       <span
         class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform duration-state-change group-hover:scale-110"
@@ -107,10 +111,10 @@ onBeforeUnmount(() => {
       </span>
     </header>
 
-    <div class="min-h-[36px] flex items-center justify-between gap-gutter-xs">
-      <div class="flex items-baseline gap-1 min-w-0">
+    <div class="min-h-[36px] flex flex-wrap items-center justify-between gap-gutter-xs">
+      <div class="flex items-baseline gap-1 min-w-0" :class="{ 'w-full justify-between': !badge }">
         <span
-          class="font-headline text-headline-lg tabular-nums"
+          class="font-headline text-headline-lg tabular-nums metric-value"
           :class="
             valueTone === 'primary'
               ? 'text-light-primary'
@@ -127,7 +131,7 @@ onBeforeUnmount(() => {
       </div>
       <span
         v-if="badge"
-        class="px-2 py-0.5 rounded-full font-label text-label-sm font-bold whitespace-nowrap min-w-0 truncate"
+        class="px-2 py-0.5 rounded-full font-label text-label-sm font-bold whitespace-nowrap metric-badge"
         :class="toneClass(badgeTone)"
       >
         {{ badge }}
@@ -137,7 +141,6 @@ onBeforeUnmount(() => {
     <div
       class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-xs"
       :class="{ 'kpi-turning': isTurning }"
-      v-if="demo"
       data-testid="kpi-trend-footer"
     >
       <span class="font-label text-label-sm font-bold text-light-on-surface-variant">

@@ -4,7 +4,6 @@ import { RouterLink } from 'vue-router';
 import AppShell from '@/components/AppShell.vue';
 import BreadcrumbBar from '@/components/BreadcrumbBar.vue';
 import HeroBanner from '@/components/HeroBanner.vue';
-import ScanCoverage from '@/components/ScanCoverage.vue';
 import KpiCard from '@/components/KpiCard.vue';
 import MultiMetricTrendsChart from '@/components/MultiMetricTrendsChart.vue';
 import RealWorldImpactSection from '@/components/RealWorldImpactSection.vue';
@@ -12,7 +11,6 @@ import SeverityDonutChart from '@/components/SeverityDonutChart.vue';
 import { useTelemetryStore } from '@/stores/telemetry';
 import { formatEnergyCost, slugifyTeamName } from '@/utils/calculations';
 
-import Attention from '@/features/overview/Attention.vue';
 import { useResource } from '@/api/queries';
 import type { TeamSummary } from '@/types/telemetry';
 const store = useTelemetryStore();
@@ -23,6 +21,12 @@ const leaders = useResource<{ items: TeamSummary[] }>(
   () => 'getLeaderboard',
   () => ({ limit: 3 }),
   () => ({ items: store.topTeamsByScore }),
+  () => hasTelemetry.value
+);
+const lowestWaste = useResource<{ items: TeamSummary[] }>(
+  () => 'getLeaderboard',
+  () => ({ sort: 'waste', limit: 3 }),
+  () => ({ items: store.topTeamsByLowestWaste }),
   () => hasTelemetry.value
 );
 const blankTrend = [
@@ -37,12 +41,11 @@ const blankTrend = [
     <BreadcrumbBar :items="[{ label: 'Overview' }]" />
 
     <HeroBanner
+      spacious
       banner-label="Overview Banner"
       title="Organization Sustainability & Carbon Command Center"
-      :subtitle="`Telemetry across ${ov.teamsCount} engineering teams and ${ov.reposCount} repositories tracking Eco-Score, Energy & Cost, CO2, and SCI.`"
+      :subtitle="`Executive telemetry across ${ov.teamsCount} engineering teams and ${ov.reposCount} repositories tracking Eco-Score, Energy & Cost, CO2, and SCI.`"
     />
-
-    <ScanCoverage v-if="store.coverage" :coverage="store.coverage" />
 
     <section
       v-if="!hasTelemetry && !store.isLoading"
@@ -71,7 +74,6 @@ const blankTrend = [
 
     <p v-if="store.isLoading" role="status">Loading organization telemetry…</p>
     <template v-else-if="hasTelemetry">
-      <Attention />
       <!-- 6 KPI Cards -->
       <section
         aria-label="Organization KPIs"
@@ -79,7 +81,8 @@ const blankTrend = [
       >
         <KpiCard
           title="Eco-Score"
-          :value="ov.ecoScore.toFixed(1)"
+          :history="ov.trends" metric="score"
+          :value="ov.grade === 'N/A' ? '—' : ov.ecoScore.toFixed(1)"
           :badge="`Grade ${ov.grade}`"
           badge-tone="success"
           icon-bg-tone="success"
@@ -112,8 +115,9 @@ const blankTrend = [
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="Energy & Cost"
+          :history="ov.trends" metric="energy"
           :value="ov.avoidableWasteKwh.toLocaleString('en-US')"
           unit="kWh"
           :badge="`$${ov.wasteCostUsd.toLocaleString('en-US')}`"
@@ -146,6 +150,7 @@ const blankTrend = [
 
         <KpiCard
           title="CO2 Emissions"
+          :history="ov.trends" metric="co2"
           :value="ov.co2EmissionsKgYr.toLocaleString('en-US')"
           unit="kg/yr"
           icon-bg-tone="success"
@@ -176,6 +181,7 @@ const blankTrend = [
 
         <KpiCard
           title="SCI"
+          :history="ov.trends" metric="sci"
           :value="
             (store.coverage?.modeled ?? 0) > 0 || store.dataMode === 'mock'
               ? ov.sciGPer1kReq.toFixed(2)
@@ -243,10 +249,10 @@ const blankTrend = [
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="Quality Gates"
           :value="`${ov.qualityGatePassRate.toFixed(1)}%`"
-          :badge="`${ov.passedGatesCount}/${ov.reposCount} passed`"
+          :badge="`${ov.passedGatesCount}/${store.coverage?.scanned ?? ov.reposCount} passed`"
           badge-tone="success"
           icon-bg-tone="success"
           :trends="
@@ -372,11 +378,7 @@ const blankTrend = [
               </table>
             </div>
 
-            <RouterLink v-if="store.dataMode === 'api'" class="panel" to="/leaderboard?sort=waste"
-              >Explore lowest energy waste →</RouterLink
-            >
             <div
-              v-else
               class="overflow-hidden rounded border border-light-outline-variant flex flex-col"
             >
               <table
@@ -403,7 +405,7 @@ const blankTrend = [
                 </thead>
                 <tbody class="divide-y divide-light-outline-variant">
                   <tr
-                    v-for="(team, idx) in store.topTeamsByLowestWaste"
+                    v-for="(team, idx) in lowestWaste.data.value?.items"
                     :key="`low-waste-${team.id}`"
                     class="hover:bg-success-container/45 transition-colors duration-state-change"
                   >

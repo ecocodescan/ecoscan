@@ -1,9 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, signIn } from './standalone';
+import { test as signedOut } from '@playwright/test';
 
 test.describe('EcoScan Dashboard End-to-End Flows', () => {
-  test('displays Overview with 28 agile teams and light-orange Live with Mock Data badge after Repositories', async ({
+  test('matches the Stitch overview on a dark device', async ({
     page
   }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/');
 
     await expect(
@@ -13,20 +15,12 @@ test.describe('EcoScan Dashboard End-to-End Flows', () => {
     const nav = page.getByRole('navigation', { name: 'Primary Navigation' });
     const navChildren = nav.locator('> *');
     await expect(navChildren.nth(3)).toHaveText('Repositories');
-    await expect(navChildren.nth(4)).toHaveAttribute('data-testid', 'mock-live-badge');
-
-    const mockBadge = page.getByTestId('mock-live-badge');
-    await expect(mockBadge).toBeVisible();
-    await expect(mockBadge).toContainText('Live with Mock Data');
-
-    const badgeColors = await mockBadge.evaluate((el) => {
-      const cs = window.getComputedStyle(el);
-      return { bg: cs.backgroundColor, color: cs.color };
-    });
-    expect(badgeColors.bg).toBe('rgb(255, 234, 213)');
-    expect(badgeColors.color).toBe('rgb(154, 52, 18)');
-
-    await expect(page.getByText('28 engineering teams')).toBeVisible();
+    await expect(navChildren).toHaveCount(4);
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(248, 250, 244)');
+    await expect(page.getByTestId('mock-live-badge')).toHaveCount(0);
+    await expect(page.getByText('32 engineering teams')).toBeVisible();
+    await expect(page.getByLabel('Organization KPIs')).toContainText('Eco-Score');
+    await expect(page.getByTestId('user-menu-btn')).toContainText('John Doe');
 
     // Real-World Sustainability Impact -> opens Energy Methodology modal
     await page.getByRole('button', { name: /Calculation Method/i }).click();
@@ -44,7 +38,7 @@ test.describe('EcoScan Dashboard End-to-End Flows', () => {
 
     await expect(page.getByRole('heading', { name: 'Green Engineering Leaderboard' })).toBeVisible();
     await expect(page.getByText('#1 · Gold Leaf')).toBeVisible();
-    await expect(page.getByTestId('pagination-info')).toContainText('of 28');
+    await expect(page.getByTestId('pagination-info')).toContainText('of 32');
 
     await page.getByLabel('Filter by Quality Gate').selectOption('FAILED');
     await expect(page.locator('tbody tr').first()).toContainText('FAILED');
@@ -55,22 +49,22 @@ test.describe('EcoScan Dashboard End-to-End Flows', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 
-  test('supports 28 agile teams pagination, search, team registration, and team detail drill-down', async ({
+  test('supports 32 engineering teams pagination, search, team registration, and team detail drill-down', async ({
     page
   }) => {
     await page.goto('/teams');
 
-    await expect(page.getByTestId('pagination-info')).toHaveText('Showing 1–10 of 28');
+    await expect(page.getByTestId('pagination-info')).toHaveText('Showing 1–10 of 32');
     await page.getByTestId('pagination-next').click();
-    await expect(page.getByTestId('pagination-info')).toHaveText('Showing 11–20 of 28');
+    await expect(page.getByTestId('pagination-info')).toHaveText('Showing 11–20 of 32');
 
-    await page.getByTestId('teams-search').fill('Green FinOps Squad');
+    await page.getByTestId('teams-search').fill('Green Platform');
     await expect(page.getByTestId('pagination-info')).toHaveText('Showing 1–1 of 1');
 
     // Drill down to Team Detail
-    await page.getByRole('link', { name: 'Green FinOps Squad' }).click();
-    await expect(page).toHaveURL(/\/teams\/Green%20FinOps%20Squad/);
-    await expect(page.getByRole('heading', { name: 'Green FinOps Squad' })).toBeVisible();
+    await page.getByRole('link', { name: 'Green Platform' }).click();
+    await expect(page).toHaveURL(/\/teams\/Green%20Platform/);
+    await expect(page.getByRole('heading', { name: 'Green Platform' })).toBeVisible();
 
     // Register a new agile team via /teams/manage
     await page.goto('/teams/manage?mode=register');
@@ -82,7 +76,7 @@ test.describe('EcoScan Dashboard End-to-End Flows', () => {
       'Carbon Autopilot Squad registered'
     );
     await page.getByRole('link', { name: 'View in Teams →' }).click();
-    await expect(page.getByTestId('pagination-info')).toHaveText('Showing 1–10 of 29');
+    await expect(page.getByTestId('pagination-info')).toHaveText('Showing 1–10 of 33');
   });
 
   test('filters Repositories, inspects Repository Detail Quality Gate, Top Offending Modals, and Findings', async ({
@@ -114,14 +108,20 @@ test.describe('EcoScan Dashboard End-to-End Flows', () => {
   });
 
   test('supports Sign In, Register, and standalone overlay routes', async ({ page }) => {
-    await page.goto('/login');
+    await page.getByTestId('user-menu-btn').click();
+    await page.getByRole('menuitem', { name: 'Sign Out' }).click();
     await expect(page.getByRole('heading', { name: 'Sign in to EcoScan' })).toBeVisible();
-    await page.getByRole('button', { name: 'Sign In' }).click();
+    await signIn(page);
     await expect(page).toHaveURL(/\/$/);
 
+    await page.getByTestId('user-menu-btn').click();
+    await page.getByRole('menuitem', { name: 'Sign Out' }).click();
     await page.goto('/register');
     await expect(page.getByRole('heading', { name: 'Create your EcoScan account' })).toBeVisible();
 
+    await page.goto('/login');
+    await signIn(page);
+    await expect(page).toHaveURL(/\/$/);
     await page.goto('/methodology');
     await expect(
       page.getByRole('heading', { name: 'Energy Calculation Methodology' })
@@ -200,7 +200,7 @@ test('mobile repository detail reload preserves the encoded repository name', as
   await expect(page).toHaveURL(/\/repositories$/);
 });
 
-test('login masks the password again and keeps external return paths off the router', async ({ page }) => {
+signedOut('login masks the password again and keeps external return paths off the router', async ({ page }) => {
   await page.goto('/login?redirect=%2F%2Fexample.org%2F');
   const password = page.locator('#login-password');
   const toggle = page.getByRole('button', { name: 'Toggle password visibility' });
@@ -210,7 +210,30 @@ test('login masks the password again and keeps external return paths off the rou
   await toggle.click();
   await expect(password).toHaveAttribute('type', 'password');
   const origin = new URL(page.url()).origin;
-  await page.locator('button[type=submit]').click();
+  await signIn(page);
   await expect(page).toHaveURL(origin + '/');
-  await expect(page.getByTestId('mock-live-badge')).toBeVisible();
+  await expect(page.getByTestId('mock-live-badge')).toHaveCount(0);
+});
+
+signedOut('standalone login protects deep links, reloads and sign out', async ({ page }) => {
+  await page.goto('/teams');
+  await expect(page).toHaveURL(/login\?redirect=\/teams$/);
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.locator('#login-email').fill('admin');
+  await page.locator('#login-password').fill('incorrect');
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Invalid username or password');
+  await signIn(page);
+  await expect(page).toHaveURL(/\/teams$/);
+  await expect(page.getByTestId('teams-search')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('teams-search')).toBeVisible();
+  await page.getByTestId('user-menu-btn').click();
+  await expect(page.getByRole('menuitem')).toHaveCount(2);
+  await expect(page.getByRole('menuitem', { name: 'Energy Methodology' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
 });

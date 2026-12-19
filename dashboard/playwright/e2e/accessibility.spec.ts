@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './standalone';
 
 const ROUTES_TO_AUDIT = [
   '/',
   '/leaderboard',
   '/teams',
-  '/teams/Green%20FinOps%20Squad',
+  '/teams/Green%20Platform',
   '/teams/manage?mode=register',
   '/repositories',
   '/repositories/detail?repo=acme%2Fpayment-gateway',
@@ -44,6 +44,11 @@ test.describe('WCAG 2.2 Accessibility & High-Contrast Compliance', () => {
 
   for (const routePath of ROUTES_TO_AUDIT) {
     test(`passes axe-core WCAG 2.1/2.2 AA audit on ${routePath}`, async ({ page }) => {
+      if (routePath === '/login') {
+        await page.getByTestId('user-menu-btn').click();
+        await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+        await expect(page).toHaveURL(/\/login$/);
+      }
       await page.goto(routePath);
       await page.waitForLoadState('networkidle');
 

@@ -1,15 +1,17 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './standalone';
 
 test('large mock uses bounded visible pages and supports deep links', async ({ page }) => {
   await page.goto('/repositories?size=25');
   await expect(page.locator('tbody tr')).toHaveCount(25);
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page).toHaveURL(/page=2/);
-  const name = await page.locator('tbody tr').first().getByRole('link').innerText();
+  const name = await page.locator('tbody tr').first().getByRole('link').first().innerText();
   await page.reload();
   await expect(page.locator('tbody tr').first()).toContainText(name);
-  await page.getByLabel('Gate', { exact: true }).selectOption('PENDING');
+  await page.getByTestId('repos-search').fill(name);
   await expect(page).not.toHaveURL(/page=2/);
+  await expect(page.locator('tbody tr').first()).toContainText(name);
+  await page.goto('/repositories?gate=PENDING');
   await expect(page.locator('tbody tr').first()).toContainText('PENDING');
 });
 test('search beyond the 200 finding preview', async ({ page }) => {
@@ -32,7 +34,7 @@ test('large overview can load without long layout shifts', async ({ page }) => {
     }).observe({ type: 'layout-shift', buffered: true });
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Organization Sustainability & Carbon Command Center' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.click(1, 1);
   const data = await page.evaluate(

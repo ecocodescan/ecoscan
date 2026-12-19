@@ -1,3 +1,4 @@
+import { stitchDataset } from './stitch';
 import { buildSeedDataset } from './mockTelemetry';
 import type { RepositoryRecord, TeamSummary } from '@/types/telemetry';
 import { computeEcoGrade, calculateWasteCostUsd } from '@/utils/calculations';
@@ -6,6 +7,7 @@ export const profiles = {
   small: [5, 10],
   demo: [25, 50],
   standard: [28, 61],
+  stitch: [32, 69],
   enterprise: [1000, 10000],
   stress: [2000, 25000]
 } as const;
@@ -13,11 +15,12 @@ export type Profile = keyof typeof profiles;
 export function mockProfile(): Profile {
   const value =
     typeof window === 'undefined'
-      ? 'standard'
-      : (window.__ECOSCAN_ENV__?.VITE_MOCK_PROFILE ?? import.meta.env.VITE_MOCK_PROFILE ?? 'standard');
-  return Object.hasOwn(profiles, value) ? (value as Profile) : 'standard';
+      ? 'stitch'
+      : (window.__ECOSCAN_ENV__?.VITE_MOCK_PROFILE ?? import.meta.env.VITE_MOCK_PROFILE ?? 'stitch');
+  return Object.hasOwn(profiles, value) ? (value as Profile) : 'stitch';
 }
 export function dataset(profile: Profile) {
+  if (profile === 'stitch') return stitchDataset();
   const teams: TeamSummary[] = [],
     repositories: RepositoryRecord[] = [];
   if (profile === 'empty') return { teams, repositories };

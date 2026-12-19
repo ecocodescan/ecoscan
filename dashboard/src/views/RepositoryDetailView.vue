@@ -35,6 +35,10 @@ const repo = computed(() => {
   return store.getRepositoryByName(queryRepo);
 });
 
+const compared = computed(() =>
+  store.dataMode === 'mock' || repo.value?.scanComparison.hasPreviousScan
+);
+
 const policyConditions = computed(() => {
   if (!repo.value) return [];
   const qg = repo.value.qualityGatePolicy;
@@ -118,14 +122,11 @@ watch(
           <span
             class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-on-primary/15 text-light-on-primary font-body text-body-sm font-medium"
           >
-            Team: {{ repo.teamName }} · {{ repo.repoType }} · {{ repo.language }} +
-            {{ repo.secondaryLanguage }} · Branch: {{ repo.defaultBranch }}
+            Team: {{ repo.teamName }} · {{ repo.repoType }} · {{ repo.language }}{{ repo.secondaryLanguage ? ' + ' + repo.secondaryLanguage : '' }} · Branch: {{ repo.defaultBranch }}
           </span>
-        </template>
-        <template #actions>
           <span
             data-testid="repo-gate-badge"
-            class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full font-label text-label-sm font-bold"
+            class="md:ml-auto inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-full font-label text-label-sm font-bold"
             :class="
               repo.gate === 'PENDING'
                 ? 'bg-amber-100 text-amber-900'
@@ -150,24 +151,6 @@ watch(
         </template>
       </HeroBanner>
 
-      <nav aria-label="Repository sections" class="toolbar">
-        <RouterLink
-          v-for="name in ['Summary', 'Quality gate', 'Trends', 'Hotspots', 'Settings']"
-          :key="name"
-          :class="{ action: tab === name }"
-          :aria-current="tab === name ? 'page' : undefined"
-          :to="{ query: { repo: repo.name, tab: name } }"
-          >{{ name }}</RouterLink
-        >
-        <RouterLink :to="{ path: '/findings', query: { repo: repo.name } }">Findings</RouterLink>
-        <RouterLink :to="{ path: '/scans', query: { repo: repo.name } }">Scans</RouterLink>
-        <RouterLink :to="{ path: '/scans', query: { repo: repo.name, view: 'branches' } }"
-          >Branches</RouterLink
-        >
-        <RouterLink :to="{ path: '/sustainability', query: { repo: repo.name } }"
-          >Sustainability</RouterLink
-        >
-      </nav>
       <section v-if="tab === 'Settings'" class="panel">
         <h2>{{ repo.teamName }} · {{ repo.defaultBranch }}</h2>
         <RouterLink
@@ -190,7 +173,8 @@ watch(
       >
         <KpiCard
           title="Eco-Score"
-          :value="repo.score.toFixed(1)"
+          :history="repo.trends" metric="score"
+          :value="repo.grade === 'N/A' ? '—' : repo.score.toFixed(1)"
           :badge="`Grade ${repo.grade}`"
           badge-tone="success"
           icon-bg-tone="success"
@@ -218,7 +202,7 @@ watch(
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="Total Energy"
           :value="repo.totalEnergyKwh.toLocaleString('en-US')"
           unit="kWh/yr"
@@ -243,8 +227,9 @@ watch(
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="Cost Waste"
+          :history="repo.trends" metric="energy"
           :value="`${repo.avoidableWasteKwh} kWh`"
           :badge="`$${repo.wasteCostUsd}`"
           badge-tone="success"
@@ -272,8 +257,9 @@ watch(
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="CO2 Emissions"
+          :history="repo.trends" metric="co2"
           :value="repo.co2KgYr.toFixed(1)"
           unit="kg/yr"
           icon-bg-tone="success"
@@ -299,6 +285,7 @@ watch(
 
         <KpiCard
           title="SCI"
+          :history="repo.trends" metric="sci"
           :value="repo.gate === 'PENDING' ? 'Unavailable' : repo.sciGPer1kReq.toFixed(2)"
           unit="g/1k req"
           icon-bg-tone="info"
@@ -323,7 +310,7 @@ watch(
           </template>
         </KpiCard>
 
-        <KpiCard
+        <KpiCard class="compact-value"
           title="Quality Gate"
           :value="repo.gate"
           :badge="`${repo.openIssues} issues`"
@@ -377,7 +364,7 @@ watch(
                 Quality Gate Policy
               </h2>
               <span class="font-body text-body-sm text-light-on-surface-variant">
-                Dashboard thresholds for
+                CI/CD merge conditions enforced on
                 <span class="font-mono text-mono-sm text-light-primary font-semibold">
                   {{ repo.defaultBranch }}
                 </span>
@@ -431,17 +418,18 @@ watch(
       <RealWorldImpactSection
         v-if="tab === 'Summary'"
         :impact="repo.realWorldImpact"
+        vcpu-label="vCPU-Hours Saved"
         subtitle="Annualized repository savings and emissions translated into tangible real-world equivalents"
       />
 
       <MultiMetricTrendsChart
-        v-if="tab === 'Trends'"
+        v-if="tab === 'Trends' || tab === 'Summary'"
         :trends="repo.trends"
         title="Repository Sustainability & Carbon Trends"
         aria-label="Repository Sustainability Trends"
       />
 
-      <template v-if="tab === 'Hotspots' || (store.dataMode === 'mock' && tab === 'Summary')">
+      <template v-if="tab === 'Hotspots' || tab === 'Summary'">
         <!-- Top Offending Files & Rules (Max 5 Each + View Modal Buttons) -->
         <section
           aria-label="Top Offending Files and Rules"
@@ -671,10 +659,7 @@ watch(
               <span
                 class="px-gutter-sm py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm font-bold"
               >
-                <template v-if="store.dataMode === 'mock'"
-                  >SHA-256 Cache Hit: {{ repo.scanComparison.cacheHitPct }}%</template
-                >
-                <template v-else>Latest scan</template>
+                SHA-256 Cache Hit: {{ store.dataMode === 'mock' || repo.scanComparison.hasCacheData ? repo.scanComparison.cacheHitPct + '%' : '—' }}
               </span>
             </header>
 
@@ -690,7 +675,7 @@ watch(
                 </span>
                 <span class="font-mono text-mono-sm text-success font-bold block">
                   {{
-                    repo.scanComparison.issuesDelta > 0
+                    !compared ? '—' : repo.scanComparison.issuesDelta > 0
                       ? `+${repo.scanComparison.issuesDelta}`
                       : repo.scanComparison.issuesDelta
                   }}
@@ -704,7 +689,7 @@ watch(
                   >Resolved Issues</span
                 >
                 <span class="font-headline text-headline-md text-success tabular-nums">
-                  {{ repo.scanComparison.resolvedIssues }} fixed
+                  {{ compared ? repo.scanComparison.resolvedIssues : '—' }} fixed
                 </span>
                 <span class="font-body text-body-sm text-light-on-surface-variant block"
                   >Since last scan</span
@@ -717,7 +702,7 @@ watch(
                   >Newly Added</span
                 >
                 <span class="font-headline text-headline-md text-warning tabular-nums">
-                  {{ repo.scanComparison.newlyAdded }} new
+                  {{ compared ? repo.scanComparison.newlyAdded : '—' }} new
                 </span>
                 <span class="font-body text-body-sm text-light-on-surface-variant block"
                   >In latest commit</span
@@ -726,21 +711,12 @@ watch(
               <div
                 class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant/60"
               >
-                <span class="font-label text-label-sm text-light-on-surface-variant block">{{
-                  store.dataMode === 'mock' ? 'Files Changed' : 'Files scanned'
-                }}</span>
+                <span class="font-label text-label-sm text-light-on-surface-variant block">Files Changed</span>
                 <span class="font-headline text-headline-md text-light-on-surface tabular-nums">
-                  {{
-                    store.dataMode === 'mock'
-                      ? repo.scanComparison.filesChanged
-                      : repo.scanComparison.filesReanalyzed
-                  }}
-                  files
+                  {{ store.dataMode === 'mock' ? repo.scanComparison.filesChanged : '—' }} files
                 </span>
                 <span class="font-body text-body-sm text-light-on-surface-variant block">
-                  <template v-if="store.dataMode === 'mock'"
-                    >{{ repo.scanComparison.filesReanalyzed }} re-analyzed</template
-                  >
+                  {{ repo.scanComparison.filesReanalyzed }} re-analyzed
                 </span>
               </div>
               <div
@@ -750,7 +726,7 @@ watch(
                   >Energy Impact</span
                 >
                 <span class="font-headline text-headline-md text-success tabular-nums">
-                  {{ repo.scanComparison.energyImpactKwh }} kWh
+                  {{ compared ? repo.scanComparison.energyImpactKwh : '—' }} kWh
                 </span>
                 <span class="font-body text-body-sm text-light-on-surface-variant block"
                   >Annualized</span
@@ -763,7 +739,7 @@ watch(
                   >CO2 Impact</span
                 >
                 <span class="font-headline text-headline-md text-success tabular-nums">
-                  {{ repo.scanComparison.co2ImpactKg }} kg
+                  {{ compared ? repo.scanComparison.co2ImpactKg : '—' }} kg
                 </span>
                 <span class="font-body text-body-sm text-light-on-surface-variant block"
                   >CO2eq / yr</span
@@ -776,10 +752,10 @@ watch(
                   >Eco-Score Delta</span
                 >
                 <span class="font-headline text-headline-md text-light-primary tabular-nums">
-                  {{ (repo.scanComparison.currScore - repo.scanComparison.prevScore).toFixed(1) }} pts
+                  {{ compared ? (repo.scanComparison.currScore > repo.scanComparison.prevScore ? '+' : '') + (repo.scanComparison.currScore - repo.scanComparison.prevScore).toFixed(1) : '—' }} pts
                 </span>
                 <span class="font-body text-body-sm text-light-on-surface-variant block">
-                  {{ repo.scanComparison.prevScore.toFixed(1) }} →
+                  {{ compared ? repo.scanComparison.prevScore.toFixed(1) : '—' }} →
                   {{ repo.scanComparison.currScore.toFixed(1) }}
                 </span>
               </div>
@@ -802,15 +778,6 @@ watch(
           </article>
         </section>
       </template>
-      <RouterLink
-        v-if="tab === 'Summary'"
-        class="action"
-        :to="{ path: '/findings', query: { repo: repo.name } }"
-        >Review all repository findings</RouterLink
-      >
-      <p v-if="store.dataMode === 'api' && repo.openIssues > repo.findings.length && tab === 'Summary'">
-        Preview of {{ repo.findings.length }} findings. Open Findings to search the full repository.
-      </p>
       <!-- Paginated Static Sustainability Findings Table -->
       <section v-if="tab === 'Summary'" aria-label="Repository Findings">
         <div

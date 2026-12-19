@@ -198,9 +198,6 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
-  header nav[aria-label='Primary Navigation'] {
-    display: none;
-  }
   header > div {
     gap: 0.35rem !important;
   }
@@ -215,7 +212,6 @@ button:disabled {
   .hero h1 {
     font-size: 1.25rem;
   }
-  .hero p,
   .workspace kbd {
     display: none;
   }

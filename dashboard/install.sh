@@ -197,7 +197,7 @@ case "${CMD}" in
       -p "127.0.0.1:${HTTP_PORT}:8080" \
       -p "127.0.0.1:${HTTPS_PORT}:8443" \
       -e VITE_DATA_MODE=mock \
-      -e VITE_MOCK_PROFILE="${VITE_MOCK_PROFILE:-standard}" \
+      -e VITE_MOCK_PROFILE="${VITE_MOCK_PROFILE:-stitch}" \
       -e VITE_ENABLE_MOCK_FALLBACK=true \
       -e VITE_ENFORCE_HTTPS=true \
       -v "$CERTS_DIR/ca/ecoscan-root-ca.crt:/etc/ecoscan-certs/ca/ecoscan-root-ca.crt:ro" \

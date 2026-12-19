@@ -5841,6 +5841,40 @@ components:
       - embodiedKg
       - gridGPerKwh
       type: object
+    DirectoryTotals:
+      description: Aggregates over the full filtered directory, before pagination.
+      properties:
+        avgScore:
+          format: double
+          type: number
+        co2SavedKgYr:
+          format: double
+          type:
+          - number
+          - 'null'
+        issues:
+          format: int64
+          type: integer
+        members:
+          format: int64
+          type: integer
+        passed:
+          format: int64
+          type: integer
+        repositories:
+          format: int64
+          type: integer
+        wasteKwh:
+          format: int64
+          type: integer
+      required:
+      - passed
+      - avgScore
+      - members
+      - repositories
+      - issues
+      - wasteKwh
+      type: object
     EcoGrade:
       description: Sustainability Eco-Health letter grade (`A`, `B`, `C`, `D`).
       enum:
@@ -6552,10 +6586,18 @@ components:
       properties:
         cloudRegionNote:
           type: string
+        co2SavedKgYr:
+          description: Absent until two scans with comparable carbon models are available.
+          format: double
+          type:
+          - number
+          - 'null'
         energySavedKwh:
           format: int64
           minimum: 0
           type: integer
+        hasEmissions:
+          type: boolean
         homesPoweredYr:
           format: double
           minimum: 0
@@ -6693,6 +6735,8 @@ components:
           format: int64
           minimum: 0
           type: integer
+        totals:
+          $ref: '#/components/schemas/DirectoryTotals'
       required:
       - items
       - total
@@ -6925,6 +6969,10 @@ components:
         filesReanalyzed:
           format: int64
           type: integer
+        hasCacheData:
+          type: boolean
+        hasPreviousScan:
+          type: boolean
         issuesDelta:
           format: int64
           type: integer
@@ -7323,6 +7371,12 @@ components:
           type: integer
         name:
           type: string
+        rank:
+          description: Organization position for an eligible team on its detail page.
+          format: int64
+          type:
+          - integer
+          - 'null'
         realWorldImpact:
           $ref: '#/components/schemas/RealWorldImpact'
         reposCount:
@@ -7390,6 +7444,8 @@ components:
           format: int64
           minimum: 0
           type: integer
+        totals:
+          $ref: '#/components/schemas/DirectoryTotals'
       required:
       - items
       - total

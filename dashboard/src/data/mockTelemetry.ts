@@ -37,7 +37,7 @@ interface SeedRepoSpec {
   low: number;
 }
 
-interface SeedTeamSpec {
+export interface SeedTeamSpec {
   id: number;
   name: string;
   lead: string;
@@ -204,9 +204,10 @@ function buildTrends(
     const arr: number[] = [];
     for (let i = 0; i < steps; i++) {
       const progress = i / Math.max(1, steps - 1);
-      const val = upwardGood
-        ? curr - delta * (1 - progress)
-        : curr + delta * (1 - progress);
+      // Preserve the endpoints and vary intermediate periods with the workload.
+      const variation = Math.sin(i * 2.3 + currentScore) * Math.sin(progress * Math.PI) * 0.18;
+      const offset = delta * (1 - progress + variation);
+      const val = Math.max(0, curr + (upwardGood ? -offset : offset));
       arr.push(Number(val.toFixed(curr < 10 ? 2 : 1)));
     }
     arr[arr.length - 1] = Number(curr.toFixed(curr < 10 ? 2 : 1));
@@ -1687,11 +1688,21 @@ function buildFindingsForRepo(spec: SeedRepoSpec): {
   const fileMap = new Map<string, OffendingFile>();
   const ruleMap = new Map<string, OffendingRule>();
 
+  const extensions: Record<string, string> = {
+    Go: 'go', Java: 'java', Python: 'py', Rust: 'rs', TypeScript: 'ts'
+  };
+  const templates = RULE_TEMPLATES.filter(
+    (rule) => spec.language === 'Rust' || !rule.ruleId.startsWith('RS-')
+  );
+  let totalWeight = 0;
   severitiesToEmit.forEach((sev, idx) => {
-    const candidates = RULE_TEMPLATES.filter((r) => r.severity === sev);
-    const tpl = candidates[idx % candidates.length] ?? RULE_TEMPLATES[idx % RULE_TEMPLATES.length]!;
-    const filePath = tpl.filePattern(spec.language);
-    const row = 18 + ((idx * 17) % 140);
+    const candidates = templates.filter((rule) => rule.severity === sev);
+    const tpl = candidates[(idx + spec.name.length) % candidates.length]!;
+    totalWeight += tpl.kwhEach;
+    const filePath = tpl.filePattern(spec.language).replace(
+      /\.(ts|go|rs|py|java)$/, '.' + (extensions[spec.language] ?? 'ts')
+    );
+    const row = 18 + ((idx * 17 + spec.name.length * 3) % 140);
     const col = 2 + ((idx * 5) % 24);
 
     findings.push({
@@ -1703,214 +1714,197 @@ function buildFindingsForRepo(spec: SeedRepoSpec): {
       suggestedFix: tpl.fix
     });
 
-    const existingFile = fileMap.get(filePath);
-    if (existingFile) {
-      existingFile.issues += 1;
-      existingFile.energyWasteKwh = Number((existingFile.energyWasteKwh + tpl.kwhEach * 0.45).toFixed(1));
-      existingFile.co2ImpactKg = Number((existingFile.energyWasteKwh * 0.52).toFixed(1));
-    } else {
-      const energy = Number((tpl.kwhEach * 0.65).toFixed(1));
-      fileMap.set(filePath, {
-        filePath,
-        issues: 1,
-        energyWasteKwh: energy,
-        co2ImpactKg: Number((energy * 0.52).toFixed(1)),
-        topSeverity: sev
-      });
-    }
+    const file = fileMap.get(filePath) ?? {
+      filePath, issues: 0, energyWasteKwh: 0, co2ImpactKg: 0, topSeverity: sev
+    };
+    file.issues++;
+    file.energyWasteKwh += tpl.kwhEach;
+    fileMap.set(filePath, file);
 
-    const existingRule = ruleMap.get(tpl.ruleId);
-    if (existingRule) {
-      existingRule.count += 1;
-      existingRule.energyImpactKwh = Number((existingRule.energyImpactKwh + tpl.kwhEach * 0.5).toFixed(1));
-    } else {
-      ruleMap.set(tpl.ruleId, {
-        ruleId: tpl.ruleId,
-        ruleName: tpl.ruleName,
-        count: 1,
-        energyImpactKwh: Number((tpl.kwhEach * 0.7).toFixed(1)),
-        severity: sev
-      });
-    }
+    const rule = ruleMap.get(tpl.ruleId) ?? {
+      ruleId: tpl.ruleId, ruleName: tpl.ruleName, count: 0, energyImpactKwh: 0, severity: sev
+    };
+    rule.count++;
+    rule.energyImpactKwh += tpl.kwhEach;
+    ruleMap.set(tpl.ruleId, rule);
   });
 
-  // Ensure at least 10 entries in topFiles & topRules when viewing modals
-  const extraFiles: OffendingFile[] = [
-    { filePath: 'src/api/server.ts', issues: 2, energyWasteKwh: 3.4, co2ImpactKg: 1.8, topSeverity: 'MEDIUM' },
-    { filePath: 'src/cache/serializer.rs', issues: 2, energyWasteKwh: 2.9, co2ImpactKg: 1.5, topSeverity: 'MEDIUM' },
-    { filePath: 'src/events/bus.rs', issues: 2, energyWasteKwh: 2.5, co2ImpactKg: 1.3, topSeverity: 'HIGH' },
-    { filePath: 'infra/terraform/alb.tf', issues: 1, energyWasteKwh: 1.9, co2ImpactKg: 1.0, topSeverity: 'LOW' },
-    { filePath: 'src/config/loader.ts', issues: 1, energyWasteKwh: 1.4, co2ImpactKg: 0.7, topSeverity: 'LOW' },
-    { filePath: 'src/metrics/histogram.ts', issues: 1, energyWasteKwh: 1.1, co2ImpactKg: 0.6, topSeverity: 'LOW' }
-  ];
-  for (const ef of extraFiles) {
-    if (fileMap.size >= 10) break;
-    if (!fileMap.has(ef.filePath)) fileMap.set(ef.filePath, ef);
+  // Attribute the same waste to files and rules, weighted by finding type.
+  const scale = totalWeight ? spec.avoidableWasteKwh / totalWeight : 0;
+  for (const item of fileMap.values()) {
+    item.energyWasteKwh = Number((item.energyWasteKwh * scale).toFixed(1));
+    item.co2ImpactKg = Number((item.energyWasteKwh * spec.co2KgYr / spec.totalEnergyKwh).toFixed(1));
   }
-
-  for (const tpl of RULE_TEMPLATES) {
-    if (ruleMap.size >= 10) break;
-    if (!ruleMap.has(tpl.ruleId)) {
-      ruleMap.set(tpl.ruleId, {
-        ruleId: tpl.ruleId,
-        ruleName: tpl.ruleName,
-        count: 1,
-        energyImpactKwh: Number((tpl.kwhEach * 0.4).toFixed(1)),
-        severity: tpl.severity
-      });
-    }
+  for (const item of ruleMap.values()) {
+    item.energyImpactKwh = Number((item.energyImpactKwh * scale).toFixed(1));
   }
-
-  const topFiles = [...fileMap.values()].sort((a, b) => b.energyWasteKwh - a.energyWasteKwh);
-  const topRules = [...ruleMap.values()].sort((a, b) => b.energyImpactKwh - a.energyImpactKwh);
+  const topFiles = [...fileMap.values()].sort(
+    (a, b) => b.energyWasteKwh - a.energyWasteKwh || b.issues - a.issues
+  );
+  const topRules = [...ruleMap.values()].sort(
+    (a, b) => b.count - a.count || b.energyImpactKwh - a.energyImpactKwh
+  );
 
   return { findings, topFiles, topRules };
 }
 
-export function buildSeedDataset(): {
+export function buildDemoRepository(
+  owner: Pick<TeamSummary, 'id' | 'name'>,
+  rSpec: SeedRepoSpec
+): RepositoryRecord {
+  const totalIssues = rSpec.critical + rSpec.high + rSpec.medium + rSpec.low;
+  const severity: SeverityBreakdown = {
+    critical: rSpec.critical,
+    high: rSpec.high,
+    medium: rSpec.medium,
+    low: rSpec.low,
+    total: totalIssues
+  };
+  const policy = evaluateQualityGate(
+    rSpec.score,
+    rSpec.sciGPer1kReq,
+    rSpec.critical,
+    rSpec.sqaleEdrPct
+  );
+  const gate = deriveGateStatus(policy);
+  const grade = computeEcoGrade(rSpec.score);
+  const wasteCostUsd = calculateWasteCostUsd(rSpec.avoidableWasteKwh);
+  const savedKwh = Math.round(rSpec.totalEnergyKwh * 0.16);
+  const impact = calculateRealWorldImpact(
+    savedKwh,
+    rSpec.co2KgYr,
+    rSpec.totalEnergyKwh * 1.9,
+    `CCF PUE ${rSpec.pue.toFixed(2)} + ARM64`
+  );
+  const { findings, topFiles, topRules } = buildFindingsForRepo(rSpec);
+
+  const improved = gate === 'PASSED';
+  const resolvedIssues = improved ? 2 + totalIssues % 4 : 1;
+  const newlyAdded = Math.min(totalIssues, improved ? 1 : 2 + totalIssues % 3);
+  const energyImpactKwh = Math.round(rSpec.totalEnergyKwh * (improved ? -0.056 : 0.018));
+  return {
+    id: rSpec.name,
+    name: rSpec.name,
+    teamId: owner.id,
+    teamName: owner.name,
+    url: `https://github.com/${rSpec.name}`,
+    language: rSpec.language,
+    secondaryLanguage: rSpec.secondaryLanguage,
+    repoType: rSpec.repoType,
+    defaultBranch: 'main',
+    cloudRegion: rSpec.cloudRegion,
+    pue: rSpec.pue,
+    score: rSpec.score,
+    grade,
+    gate,
+    totalEnergyKwh: rSpec.totalEnergyKwh,
+    avoidableWasteKwh: rSpec.avoidableWasteKwh,
+    wasteCostUsd,
+    co2KgYr: rSpec.co2KgYr,
+    sciGPer1kReq: rSpec.sciGPer1kReq,
+    sqaleEdrPct: rSpec.sqaleEdrPct,
+    openIssues: totalIssues,
+    severity,
+    trends: buildTrends(rSpec.score, rSpec.avoidableWasteKwh, rSpec.co2KgYr, rSpec.sciGPer1kReq),
+    realWorldImpact: impact,
+    qualityGatePolicy: policy,
+    scanComparison: {
+      cacheHitPct: Math.min(99, Math.round(82 + rSpec.score / 7 + totalIssues % 4)),
+      totalIssues,
+      issuesDelta: newlyAdded - resolvedIssues,
+      resolvedIssues,
+      newlyAdded,
+      filesChanged: 5 + totalIssues % 19,
+      filesReanalyzed: 2 + totalIssues % 4,
+      energyImpactKwh,
+      co2ImpactKg: Number((energyImpactKwh * rSpec.co2KgYr / rSpec.totalEnergyKwh).toFixed(1)),
+      prevScore: Number((rSpec.score - (gate === 'PASSED' ? 3.2 : -1.4)).toFixed(1)),
+      currScore: rSpec.score,
+      sqaleEdrPct: rSpec.sqaleEdrPct,
+      sqaleGrade: computeEcoGrade(100 - rSpec.sqaleEdrPct * 6)
+    },
+    topOffendingFiles: topFiles,
+    topOffendingRules: topRules,
+    findings
+  };
+}
+
+export function summarizeDemoTeam(
+  team: Pick<TeamSummary, 'id' | 'name' | 'lead' | 'confluenceUrl' | 'languages' | 'members'>,
+  teamRepos: RepositoryRecord[],
+  savedFraction = 0.16
+): TeamSummary {
+  const avgScore = Number(
+    (teamRepos.reduce((acc, r) => acc + r.score, 0) / (teamRepos.length || 1)).toFixed(1)
+  );
+  const totalWasteKwh = teamRepos.reduce((acc, r) => acc + r.avoidableWasteKwh, 0);
+  const totalWasteCostUsd = calculateWasteCostUsd(totalWasteKwh);
+  const totalCo2Emissions = Number(
+    teamRepos.reduce((acc, r) => acc + r.co2KgYr, 0).toFixed(1)
+  );
+  const avgSci = Number(
+    (teamRepos.reduce((acc, r) => acc + r.sciGPer1kReq, 0) / (teamRepos.length || 1)).toFixed(2)
+  );
+  const avgSqaleEdr = Number(
+    (teamRepos.reduce((acc, r) => acc + r.sqaleEdrPct, 0) / (teamRepos.length || 1)).toFixed(1)
+  );
+  const teamSeverity: SeverityBreakdown = teamRepos.reduce(
+    (acc, r) => ({
+      critical: acc.critical + r.severity.critical,
+      high: acc.high + r.severity.high,
+      medium: acc.medium + r.severity.medium,
+      low: acc.low + r.severity.low,
+      total: acc.total + r.severity.total
+    }),
+    { critical: 0, high: 0, medium: 0, low: 0, total: 0 }
+  );
+  const allPassed = teamRepos.every((r) => r.gate === 'PASSED');
+  const co2SavedKgYr = Math.round(totalCo2Emissions * savedFraction);
+  return {
+    id: team.id,
+    slug: encodeURIComponent(team.name),
+    name: team.name,
+    lead: team.lead,
+    confluenceUrl: team.confluenceUrl,
+    languages: [...team.languages],
+    members: team.members.map((member) => ({ ...member })),
+    membersCount: team.members.length,
+    reposCount: teamRepos.length,
+    score: avgScore,
+    grade: teamRepos.length ? computeEcoGrade(avgScore) : 'N/A',
+    gate: !teamRepos.length ? 'PENDING' : allPassed ? 'PASSED' : 'FAILED',
+    avoidableWasteKwh: totalWasteKwh,
+    wasteCostUsd: totalWasteCostUsd,
+    co2SavedKgYr,
+    co2EmissionsKgYr: totalCo2Emissions,
+    sciGPer1kReq: avgSci,
+    sqaleEdrPct: avgSqaleEdr,
+    severity: teamSeverity,
+    trends: buildTrends(avgScore, totalWasteKwh, totalCo2Emissions, avgSci),
+    realWorldImpact: calculateRealWorldImpact(
+      teamRepos.reduce((sum, r) => sum + r.realWorldImpact.energySavedKwh, 0),
+      totalCo2Emissions,
+      teamRepos.reduce((sum, r) => sum + r.realWorldImpact.vcpuHoursSaved, 0),
+      'CCF PUE 1.14 + Graviton'
+    )
+  };
+}
+
+export function buildSeedDataset(seed: SeedTeamSpec[] = SEED_TEAMS): {
   teams: TeamSummary[];
   repositories: RepositoryRecord[];
 } {
   const repositories: RepositoryRecord[] = [];
   const teams: TeamSummary[] = [];
 
-  for (const teamSpec of SEED_TEAMS) {
-    const teamRepos: RepositoryRecord[] = [];
-
-    for (const rSpec of teamSpec.repos) {
-      const totalIssues = rSpec.critical + rSpec.high + rSpec.medium + rSpec.low;
-      const severity: SeverityBreakdown = {
-        critical: rSpec.critical,
-        high: rSpec.high,
-        medium: rSpec.medium,
-        low: rSpec.low,
-        total: totalIssues
-      };
-      const policy = evaluateQualityGate(
-        rSpec.score,
-        rSpec.sciGPer1kReq,
-        rSpec.critical,
-        rSpec.sqaleEdrPct
-      );
-      const gate = deriveGateStatus(policy);
-      const grade = computeEcoGrade(rSpec.score);
-      const wasteCostUsd = calculateWasteCostUsd(rSpec.avoidableWasteKwh);
-      const savedKwh = Math.round(rSpec.totalEnergyKwh * 0.16);
-      const impact = calculateRealWorldImpact(
-        savedKwh,
-        rSpec.co2KgYr * 2.1,
-        rSpec.totalEnergyKwh * 1.9,
-        `CCF PUE ${rSpec.pue.toFixed(2)} + ARM64`
-      );
-      const { findings, topFiles, topRules } = buildFindingsForRepo(rSpec);
-
-      const repoRecord: RepositoryRecord = {
-        id: rSpec.name,
-        name: rSpec.name,
-        teamId: teamSpec.id,
-        teamName: teamSpec.name,
-        url: `https://github.com/${rSpec.name}`,
-        language: rSpec.language,
-        secondaryLanguage: rSpec.secondaryLanguage,
-        repoType: rSpec.repoType,
-        defaultBranch: 'main',
-        cloudRegion: rSpec.cloudRegion,
-        pue: rSpec.pue,
-        score: rSpec.score,
-        grade,
-        gate,
-        totalEnergyKwh: rSpec.totalEnergyKwh,
-        avoidableWasteKwh: rSpec.avoidableWasteKwh,
-        wasteCostUsd,
-        co2KgYr: rSpec.co2KgYr,
-        sciGPer1kReq: rSpec.sciGPer1kReq,
-        sqaleEdrPct: rSpec.sqaleEdrPct,
-        openIssues: totalIssues,
-        severity,
-        trends: buildTrends(rSpec.score, rSpec.avoidableWasteKwh, rSpec.co2KgYr, rSpec.sciGPer1kReq),
-        realWorldImpact: impact,
-        qualityGatePolicy: policy,
-        scanComparison: {
-          cacheHitPct: gate === 'PASSED' ? 94 : 86,
-          totalIssues,
-          issuesDelta: gate === 'PASSED' ? -3 : 2,
-          resolvedIssues: gate === 'PASSED' ? 4 : 1,
-          newlyAdded: gate === 'PASSED' ? 1 : 3,
-          filesChanged: 14,
-          filesReanalyzed: 6,
-          energyImpactKwh: gate === 'PASSED' ? -120 : 48,
-          co2ImpactKg: gate === 'PASSED' ? -18.4 : 9.2,
-          prevScore: Number((rSpec.score - (gate === 'PASSED' ? 3.2 : -1.4)).toFixed(1)),
-          currScore: rSpec.score,
-          sqaleEdrPct: rSpec.sqaleEdrPct,
-          sqaleGrade: computeEcoGrade(100 - rSpec.sqaleEdrPct * 6)
-        },
-        topOffendingFiles: topFiles,
-        topOffendingRules: topRules,
-        findings
-      };
-
-      teamRepos.push(repoRecord);
-      repositories.push(repoRecord);
-    }
-
-    const avgScore = Number(
-      (teamRepos.reduce((acc, r) => acc + r.score, 0) / teamRepos.length).toFixed(1)
-    );
-    const totalWasteKwh = teamRepos.reduce((acc, r) => acc + r.avoidableWasteKwh, 0);
-    const totalWasteCostUsd = calculateWasteCostUsd(totalWasteKwh);
-    const totalCo2Emissions = Number(
-      teamRepos.reduce((acc, r) => acc + r.co2KgYr, 0).toFixed(1)
-    );
-    const avgSci = Number(
-      (teamRepos.reduce((acc, r) => acc + r.sciGPer1kReq, 0) / teamRepos.length).toFixed(2)
-    );
-    const avgSqaleEdr = Number(
-      (teamRepos.reduce((acc, r) => acc + r.sqaleEdrPct, 0) / teamRepos.length).toFixed(1)
-    );
-    const teamSeverity: SeverityBreakdown = teamRepos.reduce(
-      (acc, r) => ({
-        critical: acc.critical + r.severity.critical,
-        high: acc.high + r.severity.high,
-        medium: acc.medium + r.severity.medium,
-        low: acc.low + r.severity.low,
-        total: acc.total + r.severity.total
-      }),
-      { critical: 0, high: 0, medium: 0, low: 0, total: 0 }
-    );
-    const allPassed = teamRepos.every((r) => r.gate === 'PASSED');
-    const co2SavedKgYr = Math.round(totalCo2Emissions * teamSpec.co2SavedMultiplier * 0.45);
-    const teamTotalEnergy = teamRepos.reduce((acc, r) => acc + r.totalEnergyKwh, 0);
-    const members = buildMembers(teamSpec.id, teamSpec.lead, teamSpec.memberCount);
-
-    teams.push({
-      id: teamSpec.id,
-      slug: encodeURIComponent(teamSpec.name),
-      name: teamSpec.name,
-      lead: teamSpec.lead,
+  for (const teamSpec of seed) {
+    const teamRepos = teamSpec.repos.map((repo) => buildDemoRepository(teamSpec, repo));
+    repositories.push(...teamRepos);
+    teams.push(summarizeDemoTeam({
+      ...teamSpec,
       confluenceUrl: `https://acme.atlassian.net/wiki/spaces/${teamSpec.spaceKey}/pages/${104000 + teamSpec.id * 317}`,
-      languages: teamSpec.languages,
-      members,
-      membersCount: members.length,
-      reposCount: teamRepos.length,
-      score: avgScore,
-      grade: computeEcoGrade(avgScore),
-      gate: allPassed ? 'PASSED' : 'FAILED',
-      avoidableWasteKwh: totalWasteKwh,
-      wasteCostUsd: totalWasteCostUsd,
-      co2SavedKgYr,
-      co2EmissionsKgYr: totalCo2Emissions,
-      sciGPer1kReq: avgSci,
-      sqaleEdrPct: avgSqaleEdr,
-      severity: teamSeverity,
-      trends: buildTrends(avgScore, totalWasteKwh, totalCo2Emissions, avgSci),
-      realWorldImpact: calculateRealWorldImpact(
-        Math.round(teamTotalEnergy * 0.19),
-        co2SavedKgYr,
-        teamTotalEnergy * 2.1,
-        'CCF PUE 1.14 + Graviton'
-      )
-    });
+      members: buildMembers(teamSpec.id, teamSpec.lead, teamSpec.memberCount)
+    }, teamRepos, teamSpec.co2SavedMultiplier * 0.45));
   }
 
   return { teams, repositories };

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-vue';
 import AppHeader from '@/components/AppHeader.vue';
 
 test.describe('AppHeader component', () => {
-  test('renders primary nav and light-orange Live with Mock Data badge immediately after Repositories', async ({
+  test('renders exactly the four Stitch navigation items', async ({
     mount
   }) => {
     const component = await mount(AppHeader, {
@@ -17,21 +17,8 @@ test.describe('AppHeader component', () => {
     await expect(navLinks.nth(3)).toHaveText('Repositories');
     await expect(navLinks.nth(3)).toHaveAttribute('aria-current', 'page');
 
-    const navChildren = component.locator('nav[aria-label="Primary Navigation"] > *');
-    await expect(navChildren).toHaveCount(5);
-    await expect(navChildren.nth(3)).toHaveText('Repositories');
-    await expect(navChildren.nth(4)).toHaveAttribute('data-testid', 'mock-live-badge');
-
-    const badge = component.getByTestId('mock-live-badge');
-    await expect(badge).toBeVisible();
-    await expect(badge).toContainText('Live with Mock Data');
-
-    const styles = await badge.evaluate((el) => {
-      const cs = window.getComputedStyle(el);
-      return { bg: cs.backgroundColor, color: cs.color };
-    });
-    expect(styles.bg).toBe('rgb(255, 234, 213)');
-    expect(styles.color).toBe('rgb(154, 52, 18)');
+    await expect(component.locator('nav[aria-label="Primary Navigation"] > *')).toHaveCount(4);
+    await expect(component.getByTestId('mock-live-badge')).toHaveCount(0);
   });
 
   test('opens user menu dropdown and closes on Escape', async ({ mount, page }) => {

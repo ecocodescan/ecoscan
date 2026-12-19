@@ -112,10 +112,10 @@ test('loading the overview and one directory never drains the remaining pages', 
     return route.fulfill({ json: { items: [], total: 1000, nextCursor: 'next' } });
   });
   await register(page, 'Pagination Tester');
-  await expect(page.getByRole('region', { name: 'Default branch scan coverage' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Overview Banner' })).toBeVisible();
   expect(calls).toBe(0);
   await page.goto('/teams');
-  await expect(page.getByText(/1,000 results/)).toBeVisible();
+  await expect(page.getByTestId('pagination-info').filter({ hasText: /of 1000/ })).toBeVisible();
   expect(calls).toBe(1);
 });
 
@@ -223,7 +223,7 @@ test('persisted scan appears in the live directory with its gate and finding aft
   const findings = page.getByLabel('Repository Findings');
   await expect(findings).toContainText('ES-RS-01');
   await expect(findings).toContainText('Redundant slice copy');
-  await page.getByText('Review all repository findings').click();
+  await page.goto('/findings?repo=' + encodeURIComponent(repository));
   await page.getByRole('button', { name: 'ES-RS-01' }).click();
   await page.getByLabel('Assign to').fill(credentials.email);
   await page.getByLabel('Disposition').selectOption('in_progress');
@@ -232,7 +232,12 @@ test('persisted scan appears in the live directory with its gate and finding aft
   await page.reload();
   await expect(page.locator('tbody')).toContainText('in_progress');
   await page.goto('/repositories/detail?repo=' + encodeURIComponent(repository));
-  await expect(page.getByLabel('Repository KPIs')).not.toContainText('Month Trend');
+  await expect(page.getByLabel('Repository KPIs')).toContainText('Month Trend');
+  await expect(page.getByLabel('Repository KPIs').getByTestId('kpi-trend-footer').first()).toContainText('—');
+  await expect(page.getByLabel('Real-World Sustainability Impact')).toContainText('— kWh saved');
+  await expect(page.getByTestId('stock-chart-svg')).toBeVisible();
+  await expect(page.getByTestId('chart-tooltip')).toContainText('72');
+  await expect(page.getByTestId('stock-chart-svg').locator('polyline')).toHaveCount(0);
   await page.goto('/scans?repo=' + encodeURIComponent(repository));
   await page.getByRole('button', { name: 'Set baseline' }).click();
   await page.getByRole('button', { name: new RegExp(repository) }).click();
@@ -259,21 +264,19 @@ test('persisted scan appears in the live directory with its gate and finding aft
   await expect(page.getByTestId('mock-live-badge')).toHaveCount(0);
 });
 
-test('coverage comes from the authenticated API and disappears on an outage', async ({ page }) => {
+test('the overview shows API totals even when coverage is unavailable', async ({ page }) => {
   const response = page.waitForResponse(
-    (r) => r.url().endsWith('/repositories/coverage') && r.status() === 200
+    (r) => r.url().endsWith('/api/v1/overview') && r.status() === 200
   );
   await register(page, 'Coverage Reader');
   const data = await (await response).json();
-  const panel = page.getByRole('region', { name: 'Default branch scan coverage' });
-  await expect(panel).toContainText(
-    data.total ? data.coveragePercentage.toFixed(1) + '%' : 'No tracked repositories yet'
-  );
+  const banner = page.getByRole('region', { name: 'Overview Banner' });
+  const totals = `${data.teamsCount} engineering teams and ${data.reposCount} repositories`;
+  await expect(banner).toContainText(totals);
   await page.route('**/api/v1/repositories/coverage', (route) =>
     route.fulfill({ status: 503, json: { message: 'Unavailable' } })
   );
   await page.reload();
-  await expect(page.getByTestId('user-menu-btn')).toBeVisible();
-  await expect(panel).toHaveCount(0);
+  await expect(banner).toContainText(totals);
   await expect(page.getByTestId('mock-live-badge')).toHaveCount(0);
 });

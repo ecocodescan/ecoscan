@@ -8,7 +8,7 @@ use crate::application::ports::{
 };
 use crate::domain::models::{
     ApiKeyCreatedResponse, ApiKeySummary, ApiKeysResponse, AuditEventRecord, AuditEventsResponse,
-    BatchScanResponse, EcoGrade, IngestFindingInput, IngestScanRequest, MetricTimeSeries,
+    BatchScanResponse, DirectoryTotals, EcoGrade, IngestFindingInput, IngestScanRequest,
     MultiMetricTrends, OffendingFile, OffendingRule, OverviewSummary, QualityGatePolicy,
     QualityGateStatus, RealWorldImpact, RepoType, RepositoriesResponse, RepositoryRecord,
     ScanComparison, ScanRecordSummary, ScansListResponse, SessionRecord, SeverityBreakdown,
@@ -17,8 +17,9 @@ use crate::domain::models::{
 };
 use crate::domain::pagination::KeysetCursor;
 use crate::domain::scoring::{
-    calculate_waste_cost_usd, compute_eco_grade, compute_eco_score_and_edr, count_severities,
-    derive_gate_status, evaluate_quality_gate, round1, round2,
+    calculate_real_world_impact, calculate_waste_cost_usd, compute_eco_grade,
+    compute_eco_score_and_edr, count_severities, derive_gate_status, evaluate_quality_gate, round1,
+    round2,
 };
 use crate::domain::validation::sanitize_slug;
 use crate::error::{AppError, AppResult};
@@ -156,7 +157,9 @@ impl PostgresTelemetryRepo {
                 COALESCE(SUM(co2_kg_yr), 0.0) AS total_co2_kg,
                 COALESCE(SUM(co2_kg_yr) FILTER (WHERE carbon_model IS NOT NULL)*1000000.0
                   / NULLIF(SUM((carbon_model->>'annualRequests')::float8),0),0.0) AS avg_sci,
-                COALESCE(SUM(total_energy_kwh), 0)::BIGINT AS total_energy_kwh,
+                COALESCE(SUM((real_world_impact_json->>'energySavedKwh')::bigint),0)::bigint AS saved_energy,
+                SUM((real_world_impact_json->>'co2SavedKgYr')::float8) AS saved_co2,
+                COUNT(carbon_model) AS modeled,
                 COALESCE(SUM(critical_count), 0)::INT AS critical_sum,
                 COALESCE(SUM(high_count), 0)::INT AS high_sum,
                 COALESCE(SUM(medium_count), 0)::INT AS medium_sum,
@@ -189,7 +192,12 @@ impl PostgresTelemetryRepo {
         } else {
             0.0
         };
-        let impact = RealWorldImpact::default();
+        let impact = calculate_real_world_impact(
+            agg.try_get("saved_energy")?,
+            agg.try_get("saved_co2")?,
+            (agg.try_get::<i64, _>("modeled")? > 0).then_some(total_co2_f64),
+            "",
+        );
         let trends = if observed == 0 {
             MultiMetricTrends::default()
         } else {
@@ -335,7 +343,9 @@ impl PostgresTelemetryRepo {
                 COALESCE(SUM(co2_kg_yr) FILTER (WHERE carbon_model IS NOT NULL)*1000000.0
                   / NULLIF(SUM((carbon_model->>'annualRequests')::float8),0),0.0) AS avg_sci,
                 COALESCE(AVG(sqale_edr_pct) FILTER (WHERE latest_scan_id IS NOT NULL), 0.0) AS avg_edr,
-                COALESCE(SUM(total_energy_kwh), 0)::BIGINT AS energy_sum,
+                COALESCE(SUM((real_world_impact_json->>'energySavedKwh')::bigint),0)::bigint AS saved_energy,
+                SUM((real_world_impact_json->>'co2SavedKgYr')::float8) AS saved_co2,
+                COUNT(carbon_model) AS modeled,
                 COALESCE(SUM(critical_count), 0)::INT AS crit_sum,
                 COALESCE(SUM(high_count), 0)::INT AS high_sum,
                 COALESCE(SUM(medium_count), 0)::INT AS med_sum,
@@ -373,10 +383,14 @@ impl PostgresTelemetryRepo {
         let waste_kwh: i64 = agg.try_get("waste_kwh")?;
         let waste_cost_usd = calculate_waste_cost_usd(waste_kwh);
         let co2_emissions = round1(agg.try_get::<f64, _>("co2_sum")?);
-        let co2_saved_kg_yr = 0_i32;
         let sci = round2(agg.try_get::<f64, _>("avg_sci")?);
         let edr = round1(agg.try_get::<f64, _>("avg_edr")?);
-        let impact = RealWorldImpact::default();
+        let impact = calculate_real_world_impact(
+            agg.try_get("saved_energy")?,
+            agg.try_get("saved_co2")?,
+            (agg.try_get::<i64, _>("modeled")? > 0).then_some(co2_emissions),
+            "",
+        );
         let trends = if observed == 0 {
             MultiMetricTrends::default()
         } else {
@@ -421,7 +435,7 @@ impl PostgresTelemetryRepo {
         .bind(gate.as_str())
         .bind(waste_kwh)
         .bind(waste_cost_usd)
-        .bind(co2_saved_kg_yr)
+        .bind(impact.co2_saved_kg_yr.unwrap_or_default().round() as i32)
         .bind(co2_emissions)
         .bind(sci)
         .bind(edr)
@@ -720,7 +734,7 @@ impl PostgresTelemetryRepo {
                 promote=sqlx::query_scalar("SELECT latest_observed_at IS NULL OR latest_observed_at <= $2 FROM repositories WHERE id=$1").bind(id).bind(observed).fetch_one(&mut **tx).await?;
             }
             prev_row = sqlx::query(
-                "SELECT scan_uuid,eco_score,avoidable_waste_kwh,co2_kg_yr
+                "SELECT scan_uuid,eco_score,avoidable_waste_kwh,co2_kg_yr,carbon_model
                 FROM scans WHERE org_id=$1 AND repo_id=$2 AND git_branch=$3
                   AND coalesce(observed_at,recorded_at)<=$4
                   AND coalesce(provenance->>'scanScope','repository')=$5
@@ -754,6 +768,8 @@ impl PostgresTelemetryRepo {
         let (newly_added, resolved_issues) = diff_counts(prior, &fingerprints);
         let issues_delta = newly_added - resolved_issues;
         let comparison = ScanComparison {
+            has_previous_scan: prev_row.is_some(),
+            has_cache_data: payload.cache_hit_pct.is_some(),
             cache_hit_pct: round1(payload.cache_hit_pct.unwrap_or_default()),
             total_issues: severities.total,
             issues_delta,
@@ -773,9 +789,32 @@ impl PostgresTelemetryRepo {
             sqale_grade: compute_eco_grade((100.0 - edr_pct * 6.0).clamp(0.0, 100.0)),
         };
 
-        let (top_files, top_rules, findings_dtos) =
-            summarize_findings(&payload.findings, avoidable_waste_kwh, co2_kg_yr);
-        let impact = RealWorldImpact::default();
+        let (top_files, top_rules, findings_dtos) = summarize_findings(
+            &payload.findings,
+            avoidable_waste_kwh,
+            model.map_or(0.0, |m| m.grid_g_per_kwh / 1000.0),
+        );
+        // Emissions are not savings. Compare like-for-like annual workloads only.
+        let prior_model = prev_row
+            .as_ref()
+            .map(|row| {
+                row.try_get::<Option<sqlx::types::Json<crate::domain::models::CarbonModel>>, _>(
+                    "carbon_model",
+                )
+            })
+            .transpose()?
+            .flatten();
+        let comparable = model.zip(prior_model.as_deref()).filter(|(now, old)| {
+            now.profile == old.profile && now.annual_requests == old.annual_requests
+        });
+        let impact = calculate_real_world_impact(
+            comparable.map_or(0, |(now, old)| {
+                (old.energy_kwh - now.energy_kwh).round() as i64
+            }),
+            comparable.map(|(now, old)| old.emissions_kg() - now.emissions_kg()),
+            model.map(|m| m.emissions_kg()).or(payload.co2_kg_yr),
+            model.map_or("", |m| m.profile.as_str()),
+        );
         let trends = MultiMetricTrends::default();
 
         let repo_name = payload.repository.trim().to_string();
@@ -1193,6 +1232,7 @@ impl TelemetryRepository for PostgresTelemetryRepo {
         Box::pin(async move {
             let Some(org_id) = self.resolve_org_id_optional(&slug).await? else {
                 return Ok(TeamsResponse {
+                    totals: DirectoryTotals::default(),
                     items: vec![],
                     total: 0,
                     next_cursor: None,
@@ -1234,12 +1274,20 @@ impl TelemetryRepository for PostgresTelemetryRepo {
             let cursor_score = cursor.as_ref().map(|c| c.score);
             let cursor_id = cursor.as_ref().map(|c| c.id);
 
-            let total: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM teams
+            let summary = sqlx::query(
+                "SELECT COUNT(*) AS total,
+                        COUNT(*) FILTER (WHERE gate = 'PASSED') AS passed,
+                        COALESCE(AVG(score) FILTER (WHERE grade <> 'N/A'),0) AS avg_score,
+                        COALESCE(SUM(members_count),0)::bigint AS members,
+                        COALESCE(SUM(repos_count),0)::bigint AS repositories,
+                        COALESCE(SUM(total_issues),0)::bigint AS issues,
+                        COALESCE(SUM(avoidable_waste_kwh),0)::bigint AS waste,
+                        SUM((real_world_impact_json->>'co2SavedKgYr')::float8) AS saved
+                 FROM teams
                  WHERE org_id = $1
                    AND ($2::text IS NULL OR lower(name) LIKE $2 OR lower(lead_name) LIKE $2)
                    AND ($3::text IS NULL OR gate = $3)
-                   AND ($4::text IS NULL OR ($4 = 'CD' AND grade IN ('C', 'D')) OR grade = $4)
+                   AND ($4::text IS NULL OR ($4 = 'CD' AND score < 75) OR ($4 = 'A' AND score >= 85) OR grade = $4)
                    AND (NOT $5 OR (gate <> 'PENDING' AND grade <> 'N/A'))",
             )
             .bind(org_id)
@@ -1250,6 +1298,16 @@ impl TelemetryRepository for PostgresTelemetryRepo {
             .fetch_one(&self.pools.read)
             .await?;
 
+            let total = summary.try_get("total")?;
+            let totals = DirectoryTotals {
+                passed: summary.try_get("passed")?,
+                avg_score: round1(summary.try_get("avg_score")?),
+                members: summary.try_get("members")?,
+                repositories: summary.try_get("repositories")?,
+                issues: summary.try_get("issues")?,
+                waste_kwh: summary.try_get("waste")?,
+                co2_saved_kg_yr: summary.try_get("saved")?,
+            };
             let rows = sqlx::query(
                 "SELECT id, slug, name, lead_name, confluence_url, languages_json,
                         members_count, repos_count, score, grade, gate,
@@ -1261,13 +1319,24 @@ impl TelemetryRepository for PostgresTelemetryRepo {
                  WHERE org_id = $1
                    AND ($2::text IS NULL OR lower(name) LIKE $2 OR lower(lead_name) LIKE $2)
                    AND ($3::text IS NULL OR gate = $3)
-                   AND ($4::text IS NULL OR ($4 = 'CD' AND grade IN ('C', 'D')) OR grade = $4)
+                   AND ($4::text IS NULL OR ($4 = 'CD' AND score < 75) OR ($4 = 'A' AND score >= 85) OR grade = $4)
                    AND (NOT $9 OR (gate <> 'PENDING' AND grade <> 'N/A'))
                    AND ($5::float8 IS NULL OR (score < $5 OR (score = $5 AND id > $6)))
                  ORDER BY CASE WHEN $10='name' THEN lower(name) END,
                           CASE WHEN $10='waste' THEN avoidable_waste_kwh END,
                           CASE WHEN $10='issues' THEN total_issues END DESC,
-                          CASE WHEN $10 NOT IN ('name','waste','issues') THEN score END DESC,
+                          CASE WHEN $10='membersasc' THEN members_count END ASC,
+                          CASE WHEN $10='membersdesc' THEN members_count END DESC,
+                          CASE WHEN $10='reposasc' THEN repos_count END ASC,
+                          CASE WHEN $10='reposdesc' THEN repos_count END DESC,
+                          CASE WHEN $10='carbonasc' THEN co2_emissions_kg_yr END ASC,
+                          CASE WHEN $10='carbondesc' THEN co2_emissions_kg_yr END DESC,
+                          CASE WHEN $10='savedasc' THEN co2_saved_kg_yr END ASC,
+                          CASE WHEN $10='saveddesc' THEN co2_saved_kg_yr END DESC,
+                          CASE WHEN $10='scoreasc' THEN score END ASC,
+                          CASE WHEN $10='wastedesc' THEN avoidable_waste_kwh END DESC,
+                          CASE WHEN $10='issuesasc' THEN total_issues END ASC,
+                          CASE WHEN $10='score' THEN score END DESC,
                           id ASC
                  LIMIT $7 OFFSET $8",
             )
@@ -1312,6 +1381,7 @@ impl TelemetryRepository for PostgresTelemetryRepo {
             };
 
             Ok(TeamsResponse {
+                totals,
                 items,
                 total,
                 next_cursor,
@@ -1337,7 +1407,12 @@ impl TelemetryRepository for PostgresTelemetryRepo {
                         avoidable_waste_kwh, waste_cost_usd, co2_saved_kg_yr,
                         co2_emissions_kg_yr, sci_g_per_1k_req, sqale_edr_pct,
                         critical_count, high_count, medium_count, low_count, total_issues,
-                        trends_json, real_world_impact_json
+                        trends_json, real_world_impact_json,
+                        CASE WHEN gate <> 'PENDING' AND grade <> 'N/A' THEN
+                          (SELECT count(*) + 1 FROM teams other
+                           WHERE other.org_id = $1 AND other.gate <> 'PENDING' AND other.grade <> 'N/A'
+                             AND (other.score > teams.score OR (other.score = teams.score AND other.id < teams.id)))
+                        END AS team_rank
                  FROM teams
                  WHERE org_id = $1
                    AND (($2::bigint IS NOT NULL AND id = $2)
@@ -1357,8 +1432,9 @@ impl TelemetryRepository for PostgresTelemetryRepo {
 
             let team_id: i64 = team_row.try_get("id")?;
             let mut members_map = self.fetch_members_for_teams(&[team_id]).await?;
-            let team =
+            let mut team =
                 row_to_team_summary(&team_row, members_map.remove(&team_id).unwrap_or_default())?;
+            team.rank = team_row.try_get("team_rank")?;
 
             let mut repo_rows = sqlx::query(
                 "SELECT r.id,r.public_id, r.name, r.team_id, t.name AS team_name, r.url,
@@ -1563,6 +1639,7 @@ impl TelemetryRepository for PostgresTelemetryRepo {
         Box::pin(async move {
             let Some(org_id) = self.resolve_org_id_optional(&slug).await? else {
                 return Ok(RepositoriesResponse {
+                    totals: DirectoryTotals::default(),
                     items: vec![],
                     total: 0,
                     next_cursor: None,
@@ -1603,8 +1680,13 @@ impl TelemetryRepository for PostgresTelemetryRepo {
             let cursor_score = cursor.as_ref().map(|c| c.score);
             let cursor_id = cursor.as_ref().map(|c| c.id);
 
-            let total: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*)
+            let summary = sqlx::query(
+                "SELECT COUNT(*) AS total,
+                        COUNT(*) FILTER (WHERE r.gate = 'PASSED') AS passed,
+                        COALESCE(AVG(r.score) FILTER (WHERE r.grade <> 'N/A'),0) AS avg_score,
+                        COALESCE(SUM(r.open_issues),0)::bigint AS issues,
+                        COALESCE(SUM(r.avoidable_waste_kwh),0)::bigint AS waste,
+                        SUM((r.real_world_impact_json->>'co2SavedKgYr')::float8) AS saved
                  FROM repositories r
                  JOIN teams t ON t.id = r.team_id
                  WHERE r.org_id = $1
@@ -1621,6 +1703,16 @@ impl TelemetryRepository for PostgresTelemetryRepo {
             .fetch_one(&self.pools.read)
             .await?;
 
+            let total = summary.try_get("total")?;
+            let totals = DirectoryTotals {
+                passed: summary.try_get("passed")?,
+                avg_score: round1(summary.try_get("avg_score")?),
+                members: 0,
+                repositories: total,
+                issues: summary.try_get("issues")?,
+                waste_kwh: summary.try_get("waste")?,
+                co2_saved_kg_yr: summary.try_get("saved")?,
+            };
             let rows = sqlx::query(
                 "SELECT r.id AS row_id, r.public_id, r.name, r.team_id, t.name AS team_name, r.url,
                         r.language, r.secondary_language, r.repo_type, r.default_branch,
@@ -1642,7 +1734,12 @@ impl TelemetryRepository for PostgresTelemetryRepo {
                  ORDER BY CASE WHEN $10='name' THEN lower(r.name) END,
                           CASE WHEN $10='waste' THEN r.avoidable_waste_kwh END,
                           CASE WHEN $10='issues' THEN r.open_issues END DESC,
-                          CASE WHEN $10 NOT IN ('name','waste','issues') THEN r.score END DESC,
+                          CASE WHEN $10='carbonasc' THEN r.co2_kg_yr END ASC,
+                          CASE WHEN $10='carbondesc' THEN r.co2_kg_yr END DESC,
+                          CASE WHEN $10='scoreasc' THEN r.score END ASC,
+                          CASE WHEN $10='wastedesc' THEN r.avoidable_waste_kwh END DESC,
+                          CASE WHEN $10='issuesasc' THEN r.open_issues END ASC,
+                          CASE WHEN $10='score' THEN r.score END DESC,
                           r.id ASC
                  LIMIT $8 OFFSET $9",
             )
@@ -1682,6 +1779,7 @@ impl TelemetryRepository for PostgresTelemetryRepo {
             };
 
             Ok(RepositoriesResponse {
+                totals,
                 items,
                 total,
                 next_cursor,
@@ -2453,6 +2551,8 @@ async fn attach_team_repos_tx(
         let impact = RealWorldImpact::default();
         let trends = MultiMetricTrends::default();
         let comparison = ScanComparison {
+            has_previous_scan: false,
+            has_cache_data: false,
             cache_hit_pct: 0.0,
             total_issues: 0,
             issues_delta: 0,
@@ -2520,6 +2620,7 @@ fn row_to_team_summary(
         serde_json::from_value(row.try_get("real_world_impact_json")?).unwrap_or_default();
 
     Ok(TeamSummary {
+        rank: None,
         id: row.try_get("id")?,
         slug: row.try_get("slug")?,
         name: row.try_get("name")?,
@@ -2573,6 +2674,8 @@ fn row_to_repository_record(row: &sqlx::postgres::PgRow) -> AppResult<Repository
             .unwrap_or_else(|_| evaluate_quality_gate(score, sci, critical, edr));
     let scan_comparison: ScanComparison =
         serde_json::from_value(row.try_get("scan_comparison_json")?).unwrap_or(ScanComparison {
+            has_previous_scan: false,
+            has_cache_data: false,
             cache_hit_pct: 0.0,
             total_issues: 0,
             issues_delta: 0,
@@ -2738,69 +2841,10 @@ fn parse_gate(raw: &str) -> QualityGateStatus {
     }
 }
 
-/// Builds deterministic historical trajectory series ending at current values.
-pub(crate) fn build_synthetic_trends(
-    score: f64,
-    energy: f64,
-    co2: f64,
-    sci: f64,
-) -> MultiMetricTrends {
-    let mk_series = |curr: f64, delta: f64, steps: usize, upward_good: bool| -> Vec<f64> {
-        let mut out = Vec::with_capacity(steps);
-        let denom = (steps.saturating_sub(1)).max(1) as f64;
-        for i in 0..steps {
-            let progress = (i as f64) / denom;
-            let raw = if upward_good {
-                curr - delta * (1.0 - progress)
-            } else {
-                curr + delta * (1.0 - progress)
-            };
-            let v = if curr < 10.0 {
-                round2(raw.max(0.0))
-            } else {
-                round1(raw.max(0.0))
-            };
-            out.push(v);
-        }
-        if let Some(last) = out.last_mut() {
-            *last = if curr < 10.0 {
-                round2(curr)
-            } else {
-                round1(curr)
-            };
-        }
-        out
-    };
-
-    MultiMetricTrends {
-        dates: vec![],
-        score: MetricTimeSeries {
-            wow: mk_series(score, 4.5, 4, true),
-            qtr: mk_series(score, 8.8, 4, true),
-            year: mk_series(score, 19.6, 12, true),
-        },
-        energy: MetricTimeSeries {
-            wow: mk_series(energy, (energy * 0.14).max(6.0), 4, false),
-            qtr: mk_series(energy, (energy * 0.28).max(12.0), 4, false),
-            year: mk_series(energy, (energy * 0.54).max(24.0), 12, false),
-        },
-        co2: MetricTimeSeries {
-            wow: mk_series(co2, (co2 * 0.13).max(12.0), 4, false),
-            qtr: mk_series(co2, (co2 * 0.26).max(24.0), 4, false),
-            year: mk_series(co2, (co2 * 0.52).max(48.0), 12, false),
-        },
-        sci: MetricTimeSeries {
-            wow: mk_series(sci, (sci * 0.12).max(0.12), 4, false),
-            qtr: mk_series(sci, (sci * 0.25).max(0.24), 4, false),
-            year: mk_series(sci, (sci * 0.58).max(0.45), 12, false),
-        },
-    }
-}
-
-pub(crate) fn summarize_findings(
+fn summarize_findings(
     findings: &[IngestFindingInput],
     avoidable_waste_kwh: i64,
-    co2_kg_yr: f64,
+    co2_ratio: f64,
 ) -> (
     Vec<OffendingFile>,
     Vec<OffendingRule>,
@@ -2845,12 +2889,6 @@ pub(crate) fn summarize_findings(
         }
     }
 
-    let co2_ratio = if avoidable_waste_kwh > 0 {
-        co2_kg_yr / (avoidable_waste_kwh as f64)
-    } else {
-        0.5
-    };
-
     let mut top_files: Vec<OffendingFile> = file_map
         .into_iter()
         .map(|(file_path, (issues, kwh, top_severity))| OffendingFile {
@@ -2881,9 +2919,9 @@ pub(crate) fn summarize_findings(
         )
         .collect();
     top_rules.sort_by(|a, b| {
-        b.energy_impact_kwh
-            .partial_cmp(&a.energy_impact_kwh)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        b.count
+            .cmp(&a.count)
+            .then_with(|| b.energy_impact_kwh.total_cmp(&a.energy_impact_kwh))
     });
     top_rules.truncate(20);
 
@@ -2895,14 +2933,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn trends_and_findings_summarizer_aggregate_deterministically() {
-        let trends = build_synthetic_trends(90.0, 50.0, 120.0, 0.85);
-        assert_eq!(trends.score.wow.len(), 4);
-        assert_eq!(trends.score.qtr.len(), 4);
-        assert_eq!(trends.score.year.len(), 12);
-        assert_eq!(trends.score.wow.last().copied(), Some(90.0));
-        assert_eq!(trends.sci.year.last().copied(), Some(0.85));
-
+    fn findings_summarizer_aggregates_deterministically() {
         let findings = vec![
             IngestFindingInput {
                 rule_id: "R1".into(),
@@ -2930,9 +2961,10 @@ mod tests {
             },
         ];
 
-        let (files, rules, dtos) = summarize_findings(&findings, 28, 14.0);
+        let (files, rules, dtos) = summarize_findings(&findings, 28, 0.2);
         assert_eq!(files.len(), 2);
         assert_eq!(files[0].file_path, "src/hot.rs");
+        assert_eq!(files[0].co2_impact_kg, 5.0);
         assert_eq!(rules[0].rule_id, "R1");
         assert_eq!(dtos.len(), 2);
         assert_eq!(dtos[0].location, "src/hot.rs:10:1");

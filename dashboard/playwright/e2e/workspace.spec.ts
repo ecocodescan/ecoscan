@@ -1,13 +1,14 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './standalone';
+import { test as signedOut } from '@playwright/test';
 test.skip(process.env.PLAYWRIGHT_API === '1', 'Standalone profile');
 test('command palette opens and closes with keyboard', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/reports');
   await expect(page.getByRole('button', { name: /Menu & search/ })).toBeVisible();
   await page.keyboard.press('Control+k');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('searchbox').fill('carbon-telemetry');
-  await expect(dialog.getByText('acme/carbon-telemetry-ingest').first()).toBeVisible();
+  await dialog.getByRole('searchbox').fill('payment-gateway');
+  await expect(dialog.getByText('acme/payment-gateway').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
@@ -32,10 +33,10 @@ test('catalog preserves language variants and exposes examples', async ({ page }
   await expect(page.getByText('Pattern to review').first()).toBeVisible();
 });
 test('compares scans and opens recorded evidence', async ({ page }) => {
-  await page.goto('/scans?repo=acme%2Fcarbon-telemetry-ingest');
+  await page.goto('/scans?repo=acme%2Fpayment-gateway');
   await page.getByRole('button', { name: 'Set baseline' }).last().click();
   await page
-    .getByRole('button', { name: /acme\/carbon-telemetry-ingest/ })
+    .getByRole('button', { name: /acme\/payment-gateway/ })
     .first()
     .click();
   await expect(page.getByText('Findings recorded in this scan')).toBeVisible();
@@ -54,14 +55,14 @@ test('dismissed demo API keys leave no secret in storage', async ({ page }) => {
   );
 });
 test('report download is scoped and labeled', async ({ page }) => {
-  await page.goto('/reports?type=repositories&repo=carbon-telemetry-ingest');
+  await page.goto('/reports?type=repositories&repo=payment-gateway');
   await page.getByText('Generate report').click();
   const download = page.waitForEvent('download');
   await page.getByText('Download JSON').click();
   expect((await download).suggestedFilename()).toMatch(/^ecoscan-repositories-.*json$/);
 });
 for (const width of [390, 768, 1440])
-  test('sign in form is reachable at ' + width, async ({ page }) => {
+  signedOut('sign in form is reachable at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/login');
     await expect(page.locator('#login-email')).toBeInViewport();

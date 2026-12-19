@@ -16,7 +16,7 @@ The release unit includes the schema, API and UI contract. Keep ingestion creden
 | SQLx repositories, password verification, TLS and metrics | `src/infrastructure` |
 | Composition, shutdown and aggregation loop | `src/main.rs` |
 
-For the native HTTPS listener, Rustls with AWS-LC restricts key exchange to X25519MLKEM768 and protocol to TLS 1.3. Clients verify the CA and service hostname. Keep both the configured database and optional read endpoint on trusted networks. Use `APP_ENV=production`, `HTTPS_ENABLED=true`, `TLS_AUTO_GENERATE=false`, `TLS_STRICT_PQC=true`, `COOKIE_SECURE=true`, `DB_SSL_MODE=verify-full`, `AUTH_MODE=enforced` and `RUN_MIGRATIONS=false`. Supply an independently generated JWT secret and scope issuer, audience, allowed origins and database roles to the deployment.
+For the native HTTPS listener, Rustls with AWS-LC restricts key exchange to X25519MLKEM768 and protocol to TLS 1.3. Clients verify the CA and service hostname. Keep both the configured database and optional read endpoint on trusted networks. Use `APP_ENV=production`, `HTTPS_ENABLED=true`, `TLS_AUTO_GENERATE=false`, `TLS_STRICT_PQC=true`, `COOKIE_SECURE=true`, `DB_SSL_MODE=verify-full`, and `AUTH_MODE=enforced`. Supply an independently generated JWT secret and scope issuer, audience, allowed origins and database roles to the deployment.
 
 ## Identity provisioning
 

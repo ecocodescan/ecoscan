@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import catalog from '@/data/ruleMetadata.json';
 import { ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import EcoScanLogo from '@/components/EcoScanLogo.vue';
@@ -15,6 +14,7 @@ const email = ref('');
 const organization = ref('');
 const role = ref('Developer');
 const invitationCode = ref('');
+const invitationRequired = ref(false);
 const password = ref('');
 const showPassword = ref(false);
 const submitting = ref(false);
@@ -25,8 +25,8 @@ async function handleSubmit() {
   submitting.value = true;
   try {
     await store.registerAccountAsync({
-      fullName: fullName.value || (store.dataMode === 'mock' ? 'Marcus Chen' : ''),
-      email: email.value || (store.dataMode === 'mock' ? 'marcus.chen@acme.io' : ''),
+      fullName: fullName.value,
+      email: email.value,
       organization: organization.value || 'acme',
       role: role.value,
       ...(invitationCode.value ? { invitationCode: invitationCode.value } : {}),
@@ -35,18 +35,16 @@ async function handleSubmit() {
     await router.push(postAuthTarget(route.query.redirect));
   } catch (err) {
     authError.value = err instanceof Error ? err.message : 'Unable to register account.';
+    if (store.dataMode === 'api' && /invitation is required/i.test(authError.value)) {
+      invitationRequired.value = true;
+    }
   } finally {
     submitting.value = false;
   }
 }
 
-async function handleGoogleSignUp() {
-  if (store.dataMode === 'api') {
-    authError.value = 'Register with work email below to provision an authenticated session.';
-    return;
-  }
-  await store.signInAsync({ email: 'john.doe@acme.io', password: 'oauth-session' });
-  await router.push(postAuthTarget(route.query.redirect));
+function handleGoogleSignUp() {
+  authError.value = 'Google sign-in is unavailable.';
 }
 </script>
 
@@ -68,7 +66,7 @@ async function handleGoogleSignUp() {
         aria-hidden="true"
       />
 
-      <div class="relative z-10">
+      <div class="relative z-10 flex items-center">
         <EcoScanLogo wordmark-tone="inverse" />
       </div>
 
@@ -77,7 +75,7 @@ async function handleGoogleSignUp() {
           class="rounded-lg overflow-hidden border border-light-on-primary/20 bg-light-surface-container-lowest/10 shadow-md"
         >
           <img
-            src="/images/sustainability-hero.svg"
+            src="/images/stitch-cloud.jpg"
             alt="Sustainable cloud computing and green code architecture"
             class="w-full h-64 object-cover"
           />
@@ -102,16 +100,14 @@ async function handleGoogleSignUp() {
           class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-on-primary/20"
         >
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">{{
-              catalog.ids
-            }}</span>
+            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">246</span>
             <span class="font-body text-body-sm text-light-on-primary-container"
-              >Distinct rule IDs</span
+              >Built-in Green Rules</span
             >
           </div>
           <div class="flex flex-col gap-gutter-xs">
             <span class="font-headline text-headline-lg text-light-on-primary tabular-nums"
-              >23</span
+              >22</span
             >
             <span class="font-body text-body-sm text-light-on-primary-container"
               >Languages &amp; IaC</span
@@ -155,7 +151,6 @@ async function handleGoogleSignUp() {
         </header>
 
         <button
-          v-if="store.dataMode === 'mock'"
           type="button"
           class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change"
           @click="handleGoogleSignUp"
@@ -181,7 +176,7 @@ async function handleGoogleSignUp() {
           <span>Sign up with Google</span>
         </button>
 
-        <div v-if="store.dataMode === 'mock'" class="relative flex items-center justify-center">
+        <div class="relative flex items-center justify-center">
           <div class="border-t border-light-outline-variant w-full" />
           <span
             class="bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-on-surface-variant whitespace-nowrap"
@@ -242,14 +237,14 @@ async function handleGoogleSignUp() {
                 class="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary"
               />
             </div>
-            <div v-if="store.dataMode === 'api'" class="flex flex-col gap-gutter-xs">
+            <div v-if="invitationRequired" class="flex flex-col gap-gutter-xs">
               <label for="invite-code" class="font-label text-label-lg">Invitation code</label>
               <input
                 id="invite-code"
                 v-model.trim="invitationCode"
                 type="password"
                 autocomplete="off"
-                placeholder="Optional for local testing"
+                required
                 class="rounded border-light-outline-variant"
               />
             </div>
@@ -280,8 +275,8 @@ async function handleGoogleSignUp() {
                 v-model="password"
                 :type="showPassword ? 'text' : 'password'"
                 required
-                minlength="8"
-                placeholder="Minimum 8 characters"
+                minlength="12"
+                placeholder="Minimum 12 characters"
                 class="w-full pl-gutter-md pr-12 py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary"
               />
               <button

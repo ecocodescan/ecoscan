@@ -38,7 +38,7 @@ const store = useTelemetryStore();
           : 'max-w-7xl w-full mx-auto px-page-margin py-gutter-lg flex flex-col gap-gutter-lg'
       "
     >
-      <Workspace v-if="!dimmedMain" />
+      <Workspace v-if="$route.meta.workspace" />
       <p v-if="store.lastError" role="alert" class="p-4 rounded border border-light-error">
         {{ store.lastError }}
         <button type="button" class="underline" @click="$router.go(0)">Retry</button>

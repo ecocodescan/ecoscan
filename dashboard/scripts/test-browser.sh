@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 suite="${1:-mock}"
-profile=standard
+profile=stitch
 matrix=0
 mounts=()
 image=localhost/ecoscan-browser

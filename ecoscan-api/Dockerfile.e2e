@@ -42,8 +42,6 @@ ENV PORT="8443" \
     TLS_CA_PATH="/etc/ecoscan-certs/ca/ecoscan-root-ca.crt" \
     DB_SSL_MODE="verify-full" \
     DB_SSL_ROOT_CERT="/etc/ecoscan-certs/ca/ecoscan-root-ca.crt" \
-    RUN_MIGRATIONS="false" \
-    SEED_DEMO_DATA="false" \
     AUTH_MODE="enforced" \
     LOG_FORMAT="gcp"
 

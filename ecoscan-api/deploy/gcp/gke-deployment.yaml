@@ -59,10 +59,6 @@ spec:
               value: enforced
             - name: LOG_FORMAT
               value: gcp
-            - name: SEED_DEMO_DATA
-              value: "false"
-            - name: RUN_MIGRATIONS
-              value: "false"
             - name: DB_SSL_MODE
               value: verify-full
             - name: COOKIE_SAMESITE

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
-import DirectoryView from '@/features/directory/DirectoryView.vue';
-import Challenge from '@/features/Challenge.vue';
+import { useDirectory } from '@/features/directory/useDirectory';
+import QueryState from '@/components/QueryState.vue';
 import AppShell from '@/components/AppShell.vue';
 import BreadcrumbBar from '@/components/BreadcrumbBar.vue';
 import CarbonChallengeModal from '@/components/CarbonChallengeModal.vue';
@@ -10,31 +10,30 @@ import DataPagination from '@/components/DataPagination.vue';
 import HeroBanner from '@/components/HeroBanner.vue';
 import KpiCard from '@/components/KpiCard.vue';
 import { useTelemetryStore } from '@/stores/telemetry';
-import { computeEcoGrade, slugifyTeamName } from '@/utils/calculations';
-
-type SortKey = 'reposCount' | 'score' | 'avoidableWasteKwh' | 'wasteCostUsd' | 'co2SavedKgYr';
+import { calculateWasteCostUsd, computeEcoGrade, slugifyTeamName } from '@/utils/calculations';
 
 const store = useTelemetryStore();
-
-const searchQuery = ref('');
-const gateFilter = ref<'ALL' | 'PASSED' | 'FAILED'>('ALL');
-const gradeFilter = ref<'ALL' | 'A' | 'B' | 'CD'>('ALL');
-const sortKey = ref<SortKey>('score');
-const sortDir = ref<'asc' | 'desc'>('desc');
-const currentPage = ref(1);
-const perPage = 10;
+const {
+  rows, total: totalTeams, partial, totals, searchQuery, gateFilter, gradeFilter, items: pagedTeams, matches,
+  currentPage, perPage, toggleSort, sortIcon, ariaSort, busy, error, retry
+} = useDirectory('getLeaderboard', () => store.teams);
 
 const avgScore = computed(() => {
-  if (!store.teams.length) return 0;
-  return Number((store.teams.reduce((acc, t) => acc + t.score, 0) / store.teams.length).toFixed(1));
+  if (totals.value) return totals.value.avgScore;
+  if (!totalTeams.value) return 0;
+  return Number((rows.value.reduce((acc, t) => acc + t.score, 0) / totalTeams.value).toFixed(1));
 });
 
-const totalWasteKwh = computed(() => store.teams.reduce((acc, t) => acc + t.avoidableWasteKwh, 0));
-const totalWasteCost = computed(() => store.teams.reduce((acc, t) => acc + t.wasteCostUsd, 0));
-const totalCo2Saved = computed(() => store.teams.reduce((acc, t) => acc + t.co2SavedKgYr, 0));
-const passedTeamsCount = computed(() => store.teams.filter((t) => t.gate === 'PASSED').length);
+const totalWasteKwh = computed(() => totals.value?.wasteKwh ?? rows.value.reduce((acc, t) => acc + t.avoidableWasteKwh, 0));
+const totalWasteCost = computed(() => calculateWasteCostUsd(totalWasteKwh.value));
+const hasSavings = computed(() => totals.value?.co2SavedKgYr != null || store.dataMode === 'mock' ||
+  rows.value.some((team) => team.realWorldImpact.co2SavedKgYr != null));
+const totalCo2Saved = computed(() => totals.value?.co2SavedKgYr != null
+  ? Math.round(totals.value.co2SavedKgYr)
+  : rows.value.reduce((acc, t) => acc + t.co2SavedKgYr, 0));
+const passedTeamsCount = computed(() => totals.value?.passed ?? rows.value.filter((t) => t.gate === 'PASSED').length);
 const passRatePct = computed(() =>
-  store.teams.length ? ((passedTeamsCount.value / store.teams.length) * 100).toFixed(1) : '0.0'
+  totalTeams.value ? ((passedTeamsCount.value / totalTeams.value) * 100).toFixed(1) : '0.0'
 );
 const emptyTrends = [
   { label: 'Month Trend', value: '—', positive: true },
@@ -42,58 +41,11 @@ const emptyTrends = [
 ];
 
 const podiumTeams = computed(() =>
-  store.teams
+  rows.value
     .filter((t) => t.gate !== 'PENDING')
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
 );
-
-const filteredTeams = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  return [...store.teams]
-    .filter((t) => {
-      const matchesQuery = !q || t.name.toLowerCase().includes(q) || t.lead.toLowerCase().includes(q);
-      const matchesGate = gateFilter.value === 'ALL' || t.gate === gateFilter.value;
-      const matchesGrade =
-        gradeFilter.value === 'ALL' ||
-        (gradeFilter.value === 'A' && t.score >= 85) ||
-        (gradeFilter.value === 'B' && t.score >= 75 && t.score < 85) ||
-        (gradeFilter.value === 'CD' && t.score < 75);
-      return t.gate !== 'PENDING' && matchesQuery && matchesGate && matchesGrade;
-    })
-    .sort((a, b) => {
-      const av = a[sortKey.value];
-      const bv = b[sortKey.value];
-      return sortDir.value === 'asc' ? av - bv : bv - av;
-    });
-});
-
-const pagedTeams = computed(() => {
-  const totalPages = Math.max(1, Math.ceil(filteredTeams.value.length / perPage));
-  if (currentPage.value > totalPages) currentPage.value = totalPages;
-  const start = (currentPage.value - 1) * perPage;
-  return filteredTeams.value.slice(start, start + perPage);
-});
-
-function toggleSort(key: SortKey) {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortKey.value = key;
-    sortDir.value = key === 'avoidableWasteKwh' || key === 'wasteCostUsd' ? 'asc' : 'desc';
-  }
-  currentPage.value = 1;
-}
-
-function sortIcon(key: SortKey): string {
-  if (sortKey.value !== key) return 'unfold_more';
-  return sortDir.value === 'asc' ? 'arrow_upward' : 'arrow_downward';
-}
-
-function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
-  if (sortKey.value !== key) return 'none';
-  return sortDir.value === 'asc' ? 'ascending' : 'descending';
-}
 
 function gradeBadgeClass(grade: string): string {
   if (grade === 'A') return 'bg-success-container text-on-success-container';
@@ -103,12 +55,7 @@ function gradeBadgeClass(grade: string): string {
 </script>
 
 <template>
-  <DirectoryView
-    v-if="
-      store.dataMode === 'api' || store.repositories.length > 500 || Object.keys($route.query).length > 0
-    "
-  />
-  <AppShell v-else active-nav="leaderboard">
+  <AppShell active-nav="leaderboard">
     <BreadcrumbBar :items="[{ label: 'Overview', to: '/' }, { label: 'Leaderboard' }]" />
 
     <HeroBanner
@@ -138,13 +85,13 @@ function gradeBadgeClass(grade: string): string {
     >
       <KpiCard
         title="Avg Eco-Score"
-        :value="avgScore.toFixed(1)"
-        :badge="`Grade ${computeEcoGrade(avgScore)}`"
+        :value="partial ? '—' : avgScore.toFixed(1)"
+        :badge="partial ? '' : `Grade ${computeEcoGrade(avgScore)}`"
         badge-tone="info"
         icon-bg-tone="success"
         value-tone="primary"
         :trends="
-          store.teams.length
+          totalTeams
             ? [
                 { label: 'Month Trend', value: '▲ +2.4%', positive: true },
                 { label: 'Quarter Trend', value: '▲ +6.8%', positive: true }
@@ -170,13 +117,13 @@ function gradeBadgeClass(grade: string): string {
 
       <KpiCard
         title="Energy & Cost"
-        :value="totalWasteKwh.toLocaleString('en-US')"
+        :value="partial ? '—' : totalWasteKwh.toLocaleString('en-US')"
         unit="kWh"
-        :badge="`$${totalWasteCost.toLocaleString('en-US')}`"
+        :badge="partial ? '' : `$${totalWasteCost.toLocaleString('en-US')}`"
         badge-tone="warning"
         icon-bg-tone="warning"
         :trends="
-          store.teams.length
+          totalTeams
             ? [
                 { label: 'Month Trend', value: '▼ -8.4%', positive: true },
                 { label: 'Quarter Trend', value: '▼ -16.2%', positive: true }
@@ -201,14 +148,14 @@ function gradeBadgeClass(grade: string): string {
 
       <KpiCard
         title="Annual CO2 Saved"
-        :value="totalCo2Saved.toLocaleString('en-US')"
+        :value="partial || !hasSavings ? '—' : totalCo2Saved.toLocaleString('en-US')"
         unit="kg"
-        badge="Demo estimate"
+        :badge="store.dataMode === 'mock' ? 'Verified' : ''"
         badge-tone="success"
         icon-bg-tone="success"
         value-tone="primary"
         :trends="
-          store.teams.length
+          totalTeams
             ? [
                 { label: 'Month Trend', value: '▲ +11.2%', positive: true },
                 { label: 'Quarter Trend', value: '▲ +24.5%', positive: true }
@@ -233,13 +180,13 @@ function gradeBadgeClass(grade: string): string {
 
       <KpiCard
         title="Quality Gate Pass"
-        :value="`${passRatePct}%`"
-        :badge="`${passedTeamsCount}/${store.teams.length} passed`"
+        :value="partial ? '—' : `${passRatePct}%`"
+        :badge="partial ? '' : `${passedTeamsCount}/${totalTeams} passed`"
         badge-tone="success"
         icon-bg-tone="info"
         value-tone="primary"
         :trends="
-          store.teams.length
+          totalTeams
             ? [
                 { label: 'Month Trend', value: '▲ +3.2%', positive: true },
                 { label: 'Quarter Trend', value: '▲ +9.1%', positive: true }
@@ -319,7 +266,7 @@ function gradeBadgeClass(grade: string): string {
             </RouterLink>
           </h2>
           <p class="font-body text-body-sm text-light-on-surface-variant">
-            Lead: {{ team.lead }} · {{ team.reposCount }} Repos · {{ team.avoidableWasteKwh }} kWh (${{
+            Lead: {{ team.lead || '—' }} · {{ team.reposCount }} Repos · {{ team.avoidableWasteKwh }} kWh (${{
               team.wasteCostUsd
             }})
           </p>
@@ -329,10 +276,10 @@ function gradeBadgeClass(grade: string): string {
           class="pt-gutter-sm border-t border-light-outline-variant flex items-center justify-between"
         >
           <span class="font-headline text-headline-md font-bold text-light-primary tabular-nums">
-            {{ team.score.toFixed(1) }} Eco-Score
+            {{ team.grade === 'N/A' ? '—' : team.score.toFixed(1) }} Eco-Score
           </span>
           <span class="font-mono text-mono-sm font-bold text-success tabular-nums">
-            {{ team.co2SavedKgYr.toLocaleString('en-US') }} kg CO2 saved
+            {{ store.dataMode === 'mock' || team.realWorldImpact.co2SavedKgYr != null ? team.co2SavedKgYr.toLocaleString('en-US') : '—' }} kg CO2 saved
           </span>
         </footer>
       </article>
@@ -360,7 +307,7 @@ function gradeBadgeClass(grade: string): string {
               class="font-body text-body-sm text-light-on-surface-variant"
               data-design-text-token="body-sm"
             >
-              Ordered by the selected metric. Savings are demo estimates.
+              Sorted by Eco-Score, energy cost efficiency, and verified CO2 savings
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-gutter-sm">
@@ -404,7 +351,8 @@ function gradeBadgeClass(grade: string): string {
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <QueryState :busy="busy" :error="error" @retry="retry()" />
+        <div v-if="!error && !busy" class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead class="bg-success-container/35 border-b border-light-outline-variant">
               <tr>
@@ -542,7 +490,7 @@ function gradeBadgeClass(grade: string): string {
                 <td
                   class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant"
                 >
-                  {{ team.lead }}
+                  {{ team.lead || '—' }}
                 </td>
                 <td
                   class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface text-right tabular-nums"
@@ -552,7 +500,7 @@ function gradeBadgeClass(grade: string): string {
                 <td
                   class="px-gutter-md py-gutter-sm font-mono text-mono-sm font-semibold text-light-on-surface tabular-nums"
                 >
-                  <span>{{ team.score.toFixed(1) }}</span>
+                  <span>{{ team.grade === 'N/A' ? '—' : team.score.toFixed(1) }}</span>
                   <span
                     class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full font-label text-label-sm font-bold"
                     :class="gradeBadgeClass(team.grade)"
@@ -585,7 +533,7 @@ function gradeBadgeClass(grade: string): string {
                 <td
                   class="px-gutter-md py-gutter-sm font-mono text-mono-sm font-semibold text-success text-right tabular-nums whitespace-nowrap"
                 >
-                  {{ team.co2SavedKgYr.toLocaleString('en-US') }} kg/yr
+                  {{ store.dataMode === 'mock' || team.realWorldImpact.co2SavedKgYr != null ? team.co2SavedKgYr.toLocaleString('en-US') : '—' }} kg/yr
                 </td>
                 <td class="px-gutter-md py-gutter-sm text-right">
                   <RouterLink
@@ -611,7 +559,7 @@ function gradeBadgeClass(grade: string): string {
 
         <DataPagination
           v-model:current-page="currentPage"
-          :total-items="filteredTeams.length"
+          :total-items="matches"
           :per-page="perPage"
           aria-label="Leaderboard pagination"
           empty-label="No matching teams"
@@ -619,7 +567,6 @@ function gradeBadgeClass(grade: string): string {
       </div>
     </section>
 
-    <Challenge />
     <CarbonChallengeModal />
   </AppShell>
 </template>

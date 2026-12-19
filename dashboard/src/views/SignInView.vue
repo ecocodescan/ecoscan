@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import catalog from '@/data/ruleMetadata.json';
 import { ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import EcoScanLogo from '@/components/EcoScanLogo.vue';
@@ -10,8 +9,8 @@ const route = useRoute();
 const router = useRouter();
 const store = useTelemetryStore();
 
-const email = ref(store.dataMode === 'mock' ? 'john.doe@acme.io' : '');
-const password = ref(store.dataMode === 'mock' ? 'EcoScanSecure2026' : '');
+const email = ref('');
+const password = ref('');
 const recovery = ref(false),
   code = ref(''),
   notice = ref('');
@@ -46,13 +45,17 @@ async function handleSubmit() {
   }
 }
 
-async function handleGoogleSignIn() {
-  if (store.dataMode === 'api') {
-    authError.value = 'Google sign-in is unavailable. Sign in with your work email below.';
+function toggleRecovery() {
+  if (store.dataMode === 'mock') {
+    authError.value = 'Password recovery requires the EcoScan API.';
     return;
   }
-  await store.signInAsync({ email: 'john.doe@acme.io', password: 'oauth-session' });
-  await router.push(postAuthTarget(route.query.redirect));
+  recovery.value = !recovery.value;
+  code.value = password.value = notice.value = authError.value = '';
+}
+
+function handleGoogleSignIn() {
+  authError.value = 'Google sign-in is unavailable.';
 }
 </script>
 
@@ -74,7 +77,7 @@ async function handleGoogleSignIn() {
         aria-hidden="true"
       />
 
-      <div class="relative z-10">
+      <div class="relative z-10 flex items-center">
         <EcoScanLogo wordmark-tone="inverse" />
       </div>
 
@@ -83,7 +86,7 @@ async function handleGoogleSignIn() {
           class="rounded-lg overflow-hidden border border-light-on-primary/20 bg-light-surface-container-lowest/10 shadow-md"
         >
           <img
-            src="/images/sustainability-hero.svg"
+            src="/images/stitch-cloud.jpg"
             alt="Sustainable cloud computing and green code architecture"
             class="w-full h-64 object-cover"
           />
@@ -99,7 +102,7 @@ async function handleGoogleSignIn() {
             class="font-body text-body-md text-light-on-primary-container text-pretty"
             data-design-text-token="body-md"
           >
-            Static sustainability analysis across multiple languages and rule families—unifying
+            Static sustainability analysis across 22 languages and 246 rules—unifying
             Creedengo, CAST, GSF, RGESN 2024, and ISO/IEC 21031 SCI telemetry for engineering
             leadership and dev teams.
           </p>
@@ -109,16 +112,14 @@ async function handleGoogleSignIn() {
           class="grid grid-cols-3 gap-gutter-md pt-gutter-md border-t border-light-on-primary/20"
         >
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">{{
-              catalog.ids
-            }}</span>
+            <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">246</span>
             <span class="font-body text-body-sm text-light-on-primary-container"
-              >Distinct rule IDs</span
+              >Built-in Green Rules</span
             >
           </div>
           <div class="flex flex-col gap-gutter-xs">
             <span class="font-headline text-headline-lg text-light-on-primary tabular-nums"
-              >23</span
+              >22</span
             >
             <span class="font-body text-body-sm text-light-on-primary-container"
               >Languages &amp; IaC</span
@@ -127,7 +128,7 @@ async function handleGoogleSignIn() {
           <div class="flex flex-col gap-gutter-xs">
             <span class="font-headline text-headline-lg text-light-on-primary tabular-nums">7</span>
             <span class="font-body text-body-sm text-light-on-primary-container"
-              >Reference families</span
+              >Industry Standards</span
             >
           </div>
         </div>
@@ -162,7 +163,6 @@ async function handleGoogleSignIn() {
         </header>
 
         <button
-          v-if="store.dataMode === 'mock'"
           type="button"
           class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change"
           @click="handleGoogleSignIn"
@@ -188,7 +188,7 @@ async function handleGoogleSignIn() {
           <span>Continue with Google</span>
         </button>
 
-        <div v-if="store.dataMode === 'mock'" class="relative flex items-center justify-center">
+        <div class="relative flex items-center justify-center">
           <div class="border-t border-light-outline-variant w-full" />
           <span
             class="bg-light-surface-container-lowest px-gutter-sm font-label text-label-sm text-light-on-surface-variant whitespace-nowrap"
@@ -226,7 +226,8 @@ async function handleGoogleSignIn() {
             <input
               id="login-email"
               v-model="email"
-              type="email"
+              :type="store.dataMode === 'mock' ? 'text' : 'email'"
+              autocomplete="username"
               required
               placeholder="name@company.com"
               class="w-full px-gutter-md py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary"
@@ -239,16 +240,9 @@ async function handleGoogleSignIn() {
                 {{ recovery ? 'New password' : 'Password' }}
               </label>
               <button
-                v-if="store.dataMode === 'api'"
                 type="button"
                 class="font-label text-label-sm text-light-primary hover:underline"
-                @click="
-                  recovery = !recovery;
-                  code = '';
-                  password = '';
-                  notice = '';
-                  authError = '';
-                "
+                @click="toggleRecovery"
               >
                 {{ recovery ? 'Back to sign in' : 'Forgot password?' }}
               </button>
@@ -259,6 +253,7 @@ async function handleGoogleSignIn() {
                 v-model="password"
                 :type="showPassword ? 'text' : 'password'"
                 required
+                :autocomplete="recovery ? 'new-password' : 'current-password'"
                 placeholder="Enter your password"
                 class="w-full pl-gutter-md pr-12 py-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary"
               />

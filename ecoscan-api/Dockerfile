@@ -40,8 +40,6 @@ ENV PORT="8443" \
     TLS_CERT_PATH="/app/certs/server.crt" \
     TLS_KEY_PATH="/app/certs/server.key" \
     DB_SSL_MODE="verify-full" \
-    RUN_MIGRATIONS="false" \
-    SEED_DEMO_DATA="false" \
     AUTH_MODE="enforced" \
     LOG_FORMAT="gcp"
 

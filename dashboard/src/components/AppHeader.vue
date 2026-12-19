@@ -31,8 +31,6 @@ const currentNav = computed(() => {
   return (route.meta.nav as string | undefined) ?? 'overview';
 });
 
-const isMockDataMode = computed(() => store.dataMode === 'mock');
-
 const navItems = [
   { key: 'overview', label: 'Overview', to: '/' },
   { key: 'leaderboard', label: 'Leaderboard', to: '/leaderboard' },
@@ -116,24 +114,24 @@ onBeforeUnmount(() => {
     class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant"
   >
     <div
-      class="max-w-7xl mx-auto px-page-margin min-h-16 py-2 flex flex-wrap lg:grid lg:grid-cols-12 items-center justify-between gap-gutter-md"
+      class="max-w-7xl mx-auto px-page-margin min-h-16 flex flex-wrap py-2 md:py-0 lg:grid lg:grid-cols-12 items-center justify-between gap-gutter-md"
     >
       <div class="lg:col-span-3 flex items-center">
-        <RouterLink to="/" aria-label="EcoScan Overview Home">
+        <RouterLink to="/" class="flex" aria-label="EcoScan Overview Home">
           <EcoScanLogo wordmark-tone="primary" />
         </RouterLink>
       </div>
 
       <nav
         aria-label="Primary Navigation"
-        class="lg:col-span-6 flex flex-wrap items-center justify-center gap-gutter-xs"
+        class="lg:col-span-6 order-last w-full md:order-none md:w-auto flex items-center justify-center gap-gutter-xs"
       >
         <RouterLink
           v-for="item in navItems"
           :key="item.key"
           :to="item.to"
           :aria-current="currentNav === item.key ? 'page' : undefined"
-          class="px-gutter-md py-gutter-sm rounded-full font-label text-label-lg transition-all duration-state-change hover:scale-105"
+          class="px-1 sm:px-gutter-md py-gutter-sm rounded-full font-label text-label-sm sm:text-label-lg transition-all duration-state-change hover:scale-105"
           :class="
             currentNav === item.key
               ? 'bg-light-primary text-light-on-primary shadow-sm'
@@ -142,22 +140,9 @@ onBeforeUnmount(() => {
         >
           <span data-design-text-token="label-lg">{{ item.label }}</span>
         </RouterLink>
-
-        <!-- Light-orange Live with Mock Data indicator directly after Repositories -->
-        <span
-          v-if="isMockDataMode"
-          data-testid="mock-live-badge"
-          role="status"
-          aria-label="Live with Mock Data"
-          :title="'Demo data · ' + store.teams.length + ' teams'"
-          class="inline-flex items-center gap-1.5 ml-gutter-xs px-2.5 py-1 rounded-full bg-[#FFEAD5] border border-[#FDBA74] text-[#9A3412] font-label text-label-sm font-bold whitespace-nowrap shadow-sm"
-        >
-          <span class="w-2 h-2 rounded-full bg-[#F97316] animate-pulse shrink-0" aria-hidden="true" />
-          <span>Live with Mock Data</span>
-        </span>
       </nav>
 
-      <div ref="menuContainerRef" class="lg:col-span-3 flex justify-end relative">
+      <div ref="menuContainerRef" class="lg:col-span-3 min-w-0 flex justify-end relative">
         <button
           ref="menuTriggerRef"
           type="button"
@@ -175,7 +160,7 @@ onBeforeUnmount(() => {
           >
             {{ store.userSession.initials }}
           </span>
-          <span class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">
+          <span class="truncate max-w-36 max-[480px]:sr-only font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">
             {{ store.userSession.name }}
           </span>
           <span
@@ -204,6 +189,7 @@ onBeforeUnmount(() => {
             >
               {{ store.userSession.role }} · {{ store.userSession.organization }}
             </p>
+
           </div>
           <button
             type="button"
@@ -217,6 +203,7 @@ onBeforeUnmount(() => {
             </span>
             <span data-design-text-token="body-sm">Energy Methodology</span>
           </button>
+
           <button
             type="button"
             role="menuitem"

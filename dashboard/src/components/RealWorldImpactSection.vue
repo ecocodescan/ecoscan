@@ -6,8 +6,10 @@ withDefaults(
   defineProps<{
     impact: RealWorldImpact;
     subtitle?: string;
+    vcpuLabel?: string;
   }>(),
   {
+    vcpuLabel: 'Cloud vCPU-Hours Saved',
     subtitle: 'Annualized organization savings and emissions translated into tangible real-world equivalents'
   }
 );
@@ -20,7 +22,7 @@ function openMethodology() {
 </script>
 
 <template>
-  <section v-if="store.dataMode === 'mock'"
+  <section
     aria-label="Real-World Sustainability Impact"
     class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md"
   >
@@ -58,10 +60,10 @@ function openMethodology() {
             Homes Powered / Yr
           </span>
           <span class="font-headline text-headline-md text-light-on-surface tabular-nums">
-            {{ impact.homesPoweredYr.toLocaleString('en-US') }} Homes
+            {{ store.dataMode === 'mock' || impact.co2SavedKgYr != null ? impact.homesPoweredYr.toLocaleString('en-US') : '—' }} Homes
           </span>
           <span class="font-body text-body-sm text-success block">
-            {{ impact.energySavedKwh.toLocaleString('en-US') }} kWh saved
+            {{ store.dataMode === 'mock' || impact.co2SavedKgYr != null ? impact.energySavedKwh.toLocaleString('en-US') : '—' }} kWh saved
           </span>
         </div>
       </button>
@@ -79,7 +81,7 @@ function openMethodology() {
             Passenger Miles Offset
           </span>
           <span class="font-headline text-headline-md text-light-on-surface tabular-nums">
-            {{ impact.passengerMilesOffset.toLocaleString('en-US') }} mi
+            {{ store.dataMode === 'mock' || impact.co2SavedKgYr != null ? impact.passengerMilesOffset.toLocaleString('en-US') : '—' }} mi
           </span>
           <span class="font-body text-body-sm text-light-on-surface-variant block">
             EPA 404 gCO2/mile
@@ -100,7 +102,7 @@ function openMethodology() {
             Mature Trees Needed
           </span>
           <span class="font-headline text-headline-md text-light-on-surface tabular-nums">
-            {{ impact.matureTreesNeeded.toLocaleString('en-US') }} Trees
+            {{ store.dataMode === 'mock' || impact.hasEmissions ? impact.matureTreesNeeded.toLocaleString('en-US') : '—' }} Trees
           </span>
           <span class="font-body text-body-sm text-light-on-surface-variant block">
             21.8 kgCO2/tree/yr
@@ -118,10 +120,10 @@ function openMethodology() {
         </span>
         <div>
           <span class="font-label text-label-sm text-light-on-surface-variant block">
-            Cloud vCPU-Hours Saved
+            {{ vcpuLabel }}
           </span>
           <span class="font-headline text-headline-md text-light-on-surface tabular-nums">
-            {{ impact.vcpuHoursSaved.toLocaleString('en-US') }} hrs
+            {{ store.dataMode === 'mock' || impact.vcpuHoursSaved > 0 ? impact.vcpuHoursSaved.toLocaleString('en-US') : '—' }} hrs
           </span>
           <span class="font-body text-body-sm text-light-on-surface-variant block">
             {{ impact.cloudRegionNote }}

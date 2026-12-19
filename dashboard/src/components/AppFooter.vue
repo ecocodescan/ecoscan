@@ -15,7 +15,10 @@ function openMethodology() {
     >
       <span>© 2026 ecoscan</span>
       <div class="flex flex-wrap items-center gap-gutter-md font-label text-label-sm">
-        <button
+        <RouterLink v-if="$route.name === 'methodology'" to="/" class="text-light-primary hover:underline font-semibold">
+          Back to Overview
+        </RouterLink>
+        <button v-else
           type="button"
           class="text-light-primary hover:underline font-semibold"
           @click="openMethodology"

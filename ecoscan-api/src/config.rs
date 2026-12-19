@@ -163,8 +163,6 @@ pub struct AppConfig {
     pub db_min_connections: u32,
     pub db_acquire_timeout_ms: u64,
     pub db_statement_timeout_ms: u64,
-    pub run_migrations: bool,
-    pub seed_demo_data: bool,
 
     // Auth, JWT & Persistent DB Sessions
     pub auth_mode: AuthMode,
@@ -293,8 +291,6 @@ impl AppConfig {
         let db_min_connections = parse_u32("DB_MIN_CONNECTIONS", 2)?.min(db_max_connections);
         let db_acquire_timeout_ms = parse_u64("DB_ACQUIRE_TIMEOUT_MS", 5_000)?.max(250);
         let db_statement_timeout_ms = parse_u64("DB_STATEMENT_TIMEOUT_MS", 10_000)?.max(500);
-        let run_migrations = parse_bool("RUN_MIGRATIONS", false)?;
-        let seed_demo_data = parse_bool("SEED_DEMO_DATA", false)?;
 
         let auth_mode = AuthMode::parse(&env_or("AUTH_MODE", "enforced"))?;
 
@@ -383,9 +379,7 @@ impl AppConfig {
                 || tls_auto_generate
                 || !cookie_secure
                 || db_ssl_mode != DbSslMode::VerifyFull
-                || ingest_api_key.is_some()
-                || seed_demo_data
-                || run_migrations)
+                || ingest_api_key.is_some())
         {
             return Err(ConfigError::InvalidValue {
                 key: "APP_ENV",
@@ -450,8 +444,6 @@ impl AppConfig {
             db_min_connections,
             db_acquire_timeout_ms,
             db_statement_timeout_ms,
-            run_migrations,
-            seed_demo_data,
             auth_mode,
             previous_jwt_secret,
             jwt_secret,
@@ -504,8 +496,6 @@ impl AppConfig {
             db_min_connections: 1,
             db_acquire_timeout_ms: 2_000,
             db_statement_timeout_ms: 5_000,
-            run_migrations: false,
-            seed_demo_data: false,
             auth_mode: AuthMode::Enforced,
             previous_jwt_secret: None,
             jwt_secret: Zeroizing::new("test-secret-key-minimum-32-characters-long".to_string()),

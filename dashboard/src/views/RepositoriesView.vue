@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import DirectoryView from '@/features/directory/DirectoryView.vue';
-import { computed, ref } from 'vue';
+import { useDirectory } from '@/features/directory/useDirectory';
+import QueryState from '@/components/QueryState.vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import AppShell from '@/components/AppShell.vue';
 import BreadcrumbBar from '@/components/BreadcrumbBar.vue';
@@ -10,88 +11,34 @@ import KpiCard from '@/components/KpiCard.vue';
 import { useTelemetryStore } from '@/stores/telemetry';
 import { computeEcoGrade, formatEnergyCost, slugifyTeamName } from '@/utils/calculations';
 
-type RepoSortKey = 'score' | 'wasteCostUsd' | 'co2KgYr' | 'openIssues';
-
 const store = useTelemetryStore();
+const {
+  rows, total: totalRepos, partial, totals, searchQuery, languageFilter, items: pagedRepos, matches,
+  currentPage, perPage, toggleSort, sortIcon, ariaSort, busy, error, retry
+} = useDirectory('listRepositories', () => store.repositories);
 
-const searchQuery = ref('');
-const languageFilter = ref('ALL');
-const sortKey = ref<RepoSortKey>('score');
-const sortDir = ref<'asc' | 'desc'>('desc');
-const currentPage = ref(1);
-const perPage = 10;
 
-const totalRepos = computed(() => store.repositories.length);
-const passedRepos = computed(() => store.repositories.filter((r) => r.gate === 'PASSED').length);
+const passedRepos = computed(() => totals.value?.passed ?? rows.value.filter((r) => r.gate === 'PASSED').length);
 const passRatePct = computed(() =>
   totalRepos.value ? ((passedRepos.value / totalRepos.value) * 100).toFixed(1) : '0.0'
 );
 const avgScore = computed(() => {
-  const scanned = store.repositories.filter((r) => r.grade !== 'N/A');
+  if (totals.value) return totals.value.avgScore;
+  const scanned = rows.value.filter((r) => r.grade !== 'N/A');
   return scanned.length
     ? Number((scanned.reduce((sum, r) => sum + r.score, 0) / scanned.length).toFixed(1))
     : 0;
 });
-const totalIssues = computed(() => store.repositories.reduce((acc, r) => acc + r.openIssues, 0));
+const totalIssues = computed(() => totals.value?.issues ?? rows.value.reduce((acc, r) => acc + r.openIssues, 0));
 const emptyTrends = [
   { label: 'Month Trend', value: '—', positive: true },
   { label: 'Quarter Trend', value: '—', positive: true }
 ];
 
-const filteredRepos = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  return [...store.repositories]
-    .filter((r) => {
-      const langMatch = languageFilter.value === 'ALL' || r.language === languageFilter.value;
-      const queryMatch =
-        !q ||
-        r.name.toLowerCase().includes(q) ||
-        r.teamName.toLowerCase().includes(q) ||
-        r.language.toLowerCase().includes(q);
-      return langMatch && queryMatch;
-    })
-    .sort((a, b) => {
-      const av = a[sortKey.value];
-      const bv = b[sortKey.value];
-      return sortDir.value === 'asc' ? av - bv : bv - av;
-    });
-});
-
-const pagedRepos = computed(() => {
-  const totalPages = Math.max(1, Math.ceil(filteredRepos.value.length / perPage));
-  if (currentPage.value > totalPages) currentPage.value = totalPages;
-  const start = (currentPage.value - 1) * perPage;
-  return filteredRepos.value.slice(start, start + perPage);
-});
-
-function toggleSort(key: RepoSortKey) {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'desc' ? 'asc' : 'desc';
-  } else {
-    sortKey.value = key;
-    sortDir.value = 'desc';
-  }
-  currentPage.value = 1;
-}
-
-function sortIcon(key: RepoSortKey): string {
-  if (sortKey.value !== key) return 'unfold_more';
-  return sortDir.value === 'asc' ? 'arrow_upward' : 'arrow_downward';
-}
-
-function ariaSort(key: RepoSortKey): 'ascending' | 'descending' | 'none' {
-  if (sortKey.value !== key) return 'none';
-  return sortDir.value === 'asc' ? 'ascending' : 'descending';
-}
 </script>
 
 <template>
-  <DirectoryView
-    v-if="
-      store.dataMode === 'api' || store.repositories.length > 500 || Object.keys($route.query).length > 0
-    "
-  />
-  <AppShell v-else active-nav="repositories">
+  <AppShell active-nav="repositories">
     <BreadcrumbBar :items="[{ label: 'Overview', to: '/' }, { label: 'Repositories' }]" />
 
     <HeroBanner
@@ -151,8 +98,8 @@ function ariaSort(key: RepoSortKey): 'ascending' | 'descending' | 'none' {
 
       <KpiCard
         title="Quality Gate Pass"
-        :value="`${passRatePct}%`"
-        :badge="`${passedRepos}/${totalRepos} passed`"
+        :value="partial ? '—' : `${passRatePct}%`"
+        :badge="partial ? '' : `${passedRepos}/${totalRepos} passed`"
         badge-tone="success"
         icon-bg-tone="success"
         value-tone="primary"
@@ -183,8 +130,8 @@ function ariaSort(key: RepoSortKey): 'ascending' | 'descending' | 'none' {
 
       <KpiCard
         title="Avg Eco-Score"
-        :value="avgScore.toFixed(1)"
-        :badge="`Grade ${computeEcoGrade(avgScore)}`"
+        :value="partial ? '—' : avgScore.toFixed(1)"
+        :badge="partial ? '' : `Grade ${computeEcoGrade(avgScore)}`"
         badge-tone="info"
         icon-bg-tone="info"
         :trends="
@@ -214,8 +161,8 @@ function ariaSort(key: RepoSortKey): 'ascending' | 'descending' | 'none' {
 
       <KpiCard
         title="Open Findings"
-        :value="totalIssues.toLocaleString('en-US')"
-        :badge="`Across ${totalRepos} repos`"
+        :value="partial ? '—' : totalIssues.toLocaleString('en-US')"
+        :badge="partial ? '' : `Across ${totalRepos} repos`"
         badge-tone="warning"
         icon-bg-tone="warning"
         :trends="
@@ -296,14 +243,15 @@ function ariaSort(key: RepoSortKey): 'ascending' | 'descending' | 'none' {
               @change="currentPage = 1"
             >
               <option value="ALL">All Languages</option>
-              <option v-for="lang in store.availableLanguages" :key="lang" :value="lang">
+              <option v-for="lang in store.stitchDemo || store.dataMode === 'api' ? ['Go', 'Rust', 'TypeScript', 'Python', 'Java'] : store.availableLanguages" :key="lang" :value="lang">
                 {{ lang }}
               </option>
             </select>
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <QueryState :busy="busy" :error="error" @retry="retry()" />
+        <div v-if="!error && !busy" class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead class="bg-success-container/35 border-b border-light-outline-variant">
               <tr>
@@ -449,7 +397,7 @@ function ariaSort(key: RepoSortKey): 'ascending' | 'descending' | 'none' {
                   <span
                     class="inline-flex items-center gap-1.5 font-mono text-mono-sm font-bold text-light-on-surface tabular-nums"
                   >
-                    {{ repo.score.toFixed(1) }}
+                    {{ repo.grade === 'N/A' ? '—' : repo.score.toFixed(1) }}
                     <span
                       class="px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm font-bold"
                     >
@@ -511,7 +459,7 @@ function ariaSort(key: RepoSortKey): 'ascending' | 'descending' | 'none' {
 
         <DataPagination
           v-model:current-page="currentPage"
-          :total-items="filteredRepos.length"
+          :total-items="matches"
           :per-page="perPage"
           aria-label="Repositories pagination"
           empty-label="No matching repositories"

@@ -668,3 +668,61 @@ async fn account_lifecycle_and_enforced_scans() -> Result<()> {
     assert_eq!(receipt["promoted"], true);
     Ok(())
 }
+
+#[tokio::test]
+#[ignore = "writes comparable scans in the disposable local stack"]
+async fn stitch_totals_include_other_pages_and_require_comparable_savings() -> Result<()> {
+    let stack = Stack::local()?;
+    let (token, _) = stack.register().await?;
+    let label = Uuid::new_v4().to_string();
+    let post = |body: &Value| {
+        stack
+            .request(Method::POST, "/api/v1/scans")
+            .bearer_auth(&token)
+            .json(body)
+    };
+    let get = |path: &str| stack.request(Method::GET, path).bearer_auth(&token);
+    let mut scan = stack.scan();
+    scan["team"] = json!(format!("Platform {label}"));
+    scan["repository"] = json!(format!("payments/{label}"));
+    let detail = format!("/api/v1/repositories/lookup?repo=payments%2F{label}");
+    success(post(&scan), 201).await?;
+    let first = success(get(&detail), 200).await?;
+    assert!(first["realWorldImpact"]["co2SavedKgYr"].is_null());
+    assert_eq!(first["scanComparison"]["hasPreviousScan"], false);
+
+    scan["scanId"] = json!(Uuid::new_v4());
+    scan["carbonModel"]["energyKwh"] = json!(10);
+    scan["carbonModel"]["operationalKwh"] = json!(10);
+    scan["carbonModel"]["operationalKg"] = json!(2);
+    success(post(&scan), 201).await?;
+    let next = success(get(&detail), 200).await?;
+    assert_eq!(next["realWorldImpact"]["energySavedKwh"], 10);
+    assert_eq!(next["realWorldImpact"]["co2SavedKgYr"], 2.0);
+    assert_eq!(next["scanComparison"]["hasPreviousScan"], true);
+
+    let mut other = stack.scan();
+    other["repository"] = json!(format!("gateway/{label}"));
+    other["ecoScore"] = json!(72);
+    success(post(&other), 201).await?;
+    let page = success(
+        get(&format!(
+            "/api/v1/repositories?search={label}&limit=1&sort=scoreasc"
+        )),
+        200,
+    )
+    .await?;
+    assert_eq!(page["total"], 2);
+    assert_eq!(page["items"].as_array().context("items")?.len(), 1);
+    assert_eq!(page["items"][0]["score"], 72.0);
+    assert_eq!(page["totals"]["avgScore"], 83.5);
+    assert_eq!(page["totals"]["passed"], 1);
+    assert_eq!(page["totals"]["co2SavedKgYr"], 2.0);
+
+    scan["scanId"] = json!(Uuid::new_v4());
+    scan["carbonModel"]["annualRequests"] = json!(10000000);
+    success(post(&scan), 201).await?;
+    let changed = success(get(&detail), 200).await?;
+    assert!(changed["realWorldImpact"]["co2SavedKgYr"].is_null());
+    Ok(())
+}

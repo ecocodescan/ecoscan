@@ -16,10 +16,10 @@ function options() {
   return { global: { plugins: [router] } };
 }
 
-it('shows the distinct ID count at sign-in and registration', () => {
+it('uses the Stitch rule and language labels at sign-in and registration', () => {
   for (const view of [RegisterView, SignInView]) {
     const page = mount(view, options());
-    expect(page.get('aside').text()).toMatch(new RegExp(meta.ids + '\\s*Distinct rule IDs'));
+    expect(page.get('aside').text()).toMatch(/246\s*Built-in Green Rules\s*22\s*Languages & IaC/);
     page.unmount();
   }
 });

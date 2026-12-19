@@ -149,6 +149,11 @@ pub struct MultiMetricTrends {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RealWorldImpact {
+    /// Absent until two scans with comparable carbon models are available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub co2_saved_kg_yr: Option<f64>,
+    #[serde(default)]
+    pub has_emissions: bool,
     #[schema(minimum = 0)]
     pub homes_powered_yr: f64,
     #[schema(minimum = 0)]
@@ -273,6 +278,9 @@ pub struct TeamMutationPayload {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamSummary {
+    /// Organization position for an eligible team on its detail page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rank: Option<i64>,
     pub id: i64,
     pub slug: String,
     pub name: String,
@@ -305,10 +313,25 @@ pub struct TeamSummary {
     pub real_world_impact: RealWorldImpact,
 }
 
+/// Aggregates over the full filtered directory, before pagination.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectoryTotals {
+    pub passed: i64,
+    pub avg_score: f64,
+    pub members: i64,
+    pub repositories: i64,
+    pub issues: i64,
+    pub waste_kwh: i64,
+    pub co2_saved_kg_yr: Option<f64>,
+}
+
 /// Paginated teams response (`GET /api/v1/teams`, `GET /api/v1/leaderboard`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamsResponse {
+    #[serde(default)]
+    pub totals: DirectoryTotals,
     pub items: Vec<TeamSummary>,
     #[schema(minimum = 0)]
     pub total: i64,
@@ -351,6 +374,10 @@ pub struct QualityGatePolicy {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanComparison {
+    #[serde(default)]
+    pub has_previous_scan: bool,
+    #[serde(default)]
+    pub has_cache_data: bool,
     pub cache_hit_pct: f64,
     pub total_issues: i64,
     pub issues_delta: i64,
@@ -447,6 +474,8 @@ pub struct RepositoryRecord {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RepositoriesResponse {
+    #[serde(default)]
+    pub totals: DirectoryTotals,
     pub items: Vec<RepositoryRecord>,
     #[schema(minimum = 0)]
     pub total: i64,

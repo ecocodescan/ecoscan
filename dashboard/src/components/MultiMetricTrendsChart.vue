@@ -85,7 +85,7 @@ const seriesConfigs = computed<Record<TrendMetricKey, SeriesConfig>>(() => {
     return { min, max };
   };
 
-  const scoreBounds = { min: 40, max: 100 };
+  const scoreBounds = { min: Math.min(40, ...props.trends.score.year), max: 100 };
   const energyVals = [...props.trends.energy.wow, ...props.trends.energy.qtr, ...props.trends.energy.year];
   const co2Vals = [...props.trends.co2.wow, ...props.trends.co2.qtr, ...props.trends.co2.year];
   const sciVals = [...props.trends.sci.wow, ...props.trends.sci.qtr, ...props.trends.sci.year];
@@ -364,14 +364,12 @@ const srSummaryText = computed(() => {
           @click="selectTimeframe(tab.key)"
           @keydown="handleTabKeydown($event, idx)"
         >
-          {{ trends.dates ? { wow: '7 days', qtr: '90 days', year: '365 days' }[tab.key] : tab.label }}
+          {{ tab.label }}
         </button>
       </div>
     </div>
 
-    <p v-if="labels.length < 2" role="status">
-      {{ labels.length ? 'One observation on ' + labels[0] + '. Trends need scans on two different UTC dates.' : 'No scans recorded in this period.' }}
-    </p>
+    <p v-if="!labels.length" role="status">No scans recorded in this period.</p>
     <div v-else-if="activeKeys.length > 0" ref="wrapRef" data-testid="trends-chart-wrap" class="relative">
       <div id="sr-trends-summary" class="sr-only">
         <h3>Screen Reader Data Summary for Trends Chart</h3>
@@ -494,6 +492,7 @@ const srSummaryText = computed(() => {
         <!-- Polylines & Data Dots -->
         <g v-for="series in lineGeometry" :key="`line-${series.metric}`">
           <polyline
+            v-if="series.points.length > 1"
             fill="none"
             :stroke="`url(#grad-line-${series.metric})`"
             stroke-width="2.75"

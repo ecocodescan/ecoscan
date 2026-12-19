@@ -177,20 +177,23 @@ pub fn calculate_waste_cost_usd(kwh: i64) -> i64 {
 /// Computes EPA / CCF real-world impact metrics matching `dashboard`.
 pub fn calculate_real_world_impact(
     energy_saved_kwh: i64,
-    co2_kg_yr: f64,
-    vcpu_hours_saved: f64,
+    co2_saved_kg_yr: Option<f64>,
+    emissions_kg_yr: Option<f64>,
     cloud_region_note: &str,
 ) -> RealWorldImpact {
-    let homes = round1((energy_saved_kwh.max(0) as f64) / RESIDENTIAL_KWH_PER_HOME_YR);
-    let miles = ((co2_kg_yr.max(0.0) * 1000.0) / EPA_G_CO2_PER_MILE).round() as i64;
-    let trees = ((co2_kg_yr.max(0.0) / MATURE_TREE_KG_CO2_YR).round() as i64).max(1);
-
+    let energy = energy_saved_kwh.max(0);
+    let saved = co2_saved_kg_yr.map(|kg| kg.max(0.0));
+    let emissions = emissions_kg_yr.unwrap_or_default().max(0.0);
     RealWorldImpact {
-        homes_powered_yr: homes,
-        energy_saved_kwh: energy_saved_kwh.max(0),
-        passenger_miles_offset: miles,
-        mature_trees_needed: trees,
-        vcpu_hours_saved: vcpu_hours_saved.max(0.0).round() as i64,
+        has_emissions: emissions_kg_yr.is_some(),
+        co2_saved_kg_yr: saved,
+        homes_powered_yr: round1(energy as f64 / RESIDENTIAL_KWH_PER_HOME_YR),
+        energy_saved_kwh: energy,
+        passenger_miles_offset: (saved.unwrap_or_default() * 1000.0 / EPA_G_CO2_PER_MILE).round()
+            as i64,
+        mature_trees_needed: (emissions / MATURE_TREE_KG_CO2_YR).round() as i64,
+        // Scan inputs currently contain no vCPU utilization measurements.
+        vcpu_hours_saved: 0,
         cloud_region_note: cloud_region_note.to_string(),
     }
 }
@@ -272,10 +275,15 @@ mod tests {
         assert_eq!(failed.passed_conditions, 0);
         assert_eq!(derive_gate_status(&failed), QualityGateStatus::Failed);
 
-        let impact = calculate_real_world_impact(635, 1317.0, 7014.0, "GCP PUE 1.09");
+        let impact = calculate_real_world_impact(635, Some(40.4), Some(1317.0), "GCP PUE 1.09");
         assert_eq!(impact.homes_powered_yr, 0.6);
         assert_eq!(impact.energy_saved_kwh, 635);
         assert_eq!(impact.mature_trees_needed, 60);
+        assert_eq!(impact.passenger_miles_offset, 100);
+        let first = calculate_real_world_impact(0, None, Some(0.0), "");
+        assert_eq!(first.co2_saved_kg_yr, None);
+        assert_eq!(first.mature_trees_needed, 0);
+        assert_eq!(first.passenger_miles_offset, 0);
         assert_eq!(extract_initials("Marcus Chen"), "MC");
         assert_eq!(extract_initials("Liam O'Connor"), "LO");
     }

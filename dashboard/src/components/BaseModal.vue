@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
       data-component-id="modal-standard"
       data-component-type="modal"
       data-component-variant="standard"
-      class="bg-light-surface-container-lowest text-light-on-surface rounded-lg border border-light-outline-variant shadow-xl p-0 w-full overflow-hidden"
+      class="bg-light-surface-container-lowest text-light-on-surface rounded-lg border border-light-outline-variant shadow-xl p-0 w-full max-h-[calc(100dvh-2rem)] overflow-y-auto"
       :class="maxWidthClass"
     >
       <slot />

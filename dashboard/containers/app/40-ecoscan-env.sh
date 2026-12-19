@@ -11,7 +11,7 @@ escape_js_string() {
 }
 
 APP_NAME=$(escape_js_string "${VITE_APP_NAME:-EcoScan Telemetry}")
-PROFILE=$(escape_js_string "${VITE_MOCK_PROFILE:-standard}")
+PROFILE=$(escape_js_string "${VITE_MOCK_PROFILE:-stitch}")
 DATA_MODE=$(escape_js_string "${VITE_DATA_MODE:-mock}")
 API_BASE_URL=$(escape_js_string "${VITE_API_BASE_URL:-https://localhost:8444}")
 API_TIMEOUT_MS=$(escape_js_string "${VITE_API_TIMEOUT_MS:-15000}")

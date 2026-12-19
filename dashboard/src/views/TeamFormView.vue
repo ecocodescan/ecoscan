@@ -32,24 +32,31 @@ const submitting = ref(false);
 const loadingTeam = ref(false);
 const loadedId = ref<number>();
 const lookup = ref('');
+const searchNeeded = ref(false);
 const matches = ref<{ name: string; id: number }[]>([]);
 let generation = 0;
 watch(
-  lookup,
-  (text, _, cleanup) => {
-    if (store.dataMode === 'mock' || !store.canManageTeams) return;
+  [lookup, mode],
+  ([text, currentMode], _, cleanup) => {
+    if (currentMode !== 'update' || store.dataMode === 'mock' || !store.canManageTeams) return;
     const abort = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const result = await store
           .buildAuthenticatedClient()
-          .operation<{ items: { name: string; id: number }[] }>(
+          .operation<{ items: { name: string; id: number }[]; total: number }>(
             'listTeams',
             { search: text, limit: 25 },
             undefined,
             abort.signal
           );
+        if (abort.signal.aborted) return;
+        if (!text) searchNeeded.value = result.total > result.items.length;
         matches.value = result.items;
+        if (!selectedTeamId.value && result.items[0]) {
+          selectedTeamId.value = result.items[0].id;
+          await selectTeam(selectedTeamId.value);
+        }
       } catch {
         if (!abort.signal.aborted) errorMessage.value = 'Unable to search teams';
       }
@@ -381,7 +388,7 @@ watch(
       :items="[
         { label: 'Overview', to: '/' },
         { label: 'Teams', to: '/teams' },
-        { label: mode === 'update' ? 'Update Team' : 'Register Team' }
+        { label: 'Register / Update Team' }
       ]"
     />
 
@@ -436,7 +443,7 @@ watch(
         <form class="p-gutter-lg flex flex-col gap-gutter-lg" @submit.prevent="handleSubmit">
           <div v-if="mode === 'update'" class="flex flex-col gap-gutter-xs">
             <input
-              v-if="store.dataMode === 'api'"
+              v-if="searchNeeded"
               v-model="lookup"
               placeholder="Search teams"
               aria-label="Search teams"
@@ -451,7 +458,10 @@ watch(
               class="rounded border-light-outline-variant bg-light-surface-container-lowest text-body-md focus:border-light-primary focus:ring-1 focus:ring-light-primary"
               @change="selectTeam(selectedTeamId)"
             >
-              <option v-if="store.dataMode === 'api'" disabled :value="0">Choose a team</option>
+              <option
+                v-if="store.dataMode === 'api' && loadedId && !matches.some(t => t.id === loadedId)"
+                :value="loadedId"
+              >{{ formState.name }}</option>
               <option
                 v-for="t in store.dataMode === 'api' ? matches : store.teams"
                 :key="t.id"

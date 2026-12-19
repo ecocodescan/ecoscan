@@ -6,37 +6,37 @@ const routes: RouteRecordRaw[] = [
     path: '/reports',
     name: 'reports',
     component: () => import('@/views/ReportsView.vue'),
-    meta: { title: 'EcoScan — Reports', nav: 'reports' }
+    meta: { workspace: true, title: 'EcoScan — Reports', nav: 'reports' }
   },
   {
     path: '/administration',
     name: 'administration',
     component: () => import('@/views/AdministrationView.vue'),
-    meta: { title: 'EcoScan — Administration', nav: 'administration' }
+    meta: { workspace: true, title: 'EcoScan — Administration', nav: 'administration' }
   },
   {
     path: '/governance',
     name: 'governance',
     component: () => import('@/views/GovernanceView.vue'),
-    meta: { title: 'EcoScan — Governance', nav: 'governance' }
+    meta: { workspace: true, title: 'EcoScan — Governance', nav: 'governance' }
   },
   {
     path: '/sustainability',
     name: 'sustainability',
     component: () => import('@/views/SustainabilityView.vue'),
-    meta: { title: 'EcoScan — Sustainability', nav: 'sustainability' }
+    meta: { workspace: true, title: 'EcoScan — Sustainability', nav: 'sustainability' }
   },
   {
     path: '/scans',
     name: 'scans',
     component: () => import('@/views/ScansView.vue'),
-    meta: { title: 'EcoScan — Scans', nav: 'scans' }
+    meta: { workspace: true, title: 'EcoScan — Scans', nav: 'scans' }
   },
   {
     path: '/findings',
     name: 'findings',
     component: () => import('@/views/FindingsView.vue'),
-    meta: { title: 'EcoScan — Findings', nav: 'findings' }
+    meta: { workspace: true, title: 'EcoScan — Findings', nav: 'findings' }
   },
   {
     path: '/',
@@ -137,13 +137,10 @@ export const router = createRouter({
 router.beforeEach(async (to) => {
   const store = useTelemetryStore();
   store.lastError = null;
-  if (store.dataMode !== 'api') {
-    return true;
-  }
 
   const isAuthPage = to.meta.layout === 'auth';
   if (!store.userSession.authenticated && !isAuthPage) {
-    const restored = await store.refreshSessionTokens();
+    const restored = store.dataMode === 'api' && await store.refreshSessionTokens();
     if (!restored && !store.userSession.authenticated) {
       return { name: 'login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : undefined };
     }

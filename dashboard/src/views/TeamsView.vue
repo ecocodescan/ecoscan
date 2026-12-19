@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import DirectoryView from '@/features/directory/DirectoryView.vue';
-import { computed, ref } from 'vue';
+import { useDirectory } from '@/features/directory/useDirectory';
+import QueryState from '@/components/QueryState.vue';
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import AppShell from '@/components/AppShell.vue';
 import BreadcrumbBar from '@/components/BreadcrumbBar.vue';
@@ -10,20 +11,16 @@ import KpiCard from '@/components/KpiCard.vue';
 import { useTelemetryStore } from '@/stores/telemetry';
 import { formatEnergyCost, slugifyTeamName } from '@/utils/calculations';
 
-type TeamSortKey = 'membersCount' | 'reposCount' | 'score' | 'wasteCostUsd' | 'co2EmissionsKgYr';
-
 const store = useTelemetryStore();
+const {
+  rows, total: totalTeams, partial, totals, searchQuery, items: pagedTeams, matches,
+  currentPage, perPage, toggleSort, sortIcon, ariaSort, busy, error, retry
+} = useDirectory('listTeams', () => store.teams);
 
-const searchQuery = ref('');
-const sortKey = ref<TeamSortKey>('score');
-const sortDir = ref<'asc' | 'desc'>('desc');
-const currentPage = ref(1);
-const perPage = 10;
 
-const totalTeams = computed(() => store.teams.length);
-const totalMembers = computed(() => store.teams.reduce((acc, t) => acc + t.membersCount, 0));
-const totalRepos = computed(() => store.teams.reduce((acc, t) => acc + t.reposCount, 0));
-const passedTeams = computed(() => store.teams.filter((t) => t.gate === 'PASSED').length);
+const totalMembers = computed(() => totals.value?.members ?? rows.value.reduce((acc, t) => acc + t.membersCount, 0));
+const totalRepos = computed(() => totals.value?.repositories ?? rows.value.reduce((acc, t) => acc + t.reposCount, 0));
+const passedTeams = computed(() => totals.value?.passed ?? rows.value.filter((t) => t.gate === 'PASSED').length);
 const passRate = computed(() =>
   totalTeams.value ? ((passedTeams.value / totalTeams.value) * 100).toFixed(1) : '0.0'
 );
@@ -32,52 +29,10 @@ const emptyTrends = [
   { label: 'Quarter Trend', value: '—', positive: true }
 ];
 
-const filteredTeams = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase();
-  return [...store.teams]
-    .filter((t) => !q || t.name.toLowerCase().includes(q) || t.lead.toLowerCase().includes(q))
-    .sort((a, b) => {
-      const av = a[sortKey.value];
-      const bv = b[sortKey.value];
-      return sortDir.value === 'asc' ? av - bv : bv - av;
-    });
-});
-
-const pagedTeams = computed(() => {
-  const totalPages = Math.max(1, Math.ceil(filteredTeams.value.length / perPage));
-  if (currentPage.value > totalPages) currentPage.value = totalPages;
-  const start = (currentPage.value - 1) * perPage;
-  return filteredTeams.value.slice(start, start + perPage);
-});
-
-function toggleSort(key: TeamSortKey) {
-  if (sortKey.value === key) {
-    sortDir.value = sortDir.value === 'desc' ? 'asc' : 'desc';
-  } else {
-    sortKey.value = key;
-    sortDir.value = 'desc';
-  }
-  currentPage.value = 1;
-}
-
-function sortIcon(key: TeamSortKey): string {
-  if (sortKey.value !== key) return 'unfold_more';
-  return sortDir.value === 'asc' ? 'arrow_upward' : 'arrow_downward';
-}
-
-function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
-  if (sortKey.value !== key) return 'none';
-  return sortDir.value === 'asc' ? 'ascending' : 'descending';
-}
 </script>
 
 <template>
-  <DirectoryView
-    v-if="
-      store.dataMode === 'api' || store.repositories.length > 500 || Object.keys($route.query).length > 0
-    "
-  />
-  <AppShell v-else active-nav="teams">
+  <AppShell active-nav="teams">
     <BreadcrumbBar :items="[{ label: 'Overview', to: '/' }, { label: 'Teams' }]" />
 
     <HeroBanner
@@ -143,7 +98,7 @@ function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
 
       <KpiCard
         title="Total Members"
-        :value="String(totalMembers)"
+        :value="partial ? '—' : String(totalMembers)"
         badge="Engineers"
         badge-tone="info"
         icon-bg-tone="info"
@@ -174,7 +129,7 @@ function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
 
       <KpiCard
         title="Repositories"
-        :value="String(totalRepos)"
+        :value="partial ? '—' : String(totalRepos)"
         badge="Tracked"
         badge-tone="warning"
         icon-bg-tone="warning"
@@ -207,8 +162,8 @@ function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
 
       <KpiCard
         title="Quality Gate Pass"
-        :value="`${passRate}%`"
-        :badge="`${passedTeams}/${totalTeams} passed`"
+        :value="partial ? '—' : `${passRate}%`"
+        :badge="partial ? '' : `${passedTeams}/${totalTeams} passed`"
         badge-tone="success"
         icon-bg-tone="success"
         value-tone="primary"
@@ -282,7 +237,8 @@ function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
           </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <QueryState :busy="busy" :error="error" @retry="retry()" />
+        <div v-if="!error && !busy" class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead class="bg-success-container/35 border-b border-light-outline-variant">
               <tr>
@@ -420,7 +376,7 @@ function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
                 <td
                   class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant"
                 >
-                  {{ team.lead }}
+                  {{ team.lead || '—' }}
                 </td>
                 <td
                   class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-on-surface text-right tabular-nums"
@@ -436,7 +392,7 @@ function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
                   <span
                     class="inline-flex items-center gap-1.5 font-mono text-mono-sm font-bold text-light-on-surface tabular-nums"
                   >
-                    {{ team.score.toFixed(1) }}
+                    {{ team.grade === 'N/A' ? '—' : team.score.toFixed(1) }}
                     <span
                       class="px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm font-bold"
                     >
@@ -496,7 +452,7 @@ function ariaSort(key: TeamSortKey): 'ascending' | 'descending' | 'none' {
 
         <DataPagination
           v-model:current-page="currentPage"
-          :total-items="filteredTeams.length"
+          :total-items="matches"
           :per-page="perPage"
           aria-label="Teams pagination"
           empty-label="No matching teams"

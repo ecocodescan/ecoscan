@@ -1,5 +1,26 @@
 @import 'material-symbols/outlined.css';
 
+@font-face {
+  font-family: 'Wix Madefor Display';
+  src: url('@fontsource-variable/wix-madefor-display/files/wix-madefor-display-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Code Pro';
+  src: url('@fontsource-variable/source-code-pro/files/source-code-pro-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -245,4 +266,12 @@ body.a11y-high-contrast input::placeholder {
 body.a11y-high-contrast button,
 body.a11y-high-contrast a {
   min-height: 24px;
+}
+
+.compact-value .metric-value {
+  @apply text-headline-md;
+}
+
+.compact-value .metric-badge {
+  @apply px-1.5;
 }

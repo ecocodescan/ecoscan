@@ -20,6 +20,8 @@ export interface SeverityBreakdown {
 }
 
 export interface RealWorldImpact {
+  co2SavedKgYr?: number;
+  hasEmissions?: boolean;
   homesPoweredYr: number;
   energySavedKwh: number;
   passengerMilesOffset: number;
@@ -56,6 +58,7 @@ export interface RepoReference {
 }
 
 export interface TeamSummary {
+  rank?: number;
   id: number;
   slug: string;
   name: string;
@@ -105,6 +108,8 @@ export interface SustainabilityFinding {
 }
 
 export interface ScanComparison {
+  hasPreviousScan?: boolean;
+  hasCacheData?: boolean;
   cacheHitPct: number;
   totalIssues: number;
   issuesDelta: number;

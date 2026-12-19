@@ -7,13 +7,14 @@ describe('useTelemetryStore', () => {
     setActivePinia(createPinia());
     document.body.classList.remove('a11y-high-contrast');
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
-  it('initializes in mock mode with 28 teams and updates overview reactively', () => {
+  it('initializes in mock mode with the supplied directory and overview samples', () => {
     const store = useTelemetryStore();
     expect(store.dataMode).toBe('mock');
-    expect(store.teams.length).toBe(28);
-    expect(store.overview.teamsCount).toBe(28);
+    expect(store.teams.length).toBe(32);
+    expect(store.overview.teamsCount).toBe(32);
     expect(store.topTeamsByScore).toHaveLength(3);
     expect(store.topTeamsByLowestWaste).toHaveLength(3);
   });
@@ -21,6 +22,7 @@ describe('useTelemetryStore', () => {
   it('shows editing actions only for authorized live roles or the demo', () => {
     const store = useTelemetryStore();
     expect(store.canManageTeams).toBe(true);
+    store.signIn({ email: 'admin', password: 'password' });
     store.dataMode = 'api';
     for (const role of ['developer', 'security_auditor', 'ci_scanner', 'unknown']) {
       store.userSession.role = role;
@@ -66,6 +68,24 @@ describe('useTelemetryStore', () => {
     );
   });
 
+  it('keeps one owner and recomputes both teams when a repository moves', () => {
+    const store = useTelemetryStore();
+    const repo = store.getRepositoryByName('acme/carbon-sdk')!;
+    const original = store.getTeamByNameOrId(repo.teamId)!;
+    const before = store.overview;
+    const created = store.registerTeam({
+      name: 'Carbon SDK', lead: 'Maya Lin', members: [], languages: [repo.language],
+      confluenceUrl: '', repos: [{ name: repo.name, language: repo.language, url: repo.url }]
+    });
+    const after = store.getTeamByNameOrId(original.id)!;
+    expect(after.reposCount).toBe(original.reposCount - 1);
+    expect(created.severity.total).toBe(repo.openIssues);
+    expect(after.severity.total + created.severity.total).toBe(original.severity.total);
+    expect(after.avoidableWasteKwh + created.avoidableWasteKwh).toBe(original.avoidableWasteKwh);
+    expect(store.overview.reposCount).toBe(before.reposCount);
+    expect(store.overview.avoidableWasteKwh).toBe(before.avoidableWasteKwh);
+  });
+
   it('updates an existing team configuration', () => {
     const store = useTelemetryStore();
     const first = store.teams[0]!;
@@ -104,26 +124,25 @@ describe('useTelemetryStore', () => {
     expect(store.srAnnouncement).toContain('OFF');
   });
 
-  it('handles signIn, registerAccount, and signOut flows', () => {
+  it('requires the standalone credentials, remembers the tab and clears it on logout', async () => {
     const store = useTelemetryStore();
-    store.signOut();
     expect(store.userSession.authenticated).toBe(false);
-
-    store.signIn({ email: 'maya.lin@greenops.io', password: 'secret' });
-    expect(store.userSession.authenticated).toBe(true);
-    expect(store.userSession.name).toBe('Maya Lin');
-    expect(store.userSession.initials).toBe('ML');
-    expect(store.userSession.organization).toBe('greenops');
-
-    store.registerAccount({
-      fullName: 'Marcus Chen',
-      email: 'marcus@acme.io',
-      organization: 'acme-cloud',
-      role: 'Team Lead',
-      password: 'password123456'
-    });
-    expect(store.userSession.name).toBe('Marcus Chen');
-    expect(store.userSession.organization).toBe('acme-cloud');
+    await expect(store.signInAsync({ email: 'admin', password: 'wrong' })).rejects.toThrow();
+    await expect(store.signInAsync({ email: 'someone', password: 'password' })).rejects.toThrow();
+    await expect(store.registerAccountAsync({
+      fullName: 'Marcus Chen', email: 'marcus@acme.io', organization: 'acme',
+      role: 'Developer', password: 'password123456'
+    })).rejects.toThrow();
+    expect(store.userSession.authenticated).toBe(false);
+    await store.signInAsync({ email: 'admin', password: 'password' });
+    expect(store.userSession.name).toBe('John Doe');
+    expect(JSON.stringify(sessionStorage)).not.toContain('password');
+    setActivePinia(createPinia());
+    const restored = useTelemetryStore();
+    expect(restored.userSession.authenticated).toBe(true);
+    await restored.signOutAsync();
+    setActivePinia(createPinia());
+    expect(useTelemetryStore().userSession.authenticated).toBe(false);
   });
 
   it('starts empty in api mode with no dummy data and purges legacy session tokens', () => {
