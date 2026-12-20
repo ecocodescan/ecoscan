@@ -69,3 +69,4 @@ schemathesis-report*
 *.log
 logs/
 backups/
+.neon

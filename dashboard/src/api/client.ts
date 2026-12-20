@@ -2,6 +2,7 @@ import { operations, type Operation } from './operations';
 export type Params = Record<string, string | number | boolean | undefined | null>;
 import { API_ENDPOINTS } from '@/api/endpoints';
 import { getEnvConfig } from '@/config/env';
+import type { SealedLiveQuery } from '@neon/realtime/client';
 import type {
   AuthCredentials,
   HealthResponse,
@@ -14,6 +15,11 @@ import type {
   TeamSummary,
   UserSession
 } from '@/types/telemetry';
+
+export interface RealtimeCheck {
+  id: string;
+  created_at: Date;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -166,6 +172,12 @@ export class EcoScanApiClient {
       method,
       signal,
       body: body === undefined ? undefined : JSON.stringify(body)
+    });
+  }
+
+  getLiveChecks(sessionId: string, signal: AbortSignal): Promise<SealedLiveQuery<RealtimeCheck>> {
+    return this.request('/api/v1/realtime/checks', {
+      method: 'POST', headers: { 'x-ecoscan-session': sessionId }, signal
     });
   }
 

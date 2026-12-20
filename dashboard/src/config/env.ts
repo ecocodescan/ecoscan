@@ -11,6 +11,7 @@ export interface RuntimeEnvConfig {
 }
 
 export interface WindowEnvOverrides {
+  VITE_NEON_REALTIME_URL?: string;
   VITE_MOCK_PROFILE?: string;
   VITE_APP_NAME?: string;
   VITE_DATA_MODE?: string;

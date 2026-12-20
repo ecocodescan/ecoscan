@@ -16,8 +16,8 @@ for crate in ecoscan-cli ecoscan-api; do
 done
 cmp ecoscan-api/openapi/ecoscan-api.yaml dashboard/openapi/ecoscan-api.draft.yaml
 cd dashboard
-node --test cloudflare/edge.test.mjs
 npm ci --no-fund
+node --test cloudflare/edge.test.mjs
 npm run build
 npm run test:operations
 npm run test:budget

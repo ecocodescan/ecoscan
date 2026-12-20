@@ -1,14 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createEdge } from './edge.mjs';
 import test from 'node:test';
 
 // Use only the repository module and reserved example domains. No provider credentials.
 const site = 'https://app.example.org';
 const api = 'https://origin.example.org';
-const source = (await readFile(new URL('./edge.mjs', import.meta.url), 'utf8'))
-  .replace('__PUBLIC_ORIGIN__', site)
-  .replace('__API_ORIGIN__', api);
-const { default: edge } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const edge = createEdge(site, api);
 const env = { ECOSCAN_ORIGIN_TOKEN: 'a'.repeat(64) };
 
 test('rejects missing bindings, untrusted sites and non-API paths before forwarding', async t => {
@@ -62,4 +59,53 @@ test('never follows redirects or leaks refresh cookies on scanner calls', async 
   assert.equal(headers.has('cookie'), false);
   assert.equal(headers.get('x-ecoscan-api-key'), 'test');
   assert.equal(headers.get('idempotency-key'), 'one');
+});
+
+const checksUrl = site + '/api/v1/realtime/checks';
+const checkHeaders = { authorization: 'Bearer access', 'x-ecoscan-session': 'current', origin: site };
+const bindings = {
+  ...env,
+  NEON_DATABASE: 'test_db',
+  NEON_REALTIME_SECRET: 'nrt_live_1' + Buffer.alloc(32).toString('base64url')
+};
+
+test('rejects unsigned requests, wrong methods and missing Neon bindings before checking identity', async t => {
+  const network = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected network'); });
+  for (const [method, headers, config, status] of [
+    ['GET', checkHeaders, bindings, 405],
+    ['POST', {}, bindings, 401],
+    ['POST', checkHeaders, env, 503],
+    ['POST', { ...checkHeaders, origin: 'https://other.example.org' }, bindings, 403]
+  ]) {
+    const result = await edge.fetch(new Request(checksUrl, { method, headers }), config);
+    assert.equal(result.status, status);
+  }
+  assert.equal(network.mock.callCount(), 0);
+});
+
+test('each seal checks the active admin session and only issues the fixed query', async t => {
+  const profile = { sessionId: 'current', role: 'org_admin', authenticated: true };
+  const network = t.mock.method(globalThis, 'fetch', async () => Response.json(profile));
+  const request = () => edge.fetch(new Request(checksUrl, {
+    method: 'POST', headers: checkHeaders, body: '{"query":"SELECT 1"}'
+  }), bindings);
+  const response = await request();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const sealed = await response.json();
+  assert.deepEqual(Object.keys(sealed).sort(), ['capability', 'expiresAt', 'queryFingerprint']);
+  assert.ok(sealed.expiresAt > Date.now());
+  const [url, init] = network.mock.calls[0].arguments;
+  assert.equal(url.href, api + '/api/v1/auth/me');
+  assert.equal(init.redirect, 'manual');
+  assert.equal(init.headers.authorization, checkHeaders.authorization);
+  profile.role = 'developer';
+  assert.equal((await request()).status, 403);
+  profile.role = 'platform_admin';
+  profile.sessionId = 'different';
+  assert.equal((await request()).status, 403);
+  profile.sessionId = 'current';
+  profile.authenticated = false;
+  assert.equal((await request()).status, 403);
+  assert.equal(network.mock.callCount(), 4);
 });

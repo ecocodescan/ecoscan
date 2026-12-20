@@ -2,6 +2,7 @@
 import { ref, reactive, onUnmounted } from 'vue';
 import AppShell from '@/components/AppShell.vue';
 import QueryState from '@/components/QueryState.vue';
+import LiveChecks from '@/components/LiveChecks.vue';
 import { useAccess } from '@/features/access';
 import { useCommand } from '@/features/command';
 import { useResource } from '@/api/queries';
@@ -29,6 +30,7 @@ interface Event {
 }
 const store = useTelemetryStore(),
   { admin, audit } = useAccess();
+const realtimeUrl = window.__ECOSCAN_ENV__?.VITE_NEON_REALTIME_URL;
 const { pending, execute, message, error } = useCommand();
 const account = reactive({ action: 'invite', email: '', role: 'developer' });
 const grant = ref('');
@@ -128,6 +130,12 @@ async function keyAction(action: 'rotateKey' | 'createApiKey' | 'revokeKey', id?
     </div>
     <p role="status">{{ message }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
+    <LiveChecks
+      v-if="admin && store.dataMode === 'api' && store.userSession.authenticated && store.userSession.sessionId && realtimeUrl"
+      :key="store.userSession.sessionId"
+      :session-id="store.userSession.sessionId"
+      :url="realtimeUrl"
+    />
     <section class="panel">
       <h2>Active sessions</h2>
       <QueryState
