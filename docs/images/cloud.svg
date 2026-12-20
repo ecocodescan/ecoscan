@@ -1,17 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 476" role="img" aria-labelledby="title desc">
-<title id="title">EcoScan   /   Managed pilot</title><desc id="desc">One public hostname for the UI and API. Only the migration role can change the schema.</desc>
-<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7Z" fill="#597781"/></marker></defs>
-<rect width="1080" height="476" fill="#f4f8fa" rx="18"/>
-<g font-family="Arial, sans-serif" fill="#11394a"><text x="42" y="49" font-size="29" font-weight="bold">EcoScan   /   Managed pilot</text><text x="42" y="80" font-size="18">One public hostname for the UI and API. Only the migration role can change the schema.</text>
-<path d="M310 175 L402 175" fill="none" stroke="#597781" stroke-width="2.5" marker-end="url(#arrow)"/><text x="356" y="165" text-anchor="middle" font-size="15">HTTPS</text>
-<path d="M674 175 L766 175" fill="none" stroke="#597781" stroke-width="2.5" marker-end="url(#arrow)"/><text x="720" y="165" text-anchor="middle" font-size="15">/api/*</text>
-<path d="M904 239 L904 309" fill="none" stroke="#597781" stroke-width="2.5" marker-end="url(#arrow)"/><text x="915" y="278" text-anchor="start" font-size="15">HTTPS</text>
-<path d="M770 377 L678 377" fill="none" stroke="#597781" stroke-width="2.5" marker-end="url(#arrow)"/><text x="724" y="367" text-anchor="middle" font-size="15">TLS</text>
-<path d="M310 377 L402 377" fill="none" stroke="#597781" stroke-width="2.5" marker-end="url(#arrow)"/><text x="356" y="367" text-anchor="middle" font-size="15">DDL</text>
-<g transform="translate(42 111)"><rect width="268" height="128" rx="12" fill="white" stroke="#c8dce2"/><rect x="17" y="16" width="37" height="5" rx="2" fill="#0a7063"/><text x="17" y="53" font-weight="bold" font-size="22" fill="#0a7063">Browser or CLI</text><text x="17" y="83" font-size="17">Dashboard and scan uploads</text><text x="17" y="107" font-size="17">JWT or scoped scanner key</text></g>
-<g transform="translate(406 111)"><rect width="268" height="128" rx="12" fill="white" stroke="#c8dce2"/><rect x="17" y="16" width="37" height="5" rx="2" fill="#14548a"/><text x="17" y="53" font-weight="bold" font-size="22" fill="#14548a">Cloudflare Pages</text><text x="17" y="83" font-size="17">Vue static assets</text><text x="17" y="107" font-size="17">Public HTTPS endpoint</text></g>
-<g transform="translate(770 111)"><rect width="268" height="128" rx="12" fill="white" stroke="#c8dce2"/><rect x="17" y="16" width="37" height="5" rx="2" fill="#14548a"/><text x="17" y="53" font-weight="bold" font-size="22" fill="#14548a">Pages Function</text><text x="17" y="83" font-size="17">API and health paths</text><text x="17" y="107" font-size="17">Injects origin token</text></g>
-<g transform="translate(42 313)"><rect width="268" height="128" rx="12" fill="white" stroke="#c8dce2"/><rect x="17" y="16" width="37" height="5" rx="2" fill="#794601"/><text x="17" y="53" font-weight="bold" font-size="22" fill="#794601">GitHub Actions</text><text x="17" y="83" font-size="17">Reviewed main revision</text><text x="17" y="107" font-size="17">Liquibase migration role</text></g>
-<g transform="translate(406 313)"><rect width="268" height="128" rx="12" fill="white" stroke="#c8dce2"/><rect x="17" y="16" width="37" height="5" rx="2" fill="#794601"/><text x="17" y="53" font-weight="bold" font-size="22" fill="#794601">Neon PostgreSQL</text><text x="17" y="83" font-size="17">Dedicated database</text><text x="17" y="107" font-size="17">Separate runtime role</text></g>
-<g transform="translate(770 313)"><rect width="268" height="128" rx="12" fill="white" stroke="#c8dce2"/><rect x="17" y="16" width="37" height="5" rx="2" fill="#0a7063"/><text x="17" y="53" font-weight="bold" font-size="22" fill="#0a7063">Render</text><text x="17" y="83" font-size="17">Rust API and job workers</text><text x="17" y="107" font-size="17">Managed TLS ingress</text></g>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" role="img" aria-labelledby="title desc">
+<title id="title">Who can reach the database?</title><desc id="desc">Pages serves assets and proxies API traffic to Render. Render and a migration job connect directly to Neon.</desc>
+<defs><linearGradient id="sea" x2="1" y2="0.4"><stop stop-color="#0a2139"/><stop offset=".63" stop-color="#17365d"/><stop offset="1" stop-color="#383572"/></linearGradient><marker id="tip" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto"><path d="M0 1L7 4 0 7Z" fill="#405a78"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1160" height="640" rx="24" fill="#f3f7fc"/>
+<rect x="0" y="0" width="1160" height="116" rx="22" fill="url(#sea)"/>
+<rect x="0" y="88" width="1160" height="28" rx="0" fill="url(#sea)"/>
+<text x="36" y="39" font-size="18" font-weight="700" fill="#48efd1" text-anchor="start">ECOSCAN    /    MANAGED PILOT</text>
+<text x="35" y="87" font-size="36" font-weight="700" fill="white" text-anchor="start">Who can reach the database?</text>
+<path d="M967 80l16 -41" stroke="#48efd1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M992 80l16 -41" stroke="#77c8ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1017 80l16 -41" stroke="#c1a2ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1042 80l16 -41" stroke="#ffba52" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1067 80l16 -41" stroke="#ff87a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1092 80l16 -41" stroke="#b9ee62" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<rect x="32" y="151" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="32" y="147" width="332" height="146" rx="16" fill="#d7faf3"/>
+<rect x="48" y="162" width="50" height="50" rx="14" fill="#48efd1"/>
+<path d="M1 3H31V28H1ZM2 10H30M6 7h.5m4 0h.5M8 16h15M8 22h9" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(57 171)"/>
+<text x="112" y="196" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Browser + CLI</text>
+<text x="51" y="245" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Use the public origin</text>
+<text x="51" y="273" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Sign in or submit a scan</text>
+<rect x="414" y="151" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="414" y="147" width="332" height="146" rx="16" fill="#dcefff"/>
+<rect x="430" y="162" width="50" height="50" rx="14" fill="#77c8ff"/>
+<path d="M1 3H31V28H1ZM2 10H30M6 7h.5m4 0h.5M8 16h15M8 22h9" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(439 171)"/>
+<text x="494" y="196" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Cloudflare Pages</text>
+<text x="433" y="245" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Serve static assets</text>
+<text x="433" y="273" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Proxy API and health</text>
+<rect x="796" y="151" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="796" y="147" width="332" height="146" rx="16" fill="#eee5ff"/>
+<rect x="812" y="162" width="50" height="50" rx="14" fill="#c1a2ff"/>
+<path d="M1 3H31V14H1ZM1 19H31V30H1ZM7 8v1M7 24v1M20 8h5M20 24h5" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(821 171)"/>
+<text x="876" y="196" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Render API</text>
+<text x="815" y="245" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Verify origin credential</text>
+<text x="815" y="273" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Authorize the caller</text>
+<rect x="32" y="393" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="32" y="389" width="332" height="146" rx="16" fill="#fff0cd"/>
+<rect x="48" y="404" width="50" height="50" rx="14" fill="#ffba52"/>
+<path d="M9 8L1 16 9 24M23 8L31 16 23 24M19 3L13 29" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(57 413)"/>
+<text x="112" y="438" font-size="25" font-weight="700" fill="#112740" text-anchor="start">GitHub Actions</text>
+<text x="51" y="487" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Check reviewed main</text>
+<text x="51" y="515" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Build migration image</text>
+<rect x="414" y="393" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="414" y="389" width="332" height="146" rx="16" fill="#fff0cd"/>
+<rect x="430" y="404" width="50" height="50" rx="14" fill="#ffba52"/>
+<path d="M6 1H21L27 7V31H6ZM11 13H22M11 19H22M11 25H17" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(439 413)"/>
+<text x="494" y="438" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Liquibase + SQL</text>
+<text x="433" y="487" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Connect as owner</text>
+<text x="433" y="515" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Update schema and grants</text>
+<rect x="796" y="393" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="796" y="389" width="332" height="146" rx="16" fill="#ffe1eb"/>
+<rect x="812" y="404" width="50" height="50" rx="14" fill="#ff87a8"/>
+<path d="M2 7a14 5 0 1 0 28 0a14 5 0 1 0 -28 0V25a14 5 0 1 0 28 0V7M2 16a14 5 0 1 0 28 0" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(821 413)"/>
+<text x="876" y="438" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Neon PostgreSQL</text>
+<text x="815" y="487" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Direct database host</text>
+<text x="815" y="515" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Separate runtime role</text>
+<path d="M364 220H407" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M746 220H789" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M962 298V382" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<text x="978" y="348" font-size="19" font-weight="700" fill="#334b65" text-anchor="start">SQLx</text>
+<path d="M364 462H407" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M746 462H789" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<rect x="32" y="562" width="1096" height="54" rx="13" fill="#112740"/>
+<circle cx="58" cy="589" r="7" fill="#48efd1"/>
+<text x="80" y="596" font-size="21" font-weight="600" fill="white" text-anchor="start">HTTPS ends at Render ingress. The Rust listener receives internal HTTP. Database TLS is verified.</text>
+</g>
+</svg>

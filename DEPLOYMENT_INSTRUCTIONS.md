@@ -1,14 +1,27 @@
 # Deploy and operate EcoScan
 
-This guide targets one private GitHub repository, one Render Web Service, one Cloudflare Pages Direct Upload project and one dedicated Neon PostgreSQL database. Start with a pilot containing disposable or sanitized records. No provider accounts, secrets, DNS records or running services are created by these files. For Podman use [local setup](LOCAL_SETUP.md).
+The managed pilot uses GitHub Actions, Infisical, Cloudflare Pages Direct Upload, a Render Web Service and a dedicated Neon PostgreSQL database. The current repository is public. The private repository commands below are for a new installation. Use sanitized data for pilot testing. For Podman use [local setup](LOCAL_SETUP.md).
+
+**Operating the existing deployment?** Start with the [security review and certificate inventory](deploy/cloud/SECURITY.md), [Infisical settings and rotation](deploy/cloud/INFISICAL.md) and [release procedure](#8-release-a-reviewed-commit). Skip bootstrap steps and do not recreate the resources.
 
 ![Managed pilot showing public traffic and database roles](docs/images/cloud.svg)
+
+## Choose the right entry point
+
+| Starting state | Follow these sections | Stop and check |
+|---|---|---|
+| First pilot | 1–5, then run `migrate` as described in [section 8](#8-release-a-reviewed-commit) | The direct database has the full ledger through 010 and the runtime grants. |
+| Schema ready, no public site | 6–9 | The public version matches the reviewed SHA. A signed-in user can read the organization. |
+| Existing pilot | 8 and 10 | Record the current working release and restore point before starting. Recheck the public path afterwards. |
+| Scheduled care only | [Operations](operations/README.md) and section 10 | The partition horizon advances without a frontend or API release. |
+
+For local development use [Podman](LOCAL_SETUP.md). For a cluster with a private API Service use [Kubernetes](deploy/kubernetes/README.md). Keep the credentials, connection strings and certificate assumptions of each environment separate.
 
 ## 1. Decide what the free profile can support
 
 | Service | Pilot configuration | Limit or upgrade trigger |
 |---|---|---|
-| [GitHub Free](https://github.com/pricing) | Private repository, Linux Actions runners, Dependabot | Track private Actions minutes. Private environment protection varies by [plan](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments). A manual dispatch and SHA check do not provide independent approval. |
+| [GitHub Free](https://github.com/pricing) | Linux Actions runners and Dependabot | Track private Actions minutes. Private environment protection varies by [plan](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments). A manual dispatch and SHA check do not provide independent approval. |
 | [Render Free](https://render.com/docs/free) | Single Docker web service with an ephemeral filesystem | Sleeps after 15 minutes without incoming traffic. Wake-up can take about a minute. The workspace shares 750 free instance hours per month. Build, bandwidth and outbound traffic limits also apply. Workers stop while asleep. |
 | [Neon Free](https://neon.com/pricing) | Dedicated project, direct verified connections, up to five runtime sessions per instance | Check live plan quotas. The published allowance at review was 100 CU-hours per project per month, 1 GB storage and 5 GB egress. Polling can keep compute awake. |
 | [Cloudflare Pages](https://developers.cloudflare.com/pages/platform/limits/) | Static Vue build with a free pages.dev hostname and a small [Pages Function](https://developers.cloudflare.com/pages/functions/advanced-mode/) | [Functions share the Workers Free allowance](https://developers.cloudflare.com/pages/functions/pricing/) of 100,000 requests a day. Static assets bypass the function. |
@@ -24,6 +37,7 @@ Copy this guide to an ignored file with `cp DEPLOYMENT_INSTRUCTIONS.md operation
 
 | Account or resource | Login or username | Team and resource ID | Vault reference | Backup owner and MFA recovery contact | Review date |
 |---|---|---|---|---|---|
+| Infisical organization, runtime projects, app connections and OIDC owners | — | — | — | — | — |
 | GitHub owner and repository | — | — | — | — | — |
 | Render workspace, service and deploy identity | — | — | — | — | — |
 | Neon owner, project, region and branch | — | — | — | — | — |
@@ -100,8 +114,8 @@ Store the following secrets in Infisical. Put the migration password in `ecoscan
 | Secret | Owner and use |
 |---|---|
 | `NEON_MIGRATION_PASSWORD` | Only the migration role password for the database step |
-| `RENDER_API_KEY` | Dedicated deployment identity with the smallest available workspace access. The workflow uses [Render's deploy API](https://api-docs.render.com/reference/create-deploy). |
-| `CLOUDFLARE_API_TOKEN` | [Pages Edit token](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) restricted to the intended account. No DNS or global API key required. |
+| `RENDER_API_KEY` | Use a dedicated key with Services Read and Deploys Run for this workspace. The workflow uses [Render's deploy API](https://api-docs.render.com/reference/create-deploy). |
+| `CLOUDFLARE_API_TOKEN` | [Account Settings Read and Cloudflare Pages Edit token](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) restricted to the intended account. No DNS or global API key required. |
 | `ECOSCAN_ORIGIN_TOKEN` | Unique random 32-byte value encoded as 64 hex characters. The same secret goes to Render and the Pages production binding. GitHub uses it for the private readiness probe. |
 
 Generate secrets privately in a password manager. Keep JWT signing material and the runtime password out of GitHub. Use different values for every environment. When adding another environment, create separate resources and secret scopes and update the workflow to select an approved environment. This workflow targets one pilot.
@@ -116,7 +130,7 @@ Generate secrets privately in a password manager. Keep JWT signing material and 
 
 ## 7. Prepare Render
 
-Import the [Blueprint](ecoscan-api/deploy/render/render.yaml) from the private repository, setting the Blueprint path to `ecoscan-api/deploy/render/render.yaml`. Give the GitHub integration access only to this repository. Review the service name and region. If Blueprint creation is unavailable, create a Docker Web Service using the same [Blueprint settings](https://render.com/docs/blueprint-spec), root directory `ecoscan-api`, Dockerfile `./Dockerfile`, context `.`, branch main and auto-deploy off. Disable automatic Blueprint sync if it could apply infrastructure changes outside review. Initial creation can deploy immediately, which is why migration comes first.
+Import the [Blueprint](ecoscan-api/deploy/render/render.yaml) from the intended repository, setting the Blueprint path to `ecoscan-api/deploy/render/render.yaml`. Give the GitHub integration access only to this repository. Review the service name and region. If Blueprint creation is unavailable, create a Docker Web Service using the same [Blueprint settings](https://render.com/docs/blueprint-spec), root directory `ecoscan-api`, Dockerfile `./Dockerfile`, context `.`, branch main and auto-deploy off. Disable automatic Blueprint sync if it could apply infrastructure changes outside review. Initial creation can deploy immediately, which is why migration comes first.
 
 | Render input | Value |
 |---|---|
@@ -129,13 +143,13 @@ Import the [Blueprint](ecoscan-api/deploy/render/render.yaml) from the private r
 
 Copy all other settings from the Blueprint if creating manually. Keep `APP_ENV=production`, `AUTH_MODE=enforced`, the default `ecoscan_refresh` cookie name, Secure cookies, SameSite Lax and verified database TLS. Never set a global `ECOSCAN_INGEST_API_KEY`, demo seed, local certificate paths or startup migrations. The explicit `RENDER_MANAGED_INGRESS` profile requires Render's [built-in marker](https://render.com/docs/environment-variables), disables the application TLS listener and serves HTTP only behind the provider ingress. Node and nginx are absent from this API image.
 
-Use `/healthz` for Render liveness. The workflow checks database readiness separately. Save the actual service ID, URL and API key in GitHub. Check the service's branch and that automatic deploys remain disabled.
+Use `/healthz` for Render liveness. The workflow checks database readiness separately. Save only the service ID and URL as GitHub variables. Store the deployment API key in Infisical under `ecoscan-deployment` → Production. Configure [runtime sync](deploy/cloud/INFISICAL.md#exact-sync-settings) separately. Check the service's branch and that automatic deploys remain disabled.
 
 ## 8. Release a reviewed commit
 
 ![Release stages](docs/images/release.svg)
 
-In Actions → Deploy pilot → Run workflow choose main, select the operation and paste the complete 40- or 64-character SHA at the tip of main. Review the revision and recovery point before dispatch. A stale SHA is rejected. The workflow serializes operations. Avoid queuing multiple pending releases.
+In Actions → Deploy pilot → Run workflow choose main, select the operation and paste the complete 40- or 64-character SHA at the tip of main. Review the revision and recovery point before dispatch. A stale SHA is rejected. The workflow serializes operations. Avoid queuing multiple pending releases. Run `verify` before updating a live pilot. Capture the last good revision and restore point before `release`, then repeat the [transport and browser checks](deploy/cloud/SECURITY.md#repeat-the-checks).
 
 | Operation | Effect |
 |---|---|
@@ -146,6 +160,18 @@ In Actions → Deploy pilot → Run workflow choose main, select the operation a
 | `partitions` | Run the owner-only partition function for six months ahead. No application deploy or data deletion. |
 
 The [shared checks](.github/workflows/ci.yml) include Rust format, Clippy, locked tests, OpenAPI parity, dashboard build, offline Pages routing tests, unit tests, consumer contracts and npm audit. They do not replace browser, live API, migration compatibility, workload or recovery testing. Run those against disposable environments before trusting the system with real data. Never invoke local installers on a hosted database.
+
+### Diagnose the verification step
+
+The [public verification script](deploy/cloud/verify-pages.mjs) makes three successive reads without following redirects. Work from the first failed check. A homepage that renders successfully tests only static asset delivery.
+
+| Read on the canonical public origin | Expected result | If it fails |
+|---|---|---|
+| `/version.json` | `commit` equals the reviewed Git SHA | Check the Pages project, production branch and deployment status before changing Render. |
+| `/readyz` | JSON `status` is `ready` | Inspect the Pages binding, exact public and API origins, Render readiness and database grants. A cold service can delay the response. |
+| `/api/v1/openapi.json` | `paths` contains `/api/v1/scans` | Inspect invocation routes and the deployed API revision. HTML here usually means the frontend handled the request. |
+
+These checks cover routing and basic readiness. Complete the signed-in and scan checks below before inviting pilot users. If Pages fails after Render succeeds, the database and API may already have advanced. Follow the recovery sequence in section 10.
 
 ## 9. Provision the first identity and scanner
 
@@ -182,6 +208,6 @@ Replace the organization, profile and traffic with real values. Check one durabl
 
 **Release recovery.** If migration fails, stop and inspect the changelog and lock owner. Never clear a live lock. If Render fails, Pages remains unchanged. If the new API went live but readiness failed, review the runtime grants, schema version and connection settings immediately. The previously deployed UI can still reach that new API. Correct the issue or select the prior compatible Render deployment. If the UI fails after publication, use [Pages rollback](https://developers.cloudflare.com/pages/configuration/rollbacks/) and verify the previous release. Application rollback does not revert database changes. Prefer a reviewed corrective migration. For data loss, stop writes, restore separately, reconcile changes and update the runtime and migration destinations together. Reconcile Git with the recovered state before the next release.
 
-**Rotation.** For JWT rotation move the previous key to `JWT_PREVIOUS_SECRET`, deploy a new signing key, then retire the old one after the access-token overlap. Revoke affected sessions after compromise. Rotate the origin token in Render, Pages and GitHub together during a maintenance window. Redeploy the function and verify routing. For migration credentials update Neon and GitHub. For runtime credentials update Neon and Render and reconnect. Rotate each provider token separately and remove the old token after confirming recovery access.
+**Rotation.** Follow the [Infisical rotation and recovery procedure](deploy/cloud/INFISICAL.md#rotation-and-recovery). Coordinate the three copies of the origin token. Check the sync status and the running release separately. Keep credentials out of repository variables and source control.
 
 **Capacity decision.** At 10,000 repositories and one to ten scans each day, plan for 10,000–100,000 scans per day, approximately 0.12–1.16 per second on average. A synchronized ten-minute window at the upper volume is about 167 scans per second. With one request per scan, the high scenario alone consumes the Functions free daily allowance. Batch only within API size and count limits. At 10 KiB per stored scan, 100,000 scans already approach 1 GiB a day before indexes, findings and backups. Measure real storage, queue lag and p95 latency. Use always-on API capacity, private or restricted connectivity where supported, tested backups, monitored workers, separate staging and production, independently approved deployments, a larger database and an edge plan sized to measured demand before expanding. No service-level or production capacity claim follows from this setup.
