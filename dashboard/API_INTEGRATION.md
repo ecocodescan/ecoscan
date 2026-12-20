@@ -32,3 +32,32 @@ The API compares compatible scans of the same repository to estimate savings. A 
 Scan history uses `nextCursor`. Fleet collections use `nextAfter`. The findings API accepts repository, severity, status, assignee and text filters. A review sends the revision read from the list. A conflict requires reopening the latest record.
 
 Remote writes use the authenticated client and invalidate affected query keys. Only session refresh can trigger an automatic replay. Reports and review history never include API-key secrets. The operational contract contains 60 operations including account management and recovery. Regenerate and compare the files before releasing.
+
+## Follow a paged request
+
+![The client derives each request from the session, operation and arguments.](../docs/images/queries.svg)
+
+For example, `GET /api/v1/findings?repo=acme%2Fpayments&status=active&limit=25` uses the live user session. If the response returns `nextAfter: 72`, retain all filters and append `after=72`. Stop at a null continuation. Changing repository starts a new list. Never derive the next position by adding the page size to an ID.
+
+| Resource | Request position | How the client advances |
+|---|---|---|
+| Sorted directory | `offset` and `limit` | For page 3 at size 25 request offset 50. |
+| Scan history | `cursor` | Copy `nextCursor` verbatim and keep the original filters. |
+| Finding reviews and scan occurrences | `after` | Copy `nextAfter`. A repeated position means the traversal is incomplete. |
+
+The [pagination helper](src/features/pages.ts) retains previous positions. The [HTTP client](src/api/client.ts) can refresh once on an eligible 401. A 403 requires different permissions. A 409 during review means the client must read the latest revision. On timeout during a write, confirm what the server persisted before repeating it.
+
+## Change the contract
+
+Run from `dashboard/` after editing the provider. The export and generation commands update checked-in files. Review their diffs alongside any TypeScript projection changes.
+
+```sh
+../ecoscan-api/scripts/export-oas.sh
+cmp ../ecoscan-api/openapi/ecoscan-api.yaml openapi/ecoscan-api.draft.yaml
+npm run generate:api
+npm run test:operations
+npm run typecheck
+npm run test:pact
+```
+
+Extend a [consumer interaction](tests/pact/ecoscan-api.pact.spec.ts) for each changed request and a provider test for the response. Run [live verification](../tests/README.md) separately to cover real persistence, cookies and authorization.

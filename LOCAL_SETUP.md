@@ -2,14 +2,43 @@
 
 ![Local services and integration paths](docs/images/local.svg)
 
-Use a disposable worktree with no production variables exported. Run commands from the directory containing this file. **Each root start, including `e2e`, resets the local database.** The standalone API and database installers also reset their databases. Stop one profile before starting another. The root and standalone profiles can share ports, certificates and container names.
+Use a disposable worktree with no production variables exported. Run commands from the directory containing this file. **Each root start, including `e2e`, resets the local database.** The standalone API and database installers reset their own databases on both startup and shutdown. Stop one profile before starting another. The root and standalone profiles can share ports, certificates and container names.
+
+## Choose a path before starting
+
+| What you want to learn | First command from the root | Evidence of success |
+|---|---|---|
+| Which rules fire | [Build the native CLI](#native-cli-without-a-server) | A JSON preview without a server |
+| How to navigate | `VITE_MOCK_PROFILE=demo ./dashboard/install.sh up` | Mock badge, 25 teams and 50 repositories |
+| Whether migrations work | `./ecoscan-liquibase/install.sh up` | Successful one-shot job and a running database |
+| Whether Rust can use the schema | `./ecoscan-api/install.sh up` | `/readyz` returns `ready` |
+| Whether upload and persistence work | `./install.sh e2e` | One team, one repository and one scan |
+
+Only the last path runs all services together. The root `cli` subcommand talks to a running integrated stack. It does not start the stack.
 
 ## Prepare a workstation
 
 1. Install Git, Bash, curl, OpenSSL, Podman and a Compose provider. On macOS or Windows initialize a Podman machine once with `podman machine init` if one does not exist, then `podman machine start`. On Windows run the scripts from WSL with access to Podman. Linux can use native rootless Podman.
 2. Check `podman info` and `podman compose version`. Allow registry access for cold builds. Keep loopback ports 5432, 8080, 8443 and 8444 available. Use a current browser with TLS 1.3 and X25519MLKEM768.
-3. For native builds install stable Rust with Cargo, a C/C++ compiler, CMake, Make and Perl. Install Node 26 and npm for development checks. The app containers supply their own runtimes.
+3. For native builds install stable Rust (the [CLI manifest](ecoscan-cli/Cargo.toml) requires at least 1.94) with Cargo, a C/C++ compiler, CMake, Make and Perl. Install Node 26 and npm for development checks. The app containers supply their own runtimes.
 4. Run `./install.sh prepare` to create missing local secrets and TLS material. If needed trust only the public `.ecoscan-certs/ca/ecoscan-root-ca.crt` on the disposable device and remove that trust after use. Keep signing keys, browser traces and `.env` private. The Compose files pin database verification to `verify-full`. Do not disable certificate verification.
+
+Check the tools for the path you chose. The root installer resolves the native scanner even for an empty startup.
+
+```sh
+git --version
+cargo --version
+openssl version
+podman info
+podman compose version
+```
+
+| Host port | Expected listener | How to check |
+|---|---|---|
+| 8080 | Web redirect | Use the HTTPS URL directly for the actual session. |
+| 8443 | nginx | Load the dashboard and inspect the mock badge or live sign-in form. |
+| 8444 | Rust API | Open [liveness](https://localhost:8444/healthz), then [readiness](https://localhost:8444/readyz). Only the second checks the database. |
+| 5432 | PostgreSQL | Check the database container's health and migration output. The browser never connects here. |
 
 ## Individual services
 
@@ -77,6 +106,27 @@ EXAMPLES=20 bash tests/live.sh
 The [verification guide](tests/README.md) lists Rust HTTP, OpenAPI, Pact, Schemathesis, Playwright and load commands. Run load exercises only against a dedicated disposable installation.
 
 5. Run `./install.sh down` to stop. Use `./install.sh down -v` for immediate volume removal. The next start always resets data.
+
+## Read the smoke test like a trace
+
+```sh
+./install.sh logs e2e
+./install.sh logs cli
+./install.sh logs api
+```
+
+- **Before the upload**, the installer checks that PostgreSQL SSL is on and the team and repository counts are `0,0`. An error here precedes the scanner. Check setup, database and Liquibase logs in that order.
+- **During the upload**, the [wrapper](install.sh) chooses `gcp-europe-west2`, defaults to `Platform Engineering` and requires server acknowledgement. It disables local history. The server still keeps the receipt.
+- **After the upload**, expect `1,1,1` for teams, repositories and scans. The bundled fixture normally has `component:ecoscan-cli/tests/fixtures` scope in this Git checkout. An unscanned default branch is therefore possible. The smoke check counts persisted rows. It does not assert promotion or a passing quality gate.
+
+To see a promoted scan locally, use a complete checkout you are authorized to analyze. Inspect a preview first. Run the second command only when the preview identifies the intended repository and the current branch is its default. Substitute the actual branch name for `main`. A previous registration already determines the default for an existing repository.
+
+```sh
+ecoscan-cli/target/release/ecoscan scan . --metadata-preview
+ECOSCAN_DEFAULT_BRANCH=main ./install.sh cli . --requests 500000
+```
+
+Select the new receipt in **Scans → history**. Look for **Promoted**, then check the repository and finally Overview. If **History only** appears, use the [promotion walkthrough](ARCHITECTURE.md#which-scan-changes-the-score). Two scans on one UTC day do not create two trend dates.
 
 ## Recovery
 

@@ -1,14 +1,22 @@
-# EcoScan Architecture & Computation Reference (`v0.0.1`)
+# EcoScan CLI architecture and computations
 
-The scanner runs on the developer machine or an authorized CI runner. It sends the approved metadata envelope to the API. Database roles and cloud deployment tokens never belong in scanner configuration.
+The scanner runs on the developer machine or CI runner. File analysis, scoring and report generation can finish entirely on that machine. The API receives a separate metadata envelope when publication is configured. Keep deployment and database credentials out of scanner configuration.
 
-![Local Podman integration](../docs/images/local.svg)
+![The scanner discovers files, chooses detectors, evaluates policy and optionally sends a separate scan envelope.](../docs/images/scanner.svg)
 
-[Local runbook](../LOCAL_SETUP.md) · [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
+[CLI guide](README.md) · [Rulebook](RULEBOOK.md) · [API ingestion](../ecoscan-api/ARCHITECTURE.md) · [Shared data flow](../ARCHITECTURE.md)
 
-**EcoScan** (`ecoscan`, `ecoCode Rules Engine v0.0.1`) is a single-binary Rust static sustainability analyzer, deterministic auto-fixer, IDE LSP server, CI/CD Quality Gate & SLO enforcer, SBOM/bundle auditor, telemetry correlator, historical trend tracker, multi-tenant dashboard exporter, and carbon/energy estimator spanning **23 languages & infrastructure targets**, **334 catalog entries spanning seven reference families and EcoScan originals**, **cross-file N+1 & dead-code/asset pruning**, **incremental SHA-256 scan caching**, **custom user rules**, **SQLite v7 analytics + telemetry persistence**, and **interactive HTML SVG trend / PR Markdown / SARIF / JSON / terminal reporting**.
+## Follow one change
 
----
+Imagine a developer stages a fix to a timer in a Vue component, then makes another edit without staging it. A staged scan reads the index. A full scan sees the later edit in the working tree. The two reports can legitimately disagree.
+
+| Decision | Implementation | Why it matters |
+|---|---|---|
+| Which bytes? | [Scanner](src/scanner.rs) and [component selection](src/components.rs) | Git selection and full traversal answer different questions. Only the full traversal can be published. |
+| Which location? | [Vue analyzer](src/engine/vue.rs) | Embedded blocks retain locations in the original file so a reviewer can find the line. |
+| Which checks? | [Registry](src/registry.rs) and [scope identity](src/scope.rs) | Filtering to `ES-VUE-04` is useful for debugging. It narrows what an absence of findings can establish. |
+| Which comparison? | [Storage](src/storage.rs) | A portable baseline with a different scope digest cannot establish a like-for-like regression. |
+| Which data leaves the machine? | [API client](src/api_client.rs) and [delivery queue](src/outbox.rs) | Path redaction changes display labels. Fingerprints can still connect occurrences across scans. |
 
 ## Scan delivery contract
 
@@ -26,6 +34,8 @@ The original checks comprise ten allocation heuristics and 78 additional rules w
 6. `outbox.rs` stores an opt-in queue independently of history. Each row holds the destination digest, ID, original request bytes, integrity digest and queue time. Retries use TLS 1.3, fresh credentials, bounded exponential delays and jitter. The queue is local plaintext. The digest catches corruption and provides no protection against a malicious writer. Successful replay removes the row. The API deduplicates an acknowledged request if a client crashes before deletion. Replay is manual. New envelopes use the recorded history timestamp or UTC publication time and retain it on replay. Optional fields allow pre-upgrade queue entries to decode unchanged.
 
 ## 1. High-Level System Architecture
+
+The upper half below follows local analysis. The branches after scoring identify independent outputs. A preview stops before networking and a Git selection remains local. The optional SQLite history viewer and the shared [Vue dashboard](../dashboard/README.md) read different stores.
 
 ```mermaid
 flowchart LR
@@ -377,7 +387,7 @@ erDiagram
 
 ## 5. Distribution, Developer Experience & Enterprise CI/CD Gates
 
-- **Binary-First Cross-Platform Install ([`install.sh`](install.sh) + [`../.github/workflows/cli-release.yml`](../.github/workflows/cli-release.yml) + [`.github/workflows/ci.yml`](.github/workflows/ci.yml) + [`LICENSE`](LICENSE)):** Downloads target-specific archives with SHA-256 checksums (`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`) directly when available (emitting an explicit warning if no checksum tool exists); falls back cleanly to local or cloned Cargo source build when needed. Multi-OS CI runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test` automatically on PRs.
+- The [CLI installer](install.sh) checks release archives against SHA-256 sidecars. Missing or unverifiable checksums stop a downloaded install. The [release workflow](../.github/workflows/cli-release.yml) targets macOS ARM64 and Intel, Linux x86_64 musl and ARM64 GNU, and Windows x86_64. The [root workflow](../.github/workflows/ci.yml) checks pull requests on Linux. Nested CLI workflows are standalone examples. See the [license](LICENSE) for distribution terms.
 - **IDE Integration (`ecoscan lsp`), Auto-Fix (`ecoscan fix`), Local Dashboard (`ecoscan serve`), OTLP Push (`--otlp`), & Shell Completions (`ecoscan completions`):** Stdio JSON-RPC 2.0 server respects ancestor `.ecoscan.toml` ignores and provides Quick Fixes + `source.fixAll.ecoscan` backed by `crate::fixer`. Teams can browse multi-repo fleet trends via `ecoscan serve` (`127.0.0.1:8787`), push live OpenTelemetry OTLP/HTTP JSON metrics (`ecoscan.eco_score`, `ecoscan.sqale.debt_ratio`, `ecoscan.issues.count`, `ecoscan.remediation.effort`, `ecoscan.quality_gate.passed`, `ecoscan.energy.*`, `ecoscan.carbon.*`) via `--otlp` or `export -f otlp --otlp`, calibrate predictions with `correlate --calibrate`, and emit native completions via `clap_complete`.
 - **Turnkey CI/CD & Pre-Commit ([`action.yml`](action.yml), [`.github/workflows/ecoscan-pr.yml`](.github/workflows/ecoscan-pr.yml), [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)):** Supports git-diff PR scanning (`--staged`, `--changed`, `--since <REF>`), enterprise Quality Gates & SLOs (`--max-critical`, `--max-high`, `--max-medium`, `--max-low`, `--max-total`, `--max-per-rule`, `--max-rule ID=N`, `--min-score`, `--max-sci`, `--fail-on-regression`, `--baseline`), sticky Markdown PR comments, SARIF Code Scanning upload, and HTML reports with inline SVG score trend charts.
 - **Self-Scan Gate (`self_scan_src_has_zero_issues` in [`tests/integration_tests.rs`](tests/integration_tests.rs)):** Runs `ecoscan` against its own `src/` directory on every `cargo test` run and enforces `0` sustainability findings alongside `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`.
@@ -391,6 +401,18 @@ The synchronous endpoint remains the native uploader default. The optional serve
 The native client verifies the public Pages hostname using its normal public roots. No service credential for the Pages-to-Render connection is embedded in the scanner. The client can validate only its own TLS hop. Provider termination and database verification are documented in the [workspace architecture](../ARCHITECTURE.md).
 
 ## Comparable runs
+
+![A feature branch, component and older observation preserve history without replacing the latest eligible repository score.](../docs/images/promotion.svg)
+
+| Identifier | Changes when | Use |
+|---|---|---|
+| `ecoscanVersion` | The installed release changes | Identify the binary that created the report. |
+| `rulesetVersion` | Inputs to the scope digest change | Check comparability across rule selections. |
+| `rulePackVersion` | The publisher chooses a different manifest version | Check the organization's expected selection and IDs. |
+| `scanId` | A new submission is created | Preserve it on an identical retry. |
+| `methodologyVersion` | The model version changes | Separate carbon calculation series. |
+
+The SQLite history fingerprint described above is local. The upload client builds its own SHA-256 identifier. Use the published fingerprint when matching API occurrences and keep the local identifier with its SQLite database.
 
 [Scope selection](src/scope.rs) canonicalizes the scan root against Git. Redaction hashes the component label. Outside a Git checkout, a directory is treated as its own root. SQLite deltas and new baselines use the rule and path digest. Changed-file gates can compare additions with a matching full baseline when generated paths are excluded. Partial scans never replace a full snapshot. Missing or oversized files prevent repository promotion. Legacy baselines without a digest remain readable.
 

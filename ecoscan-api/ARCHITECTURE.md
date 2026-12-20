@@ -2,7 +2,7 @@
 
 The release unit includes the schema, API and UI contract. Keep ingestion credentials distinct from deployment credentials. Readiness checks current schema fields and representative runtime grants through migration 010 without reading tenant records. It does not replace a live scan and session exercise.
 
-![Proposed release sequence](../docs/images/release.svg)
+![Direct submissions and queued jobs share a scan transaction. Rollups refresh after commit.](../docs/images/delivery.svg)
 
 [Local runbook](../LOCAL_SETUP.md) · [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
 
@@ -17,6 +17,18 @@ The release unit includes the schema, API and UI contract. Keep ingestion creden
 | Composition, shutdown and aggregation loop | `src/main.rs` |
 
 For the native HTTPS listener, Rustls with AWS-LC restricts key exchange to X25519MLKEM768 and protocol to TLS 1.3. Clients verify the CA and service hostname. Keep both the configured database and optional read endpoint on trusted networks. Use `APP_ENV=production`, `HTTPS_ENABLED=true`, `TLS_AUTO_GENERATE=false`, `TLS_STRICT_PQC=true`, `COOKIE_SECURE=true`, `DB_SSL_MODE=verify-full`, and `AUTH_MODE=enforced`. Supply an independently generated JWT secret and scope issuer, audience, allowed origins and database roles to the deployment.
+
+## Inside a scan request
+
+| Stage | Code to read | Invariant |
+|---|---|---|
+| Route and admission | [Router](src/api/router.rs), [admission](src/api/admission.rs) | Limit the work admitted by this process and reject an invalid managed-origin credential before reaching ordinary handlers. |
+| Request decoding | [Extractors](src/api/extractors.rs), [scan handlers](src/api/handlers/scans.rs) | Parse the authenticated caller separately from organization and repository fields in the body. |
+| Application validation | [Scan service](src/application/scan_service.rs), [domain validation](src/domain/validation.rs) | Validate the tenant and request before spending a synchronous ingest permit. For a batch, check every organization. |
+| Persistence | [PostgreSQL repository](src/infrastructure/postgres_repo.rs) | Compare the typed request digest, serialize repository changes and commit evidence and eligible state atomically. |
+| Queued alternative | [Job implementation](src/infrastructure/jobs.rs) | A persisted owner is required. The worker checks current authorization again before writing the scan. |
+
+For a concrete rollback case, imagine a batch with two scans. The first is new. The second reuses an existing ID with changed content. A conflict must leave the first absent and the previously committed receipt untouched. The [live HTTP suite](tests/live_http.rs) exercises this boundary. Two independent HTTP requests have no such shared transaction.
 
 ## Identity provisioning
 
@@ -55,6 +67,10 @@ The API serializes writes per organization and repository. A new repository uses
 
 The latest eligible repository-wide observation on the default branch drives repository facts, the UTC daily snapshot and the review queue. Earlier uploads remain in history and compare to their own preceding observation. Stored comparisons are snapshots taken at receipt and are not rewritten on backfill. A first scan treats every finding as new. The diff counts duplicate occurrences by fingerprint. Review state groups identical occurrences and records detection, resolution, reopening and user edits. Fallback identities hash the rule, path, line and column. Old fallback IDs may appear as replacements after upgrade.
 
+![A later arrival can describe an earlier observation. Component and feature scans also preserve the current repository score.](../docs/images/promotion.svg)
+
+A comparison is scoped more narrowly than promotion. The [history index](../ecoscan-liquibase/db/changelog/changes/010-account-recovery-and-scope.sql) supports a lookup by tenant, repository, branch, scope, digest and descending observation order. The query also checks methodology. A first receipt with a new digest can become current while having no comparable predecessor.
+
 ## Authorization and operations
 
 - Local access tokens use HS256 with a key identifier. For rotation deploy the next secret as the secondary verifier on every replica before switching the active secret. During cutover retain the former value in `JWT_PREVIOUS_SECRET` for the access-token lifetime plus skew, then remove it. Legacy tokens without an identifier are checked during the overlap.
@@ -68,6 +84,17 @@ The latest eligible repository-wide observation on the default branch drives rep
 A persisted user or database key can enqueue a single scan. Supply scanId to deduplicate by organization and submitting identity. A changed body conflicts. Workers select queued jobs with row locks and SKIP LOCKED, recheck permissions and use a savepoint for scan persistence. The receipt, job completion and removal of the raw job payload commit together. Crashes roll back the claim. Database failures retry after five seconds for up to three attempts. Terminal failures retain an error code. The job endpoint reports attempts and result. Monitor `ecoscan_scan_jobs_pending`, `ecoscan_scan_jobs_failed`, `ecoscan_http_duration_seconds` and the rollup series. Investigate failed jobs before submitting corrected data with a fresh ID.
 
 Each replica also consumes a transactional rollup queue. A per-organization lock permits concurrent work across tenants and serializes refresh within one organization. Both loops finish their current transaction on shutdown. Enqueueing has no external broker dependency. Set storage alerts for backlog growth and apply quotas before the database fills.
+
+### Which operation should you retry?
+
+| Storage | Identity | What completion means |
+|---|---|---|
+| CLI outbox | Destination and original request ID | A server acknowledgement allows local removal. |
+| `scan_jobs` | Organization, owner and scan ID | Terminal status carries a receipt or error code and drops the raw payload. |
+| `scan_idempotency` | Organization and effective request key | A matching digest can return the earlier receipt. A different digest conflicts. |
+| `rollup_jobs` | Pending change for the organization and team | Summary refresh and removal share a transaction. |
+
+A worker taking a row lock then losing the database connection leaves the claim uncommitted. A handled transient failure instead increments attempts and advances `available_at`. A policy mismatch is terminal. Inspect the job's result before deciding whether a new submission is necessary.
 
 ## Dashboard read models
 

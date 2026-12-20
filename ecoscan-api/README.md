@@ -1,12 +1,10 @@
 # EcoScan API
 
-Ship the API only after a compatible Liquibase update. Confirm readiness before publishing the matching UI. The local installer is exclusively for disposable data.
+The Rust API accepts scanner metadata, manages sessions and serves repository history, reviews and sustainability reports. Axum and Tokio handle HTTP, SQLx connects to PostgreSQL, and Liquibase installs the schema before rollout.
 
-![Proposed release sequence](../docs/images/release.svg)
+![A synchronous upload waits for the transaction. A queued upload gets a job ID. Both paths can finish before summaries refresh.](../docs/images/delivery.svg)
 
-[Local runbook](../LOCAL_SETUP.md) · [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
-
-This Rust service exposes authenticated scan ingestion, identity and sustainability reports through Axum and Tokio. SQLx accesses PostgreSQL 19. Liquibase owns all schema changes.
+[Architecture](ARCHITECTURE.md) · [OpenAPI](openapi/ecoscan-api.yaml) · [Local runbook](../LOCAL_SETUP.md) · [Deployment](../DEPLOYMENT_INSTRUCTIONS.md)
 
 ## Local use
 
@@ -23,6 +21,24 @@ Run `./install.sh up` from this directory with Bash, Podman, Compose and OpenSSL
 Local identity bootstrap is limited to the default organization. The first user becomes `org_admin` and subsequent users default to `developer`. The submitted role label cannot grant privileges. The managed flow requires a one-use invitation. See [provisioning](ARCHITECTURE.md).
 
 Send a Bearer access JWT for user operations. Send `X-EcoScan-Api-Key` on ingestion only. The local convenience value comes from `ECOSCAN_INGEST_API_KEY`. Supplying it disables production startup. Use management endpoints to issue scoped keys in production. Only explicit HTTPS origins in `CORS_ALLOWED_ORIGINS` can use credentialed browser requests.
+
+## Follow a submission
+
+Use the [integrated smoke test](../LOCAL_SETUP.md#read-the-smoke-test-like-a-trace) for an example that also has a dashboard. For a client integration, use the following sequence. Paths in this example include the API prefix.
+
+1. Read `GET /healthz` for process liveness, then `GET /readyz` for database readiness. A healthy process can still have a schema or permission problem.
+2. Generate the body with [CLI preview](../ecoscan-cli/README.md#first-scan-from-source). Inspect `organization`, `repository`, `gitBranch`, `scanScope` and model inputs. Use a scoped ingestion credential for the write and a user session for reads.
+3. Send `POST /api/v1/scans` with JSON and a stable `Idempotency-Key`. Save the returned `scanUuid`. For `POST /api/v1/scan-jobs` save `jobId` instead and check the job's `result` after completion. Queuing requires a persisted identity. The local environment key has no database owner.
+4. Read `GET /api/v1/scans/{scanUuid}`, then its `/findings`, `/comparison` and `/sci` subresources. A receipt marked `promoted: false` is still valid evidence. Check the [promotion timeline](../ARCHITECTURE.md#which-scan-changes-the-score) before debugging rollups.
+
+| Response | Next step |
+|---|---|
+| 201 Created | Save the committed receipt. Allow aggregate reads to catch up. |
+| 202 Accepted | Read the job as its submitting user or an administrator. Check attempts and the terminal result. |
+| 401 or 403 | Verify the session or publisher, organization and scope. A machine key cannot perform dashboard reads. |
+| 409 Conflict | Check for a changed body under the same ID, a stale review revision or a required pack mismatch. Resolve the specific conflict first. |
+| 422 Unprocessable Entity | Inspect the validation error and compare the field with OpenAPI. A corrected submission needs its own identity if the earlier one was stored. |
+| 429 or 503 | Respect `Retry-After` when present. For an identical retry retain the original ID and payload. |
 
 ## Build and test
 
@@ -65,8 +81,8 @@ The [generated specification](openapi/ecoscan-api.yaml) covers 60 operations. Pa
 | Workflow | Endpoints and behavior |
 |---|---|
 | Submit scans | `POST /scans` returns a committed receipt. `POST /scans/batch` commits all entries together. `POST /scan-jobs` persists one job and returns 202. Poll `GET /scan-jobs/{jobId}` as the submitting user or an organization administrator. |
-| Review a scan | `GET /scans/{scanUuid}/findings`, `/comparison` and `/sci` return the full finding pages, branch delta and model inputs respectively. |
-| Check coverage | `GET /repositories/coverage`, `/health`, `/unscanned` and `/stale?days=7` use the default branch. `GET /repositories/branches?repo=org%2Fservice` lists branch heads. |
+| Review a scan | `GET /scans/{scanUuid}/findings`, `/scans/{scanUuid}/comparison` and `/scans/{scanUuid}/sci` return the full finding pages, branch delta and model inputs respectively. |
+| Check coverage | `GET /repositories/coverage`, `/repositories/health`, `/repositories/unscanned` and `/repositories/stale?days=7` use the default branch. `GET /repositories/branches?repo=org%2Fservice` lists branch heads. |
 | Triage findings | `GET /findings?repo=org%2Fservice`, `GET /findings/summary`, `GET /findings/{findingId}` and `GET /findings/{findingId}/history`. Use PATCH with the current revision to comment, assign or request an exception. |
 | Manage settings | GET and PUT `/policies`, `/targets` and `/rules`. The rules resource stores a version, sorted IDs and optional enforcement. With enforcement, inconsistent publications return 409 or fail in the queued worker. GET `/targets/progress` shows remaining annual budgets. |
 | Record measurements | POST `/measurements` with a unique sourceId. GET lists persisted samples. POST `/carbon/estimate` calculates one scenario and POST `/carbon/compare` compares two with a shared boundary. GET `/carbon/regions` currently returns the bundled GCP catalog and accepts If-None-Match. |
@@ -80,7 +96,7 @@ Example review payload for `PATCH /api/v1/findings/42`
 {"revision":3,"status":"in_progress","assignee":"Platform","comment":"Checking the cache policy"}
 ```
 
-Refresh the record on 409. The reviewer can clear an assignment with an empty string. Exceptions require a reason and a future RFC 3339 `expiresAt` within 365 days. After expiry the finding reads as open. A subsequent clean default-branch scan resolves it. Review status does not alter the scanner's evidence or remove findings from the gate.
+Refresh the record on 409. The reviewer can clear an assignment with an empty string. Exceptions require a reason and a future RFC 3339 `expiresAt` within 365 days. After expiry the finding reads as open. A subsequent promoted clean default-branch scan covering the rule can resolve it. Review status does not alter the scanner's evidence or remove findings from the gate.
 
 Example measured sample for an existing repository
 
@@ -88,12 +104,13 @@ Example measured sample for an existing repository
 {
   "sourceId":"8f3bb9dd-5194-443b-a19a-c19914ccf235",
   "repository":"org/service", "measuredAt":"2026-12-01T00:00:00Z",
+  "windowStart":"2026-11-30T23:00:00Z", "energySource":"meter A", "energyErrorKwh":0.1,
   "energyKwh":2, "gridGPerKwh":100, "embodiedG":20,
   "requests":2000, "boundary":"application compute", "intensitySource":"site meter and grid report"
 }
 ```
 
-The result is 110 g CO₂e per 1,000 requests. Measurements are reported by the client and remain separate from projected annual totals. Use [the architecture guide](ARCHITECTURE.md) for permissions, worker recovery and measurement limitations.
+The result is 110 g CO₂e per 1,000 requests. The [measurement walkthrough](../dashboard/docs/sustainability-methodology.md) uses this as the baseline for a second window. An identical sample with the same organization and `sourceId` can be retried. Changing that sample under the same ID returns 409. Measurements are reported by the client and remain separate from projected annual totals. Use [the architecture guide](ARCHITECTURE.md) for permissions, worker recovery and measurement limitations.
 
 ## Dashboard queries
 
@@ -101,7 +118,7 @@ The result is 110 g CO₂e per 1,000 requests. Measurements are reported by the 
 - Use `GET /api/v1/scan-jobs` for the latest 25 jobs visible to the caller. Organization administrators can see all jobs for that organization. The by-ID endpoint retains its ownership check.
 - Use `sort=score|name|waste|issues` on team, repository and leaderboard lists. Use limit and offset for alternate orders. Existing score cursors remain available on team and repository reads.
 - Filter findings by repo, severity, status, assignee and search. The active filter includes open and in-progress findings and expired exceptions. The detail response can include latest-scan evidence.
-- The [consumer guide](../dashboard/API_INTEGRATION.md) explains the generated operation map and browser projections. New provider and consumer changes await execution.
+- The [consumer guide](../dashboard/API_INTEGRATION.md) explains the generated operation map and browser projections. Consult the [dated verification record](../tests/RESULTS.md) for previously exercised interactions.
 
 ## Account and receipt changes
 

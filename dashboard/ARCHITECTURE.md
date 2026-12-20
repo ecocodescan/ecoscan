@@ -1,12 +1,22 @@
 # Dashboard architecture
 
-Publish the client after API readiness and keep older browser tabs compatible during rollout. Generated operations and their OpenAPI input travel in the same revision.
+The browser separates a signed-in session from the resources a page happens to need. This keeps login independent of the number of repositories. A user can open one scan without downloading the fleet.
 
-![Proposed release sequence](../docs/images/release.svg)
+![A Vue route obtains identity from Pinia, reads a scoped query and calls the typed HTTP client. Fixtures are used only in mock mode.](../docs/images/queries.svg)
 
-[Local runbook](../LOCAL_SETUP.md) · [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
+[Dashboard guide](README.md) · [Query decision](docs/architecture-decisions/001-query-boundaries.md) · [API contract](API_INTEGRATION.md) · [Deployment](DEPLOYMENT.md)
 
-The browser loads a static Vite build from nginx. Vue Router checks session state before protected navigation. Pinia owns identity, overview, selected details and sample data. TanStack Vue Query owns independently refreshed resources. Client calls use the [provider schema](openapi/ecoscan-api.draft.yaml). The API export script refreshes this copy. Run the consumer and schema tests together after changing payloads.
+## Follow a finding review
+
+1. [Vue Router](src/router/index.ts) chooses `/findings`. The [telemetry store](src/stores/telemetry.ts) provides the active organization, identity and authenticated client.
+2. The [view](src/views/FindingsView.vue) supplies filters. [usePages](src/features/pages.ts) requests 25 records at a time. Changing the operation or filters clears the page positions. A repeated continuation produces an error instead of an endless traversal.
+3. [useResource](src/api/queries.ts) keys a live request by organization, email, operation and parameters. It passes the cancellation signal into the [client](src/api/client.ts). In mock mode the view supplies records directly.
+4. Selecting a rule opens independent detail and history reads. **Save review** sends the finding ID and revision with the requested edit. On success, the view invalidates list, detail, history and summary queries. The immutable evidence for a scan remains valid.
+5. A 409 response keeps the conflict visible and refreshes the list. Reopening picks up the newest revision. Replaying the old edit automatically could overwrite another reviewer's decision.
+
+## Ownership by layer
+
+The browser loads a static Vite build from nginx or Pages. Vue Router checks session state before protected navigation. Pinia owns identity, overview, selected details and sample data. TanStack Vue Query owns independently refreshed resources. Client calls use the [provider schema](openapi/ecoscan-api.draft.yaml). The API export script refreshes this copy. Run the consumer and schema tests together after changing payloads.
 
 | Concern | Location and behavior |
 |---|---|
@@ -38,14 +48,11 @@ The dashboard receives full repository submissions. A staged or affected scan st
 
 The authenticated store loads coverage alongside the overview. Coverage is an independent optional request and is cleared on logout or failed hydration. The view renders a named native progress element using scanned and total counts. A pending gate can still count as scanned in API mode. The mock path treats a missing grade as unscanned. Contract tests check the provider response and browser tests exercise missing coverage without introducing sample values.
 
-## Data path
+## Why two comparisons can disagree
 
-```text
-Vue Router → feature screen → scoped query or command → operation map
-                                   │                         │
-                                   │                         └─ HTTPS → nginx → Rust → PostgreSQL
-                                   └─ standalone fixtures and in-memory changes
-```
+The provider computes a delta when the receipt arrives. Its predecessor uses the same branch, scope, rule digest and methodology. A person can choose a different baseline in [Scans](src/views/ScansView.vue). The UI checks repository, scope, digest and methodology. Keep branch selection intentional.
+
+For example, baseline fingerprints `A, A, B` and candidate `A, B, C` have equal total counts. [Grouping by rule and fingerprint](src/features/scans/occurrences.ts) yields two persisting occurrences, one resolved and one added. A simple subtraction of totals would hide both changes. [Occurrences](src/features/scans/Occurrences.vue) loads the evidence in API mode. The fixture comparison displays summary values.
 
 See [query boundaries](docs/architecture-decisions/001-query-boundaries.md), [API contracts](API_INTEGRATION.md), [browser test plan](TESTING.md) and [runtime hardening](DEPLOYMENT.md). The CLI catalog is generated at source update time with `scripts/catalog.py`. No CLI executable runs inside the browser.
 
@@ -55,6 +62,6 @@ On Pages, the [edge entry point](cloudflare/edge.mjs) forwards only versioned AP
 
 ## Evidence and account state
 
-The scan comparison loads both cursor chains on demand, up to the ingestion limit of 10,000 occurrences per scan. It stops on incomplete evidence and cancels stale reads when selection changes. Groups use rule and fingerprint. Counts retain duplicate occurrences and display both sets of locations. GitHub links require an owner/repository name and commit identifier.
+When the user selects **Compare occurrences**, the view reads up to 50 pages of 200 records per scan. This matches the ingestion limit of 10,000 occurrences. It requires a final page without a continuation and a row count matching the receipt. It stops on incomplete evidence and cancels stale reads when selection changes. Groups use rule and fingerprint. Counts retain duplicate occurrences and display both sets of locations. GitHub links require an owner/repository name and commit identifier.
 
 Measurement comparisons require successive windows and matching repository, boundary, energy source and intensity source. The UI adds absolute energy uncertainties after normalization. Carbon figures use the supplied intensity and embodied allocation. Administrator-issued codes stay in component memory. API mode hides demo Google controls. The user redeems a recovery code on the sign-in form and signs in again.

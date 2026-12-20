@@ -1,12 +1,18 @@
 # EcoScan dashboard
 
-The dashboard shares the API contract in this repository. Build the live version with API mode and keep the mock profiles local. Everything in a browser bundle is public.
+Use the dashboard to find a repository that needs attention, assign a finding and check the next scan. Start in `dashboard/`. The [guided tour](docs/user-guide.md) follows `acme/payment-gateway` and explains the numbers on screen.
 
-![Proposed release sequence](../docs/images/release.svg)
+![The standard sample organization has 28 teams, 61 repositories and a separate panel for critical issues.](../docs/images/overview.png)
 
-[Local runbook](../LOCAL_SETUP.md) · [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
+| Choose | Standalone demo | Integrated workspace |
+|---|---|---|
+| Start from this directory | `./install.sh up` | `../install.sh up` **resets the local database** |
+| First page | Sign in with `admin` in **Work Email** and `password` in **Password** | Register or sign in to the configured organization |
+| Data | Generated in the browser. The default Stitch profile has 32 teams and 69 repositories. | PostgreSQL through the authenticated API. A clean installation starts empty. |
+| Good first task | Filter Repositories by Rust and read the payment gateway's gate | Publish a fixture with the [local runbook](../LOCAL_SETUP.md) and open **Scans → history** |
+| Stop | `./install.sh down` | `../install.sh down` |
 
-The Vue 3 and TypeScript dashboard has two distinct modes. The default standalone profile uses a reproducible, realistic dataset with 32 teams and 69 repositories. The integrated profile uses authenticated PostgreSQL data through the API. An empty database, failed request or expired session never starts the demo generator.
+Both local profiles use [localhost:8443](https://localhost:8443). Run one at a time. A failed live request displays an error or removes an optional panel. It never starts the demo generator.
 
 ## Workspace
 
@@ -19,7 +25,7 @@ The dashboard navigation covers Overview, Leaderboard, Teams and Repositories. O
 - [API integration](API_INTEGRATION.md) · [Mock profiles](MOCK_DATA.md) · [Performance](PERFORMANCE.md)
 - [Security](SECURITY.md) · [Deployment](DEPLOYMENT.md) · [Testing plan](TESTING.md)
 
-The current implementation awaits validation. The new consumer interactions and browser snapshots must be generated in a future validation pass. No current test result is implied by a suite description.
+See the [dated test record](../tests/RESULTS.md) for completed checks and their environment. The [testing guide](TESTING.md) explains how to reproduce them and which browser and visual checks still require review.
 
 ## Run
 
@@ -29,7 +35,7 @@ The current implementation awaits validation. The new consumer interactions and 
 
 For 25 teams and 50 repositories use `VITE_MOCK_PROFILE=demo ./install.sh up`. The other standalone profiles are empty, small, standard, enterprise and stress.
 
-Standalone sign-in is a browser-only demo. Use `admin` in **Work Email** and `password` in **Password**. The tab remembers the session across reloads until sign-out. Use API mode to protect real data. The dashboard plots a single observation as a point and displays a dash for missing measurements.
+Standalone sign-in is a browser-only demo. The tab remembers the session across reloads until sign-out. Use API mode to protect real data. The API view omits sample savings equivalents and KPI change animations. A history chart needs observations on two or more dates.
 
 ## Configuration
 
@@ -56,12 +62,12 @@ From the dashboard directory, run `../ecoscan-cli/target/release/ecoscan scan sr
 
 ## Coverage
 
-The overview shows repositories with an observed default-branch scan, total tracked repositories and the count still waiting. API mode reads `GET /api/v1/repositories/coverage`. If that request fails the panel is omitted. The standalone example estimates coverage from seeded non-pending gates. The panel supports an empty organization and has a named progress indicator. See [component tests](playwright/ct/ScanCoverage.spec.ts).
+The overview shows repositories with an observed default-branch scan, total tracked repositories and the count still waiting. API mode reads `GET /api/v1/repositories/coverage`. If that request fails the panel is omitted. The standalone [store](src/stores/telemetry.ts) counts repositories whose grade differs from `N/A`. The panel supports an empty organization and has a named progress indicator. See [component tests](playwright/ct/ScanCoverage.spec.ts).
 
 ## Publishing
 
 Use the [Pages release process](DEPLOYMENT.md) for the hosted frontend. A production Pages bundle routes API requests through the same hostname and keeps the origin credential in a Pages secret. Podman uses nginx for that role.
 
-## New API workflows
+## Workflows that require a matching API
 
 Use a server with migration 010 and the matching [OpenAPI contract](openapi/ecoscan-api.draft.yaml). In Administration, verify a recipient before issuing an invitation or recovery code. In Governance, expand a catalog entry to include it in a draft, save the pack and download it for CLI testing. Scans labels each receipt by scope and promotion. Set a baseline and choose a compatible receipt to compare every occurrence. In Sustainability, select the repository before recording a measurement. Compare two complete windows separately from the modeled annual budget.

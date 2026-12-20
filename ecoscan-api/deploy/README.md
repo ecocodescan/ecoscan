@@ -2,7 +2,15 @@
 
 Choose a deployment profile before configuring ingress. Keep the database outside the application container and preserve its data across releases.
 
-![Proposed release sequence](../../docs/images/release.svg)
+![The managed pilot serves Pages publicly and separates the Render runtime connection from Actions migrations.](../../docs/images/cloud.svg)
+
+| Decision | Managed pilot | Kubernetes base |
+|---|---|---|
+| API image | [Standalone Dockerfile](../Dockerfile) selected by Render | [Integrated Dockerfile](../Dockerfile.e2e) published to the operator's registry |
+| Public entry | Pages Function forwards to a fixed Render origin | TCP forwarding to the nginx Service |
+| TLS termination | Provider ingress, internal HTTP to Rust | Native HTTPS listener with mounted certificate and key |
+| Migrations | [Actions database step](../../deploy/cloud/database.sh) | Separate [migration Job](../../deploy/kubernetes/migrate.yaml) |
+| Maintenance | Optional weekly partition extension and retention preview | Daily extension and bounded cleanup |
 
 [Local runbook](../../LOCAL_SETUP.md) · [Deployment instructions](../../DEPLOYMENT_INSTRUCTIONS.md)
 
@@ -16,3 +24,11 @@ For a different platform, run the same image with private PostgreSQL connectivit
 2. Monitor request latency by templated path, throttle responses, pending and failed scan jobs, rollup age and database lock waits. A route returning 202 measures enqueue latency. Track completion separately.
 3. For a forecast of 100,000 scans per day, measure bytes per scan with representative finding counts. Establish a restore-tested archive and retention plan before deleting historical partitions.
 4. Verify key overlap, revocation, issuer mapping, browser login and recovery after an interrupted job. Review the [local workload results](../../tests/RESULTS.md) before selecting service objectives.
+
+## Validate a deployment in layers
+
+1. **Process.** Check liveness and confirm the expected image or Git revision. A successful liveness response alone says nothing about database access.
+2. **Storage.** Check readiness using the intended ingress path. Review the ordered migration ledger and runtime grants if readiness fails after an upgrade.
+3. **Identity.** Use a test user to sign in, refresh and sign out. Verify the organization and role through the same hostname users will visit.
+4. **Ingestion.** Submit an authorized test scan. Save the receipt and check promotion. For queued delivery also verify the terminal result and rollup age.
+5. **Recovery.** Record the prior working version and a tested database recovery point. If a later check fails, keep the last compatible frontend while investigating. Application rollback does not reverse migrations.

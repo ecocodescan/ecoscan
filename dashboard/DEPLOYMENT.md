@@ -17,3 +17,16 @@ For Kubernetes use the integrated image, set `VITE_DATA_MODE=api` and `VITE_API_
 Run `npm run supply-chain` against an existing local image during release validation. This writes a CycloneDX package inventory and requests an npm audit and Trivy image scan. Set `TRIVY_IMAGE` to an approved immutable scanner reference. Do not publish secrets, local certificates, test accounts or exports in images or build artifacts.
 
 External delivery adapters, scheduled reporting and enterprise identity-provider browser flows require separate service configuration and implementation.
+
+## Inspect a Pages bundle before publishing
+
+The [packager](scripts/pages.mjs) needs `PUBLIC_ORIGIN`, `API_ORIGIN`, `PAGES_PROJECT` and the full `GITHUB_SHA` after the production build. Keep the proxy credential in the production binding. The output should contain these files alongside the static assets.
+
+| Output | What to inspect |
+|---|---|
+| `dist/version.json` | The exact reviewed commit |
+| `dist/env-config.js` | API mode, base `/`, HTTPS, no mock fallback and a 90,000 ms timeout |
+| `dist/_routes.json` | API and health invocations, leaving static asset delivery separate |
+| `dist/_worker.js` | The expected public and Render origins. The actual secret is supplied at runtime. |
+
+After deployment, open a nested page directly and reload it. Check the public commit and readiness, then log in with a test account. If the UI loads with a mock badge, inspect the packaged runtime file before investigating database data. If API calls return HTML, inspect the route configuration. If static assets load but requests fail, compare the canonical hostname and binding with the [edge implementation](cloudflare/edge.mjs).

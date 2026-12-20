@@ -1,8 +1,8 @@
-# Managed deployment guide
+# Deploy EcoScan on Kubernetes
 
 This profile is for operators controlling the cluster, ingress, certificates and PostgreSQL endpoint. It has a different operational cost from a managed pilot.
 
-![Proposed release sequence](../../docs/images/release.svg)
+![TCP traffic reaches nginx before the private Rust API. Migration and maintenance jobs connect separately to PostgreSQL.](../../docs/images/cluster.svg)
 
 [Local runbook](../../LOCAL_SETUP.md) · [Deployment instructions](../../DEPLOYMENT_INSTRUCTIONS.md)
 
@@ -31,6 +31,20 @@ kubectl kustomize deploy/kubernetes
 | Secret `ecoscan-migrator` | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` for the schema owner |
 | Secret `ecoscan-maintenance` | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` for partition maintenance |
 
+## Review the rendered resources
+
+The [Kustomization](kustomization.yaml) includes Services, application Deployments, ingress policies, the maintenance CronJob and scaling resources. [migrate.yaml](migrate.yaml) is separate. Rendering the base alone does not apply a schema update.
+
+| Resource | Check in your overlay | Reason |
+|---|---|---|
+| [Services](services.yaml) | Forward public TCP 443 to `ecoscan-frontend:8443`. Keep `ecoscan-api:8443` internal. | Both clients use the frontend hostname. nginx initiates a second verified connection. |
+| [Policies](policy.yaml) | Check labels for the frontend and same-namespace monitoring pods. Review egress separately. | The supplied policies address ingress. Database routes and DNS still need to work. |
+| [API](api.yaml) and [web](dashboard.yaml) | Check mounts, certificate names, image digests and readiness commands. | A TCP liveness check can succeed while the HTTPS readiness check fails. |
+| [Scaling](scaling.yaml) | Check resource metrics, CPU requests and spare capacity for surge pods. | A rolling update can briefly use a fourth API connection pool. |
+| [Maintenance](partitions.yaml) | Confirm the maintenance identity can extend partitions and run approved bounded cleanup. | This job writes to PostgreSQL daily. It does more than the hosted retention preview. |
+
+The example Job is named `ecoscan-migrate-006`. Choose a unique name in the release overlay and use the matching image digest. The image's changelog and the database ledger determine the schema version. Check for `010-account-recovery-and-scope` in this revision before switching the API.
+
 ## Rollout and recovery
 
 Run `migrate.yaml` once per version and wait for the Job to complete successfully. Apply the rendered application base only after validating the migration. Grant the runtime role access to application tables and sequences. Review the [runtime grant list](../../ecoscan-liquibase/scripts/runtime-grants.sql) and adapt the role name. The readiness query checks representative privileges and fields through migration 010. Provision the first administrator using [a one-use invitation](../../ecoscan-api/ARCHITECTURE.md). Check readiness and a signed-in read, send one test receipt, verify the queue drains and then shift traffic. Test certificate renewal, restore, rollback and gateway configuration in staging.
@@ -48,3 +62,17 @@ Install the resource metrics API for the CPU autoscaler. With three API replicas
 ### Frontend runtime
 
 The frontend root filesystem is read-only. Three ephemeral mounts hold generated configuration, nginx scratch files and the copied leaf keypair. Preserve the service name in the API certificate, mount the public CA and review the [deployment guide](../../dashboard/DEPLOYMENT.md) before applying the base. Runtime environment variables contain no secrets.
+
+### Verify a staged rollout
+
+With `NAMESPACE` set to the intended staging namespace and `MIGRATION_JOB` set to the actual release Job name, inspect status after the corresponding resources have been deployed. These commands do not apply manifests.
+
+```sh
+kubectl -n "$NAMESPACE" get job "$MIGRATION_JOB"
+kubectl -n "$NAMESPACE" logs "job/$MIGRATION_JOB"
+kubectl -n "$NAMESPACE" rollout status deployment/ecoscan-api
+kubectl -n "$NAMESPACE" rollout status deployment/ecoscan-frontend
+kubectl -n "$NAMESPACE" get services,pods,hpa,pdb,cronjobs
+```
+
+If migration fails, keep existing application replicas serving while inspecting the first SQL error and lock owner. If the API is unready after migration, compare the runtime grants and database trust bundle with the last working release. If only the web tier fails, check its writable mounts and upstream certificate name. Verify a signed-in read and a stored test receipt after recovery. A workload rollback leaves the database schema in place.

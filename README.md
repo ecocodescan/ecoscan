@@ -1,109 +1,108 @@
 # EcoScan
 
-This repository contains the CLI, API, database migrations and dashboard. Start with the local guide for isolated services, the 25-team demo and the integrated flow.
+![EcoScan. Review code locally and compare findings and carbon intensity across repositories.](docs/images/ecoscan.svg)
 
-![Local Podman integration](docs/images/local.svg)
+EcoScan scans source code for patterns that can waste compute, memory or network resources. A Rust CLI points to the relevant lines and suggests changes. Publish a scan to keep its evidence, assign work in the Vue dashboard and see whether a later scan still finds the problem.
 
-[Deployment instructions](DEPLOYMENT_INSTRUCTIONS.md)
+**A finding is a lead to investigate.** The scanner estimates annual energy and emissions from workload assumptions. Use comparable measurements to check whether a change actually saved energy.
 
-[Local setup and end-to-end runbook](LOCAL_SETUP.md) · [Shared GitHub checks](.github/workflows/ci.yml)
+[Local setup](LOCAL_SETUP.md) · [Architecture](ARCHITECTURE.md) · [Dashboard tour](dashboard/docs/user-guide.md) · [Deployment](DEPLOYMENT_INSTRUCTIONS.md) · [All guides](docs/README.md)
 
-Scan an application locally, review the metadata, and follow its sustainability indicators in a Vue dashboard. The Rust CLI runs on the developer or CI machine. Podman runs nginx, the async Rust API, PostgreSQL and a one-shot Liquibase migration.
+## Pick a starting point
 
-**Local installs are disposable.** Running `./install.sh` alone prints help. Running `./install.sh up` or `./install.sh e2e` intentionally drops this Compose project's database volume before starting. The standalone database and API installers also reset their own volumes. Never point an installer at a persistent environment.
+Run commands from the repository root. Choose one path. They work independently.
 
-## Scan without starting the stack
+| Goal | What you need | What you will see |
+|---|---|---|
+| [Inspect code locally](#inspect-code-locally) | Git, Rust 1.94 or newer, Cargo and native build tools | JSON with rule IDs, locations, scope and a carbon model |
+| [Explore the dashboard](#explore-the-dashboard) | Podman, Compose and a compatible browser | A sample organization with 28 teams and 61 repositories |
+| [Follow a real upload](#follow-a-real-upload) | Both toolsets, Bash and OpenSSL | A fresh local database with a scan receipt |
+| [Deploy a persistent service](DEPLOYMENT_INSTRUCTIONS.md) | Reviewed release, database owner and hosting credentials | A controlled migration, API rollout and frontend release |
 
-From the repository root, run the following in a shell with Rust installed.
+> [!WARNING]
+> Root `./install.sh up` and `./install.sh e2e` **delete the previous local database volume**. Standalone API and Liquibase installers wipe their own volumes on startup and shutdown. Keep these installers away from persistent environments. Stop one profile before starting another.
+
+## Inspect code locally
+
+Build the scanner and run a small example before scanning a whole checkout. The bundled files deliberately contain examples of five advisory checks.
 
 ```sh
 cargo build --manifest-path ecoscan-cli/Cargo.toml --release --locked
-ecoscan-cli/target/release/ecoscan rules verify
-ecoscan-cli/target/release/ecoscan scan . --metadata-preview
-ecoscan-cli/target/release/ecoscan scan dashboard --metadata-preview
+scanner=ecoscan-cli/target/release/ecoscan
+"$scanner" rules verify
+"$scanner" rules explain ES-PY-21
+"$scanner" scan ecoscan-cli/tests/fixtures --metadata-preview \
+  --redact-paths --redact-git \
+  --rule ES-HTML-01,ES-JS-06,ES-PY-21,ES-PY-22,ES-PY-23
 ```
 
-Check `scanScope` and `rulesetVersion` before uploading. The first preview represents the repository. The second represents the dashboard component. A narrower scan has its own history and cannot close repository-wide findings. Upgrade the API before the CLI. Old publishers that omit scope still imply a repository-wide scan unless rule enforcement is enabled.
+The [registry check](ecoscan-cli/RULEBOOK.md#rule-count-summary-by-framework) reports **334 catalog entries, 307 distinct rule IDs and 78 native example pairs**. Some IDs cover several languages. In the preview, look for `ES-PY-21` in `findings`. It flags code that may load a whole Django query result just to count rows. If the caller only needs the count, consider `count()`. If the caller also visits every row, measure the queries before changing it.
 
-| Task | Where to start |
-| --- | --- |
-| Install or upgrade the scanner | [CLI installer](ecoscan-cli/install.sh) and [release builds](.github/workflows/cli-release.yml). Use the source build until a tagged binary exists. |
-| Roll out an organization rule pack | Save and download it in Governance. Test `--rule-pack ecoscan-rules.json --metadata-preview` before enabling enforcement. |
-| Track a delivery | Use `scan . --async-upload` with the API configured. Check the returned job ID under Scans. |
-| Invite users or reset a password | [Administration](dashboard/docs/administration.md) issues single-use codes for regular accounts. |
-| Review evidence | Compare compatible scans, inspect grouped occurrences and record measured windows under Sustainability. |
-| Manage the fleet | [Operations](operations/README.md) covers optional alerts, reports, GitHub inventory, workload timing and restore drills. |
-
-## Hosting
-
-The managed pilot uses **Cloudflare Pages → Render → Neon**. The [release workflow](.github/workflows/deploy.yml) runs on manual dispatch for a reviewed main commit. Use the [setup and recovery guide](DEPLOYMENT_INSTRUCTIONS.md) before enabling it. The free profile has cold starts, limited storage and a managed TLS boundary. Keep the [Kubernetes profile](deploy/kubernetes/README.md) for environments controlling their own TLS listeners.
-
-![Cloudflare, Render and Neon](docs/images/cloud.svg)
-
-## Run the stack
-
-Use Bash, OpenSSL, a running Podman machine with a Compose provider, and a native EcoScan binary or Rust with Cargo and a C toolchain to build it. The machine needs registry access on a cold build. Run from this directory. On Windows use a Linux shell with a working Podman connection, or run the released Windows scanner directly.
+Now compare the same codebase at two different scopes.
 
 ```sh
-./install.sh up
-# Or start fresh and scan the bundled test project
+"$scanner" scan . --metadata-preview --redact-paths --redact-git
+"$scanner" scan dashboard --metadata-preview --redact-paths --redact-git
+```
+
+| Field | How to read it |
+|---|---|
+| `scanScope` | In this Git checkout the first run normally says `repository`. The second starts with `component:` and uses a hashed path. It cannot close findings elsewhere. |
+| `rulesetVersion` | A digest of analysis inputs. Compare like scopes and rule selections when interpreting changes. |
+| `coveragePercentage` | How many discovered files the CLI analyzed. This differs from the dashboard's count of scanned repositories. |
+| `scanId` | Identifies this submission. Starting a fresh scan generates a different ID. |
+| `carbonModel` | Inspect profile, annual traffic and grid intensity before using the estimate. |
+
+Preview skips history, API delivery and OTLP export. Ordinary scans can publish through environment settings. Review the organization, repository name and suggested fixes even when paths and Git details are redacted. See [CLI commands](ecoscan-cli/README.md), [rule examples](ecoscan-cli/RULEBOOK.md) and [scope selection](ecoscan-cli/src/scope.rs).
+
+## Explore the dashboard
+
+```sh
+VITE_MOCK_PROFILE=standard ./dashboard/install.sh up
+```
+
+Open [localhost:8443](https://localhost:8443) and check the **Live with Mock Data** badge. Use the [local certificate instructions](LOCAL_SETUP.md#prepare-a-workstation) if the browser cannot establish a trusted connection.
+
+![The standard mock overview shows 61 of 61 repositories scanned and 12 critical findings.](docs/images/overview.png)
+
+All 61 sample repositories have coverage, yet 12 critical findings remain. Choose **Failed quality gates** to see which repositories need attention. Then open **Repositories**, search for `acme/payment-gateway` and select **View Repo**. The [guided walkthrough](dashboard/docs/user-guide.md) explains the four gate conditions, how to review a finding and how to compare two scans.
+
+Changes in this mode are temporary. Stop with `./dashboard/install.sh down`. To demonstrate 25 teams and 50 repositories, select `VITE_MOCK_PROFILE=demo` on startup. See [all six datasets](dashboard/MOCK_DATA.md).
+
+## Follow a real upload
+
+**Use a disposable checkout and database.** The following command resets the integrated stack, applies migrations and sends one fixture scan. For an empty start use `./install.sh up` instead.
+
+```sh
 ./install.sh e2e
 ./install.sh status
-./install.sh cli /absolute/path/to/project --requests 500000
-./install.sh logs api
-./install.sh down
+./install.sh logs e2e
 ```
 
-Open [the dashboard](https://localhost:8443) and register in `acme`. Trust the local public CA at `.ecoscan-certs/ca/ecoscan-root-ca.crt` only on the test device. Keep its signing key private. Clients require TLS 1.3 and hybrid X25519MLKEM768 support. Use [API readiness](https://localhost:8444/readyz) and [OpenAPI](https://localhost:8444/api/v1/openapi.yaml) to inspect the service. PostgreSQL listens on loopback port 5432. Run `./install.sh prepare` to create local secrets and certificates without starting services.
+1. Look for `SSL=on`, initial team and repository counts of `0,0`, then team, repository and scan counts of `1,1,1`. A successful Liquibase container exits.
+2. Open [the dashboard](https://localhost:8443). Register the first local account in `acme` before running tests. It becomes the local administrator. API mode has no mock badge.
+3. Open **Scans → history** and select the receipt. The fixture is a subdirectory in this checkout. Its component scan can create an inventory row while leaving the default branch unscanned. Check **scope** and **promotion** before expecting a score.
+4. To add another receipt without resetting, run `./install.sh cli ./ecoscan-cli/tests/fixtures --requests 500000`. The wrapper uses a sample cloud profile and monthly traffic. For a real project review its metadata first and configure its actual default branch, team, workload and [publisher credentials](ecoscan-cli/README.md#publishing-a-branch).
+5. Stop with `./install.sh down`. The next root start resets the volume. See [startup checks and recovery](LOCAL_SETUP.md) for ports, certificate trust and log locations.
 
-The first local account in the configured default organization becomes its administrator. Later accounts are developers unless invited. Use the local metadata upload key in `.env` only for local tests. The CLI wrapper selects a sample deployment profile. For a real workload use the [CLI instructions](ecoscan-cli/README.md) to supply the profile, monthly traffic and destination.
+## How the pieces fit together
 
-## Choose an individual module
+![The CLI and browser reach different local ports. Both use Rust to access PostgreSQL. Liquibase installs the schema.](docs/images/local.svg)
 
-Stop the integrated stack before using the same ports independently.
-
-| Module | Command from this directory | Expected result |
+| Component | Responsibility | Next read |
 |---|---|---|
-| [CLI](ecoscan-cli/README.md) | `cd ecoscan-cli && ./install.sh --yes --build-from-source` | Native executable in `~/.local/bin` |
-| [Dashboard](dashboard/README.md) | `./dashboard/install.sh up` | Six standalone profiles, default 28 teams and 61 repositories |
-| [API](ecoscan-api/README.md) | `./ecoscan-api/install.sh up` | HTTPS API and empty migrated database |
-| [Liquibase](ecoscan-liquibase/README.md) | `./ecoscan-liquibase/install.sh up` | Empty schema in PostgreSQL 19 |
+| [Rust scanner](ecoscan-cli/README.md) | Discover files, run rules, calculate indicators and optionally send metadata | [Scoring, storage and delivery](ecoscan-cli/ARCHITECTURE.md) |
+| [Rust API](ecoscan-api/README.md) | Authenticate users and publishers, accept scans and serve reports | [Transactions and workers](ecoscan-api/ARCHITECTURE.md) |
+| [Liquibase](ecoscan-liquibase/README.md) | Apply versioned PostgreSQL changes before starting the API | [Partitions and recovery](ecoscan-liquibase/ARCHITECTURE.md) |
+| [Vue dashboard](dashboard/README.md) | Present evidence, review work, policy and measured samples | [State and requests](dashboard/ARCHITECTURE.md) |
 
-An integrated installation starts with no sample records. Missing history stays empty. The browser can only display data returned by the authenticated API.
+The [platform architecture](ARCHITECTURE.md) follows the write from upload through promotion to team totals. It also explains why a completed job, a passing gate and a reduction in measured emissions are three different outcomes.
 
-## Review code and metadata locally
+## Verify and operate
 
-EcoScan includes **334 catalog entries across 307 distinct rule IDs**. The dashboard shows distinct IDs because a rule can have multiple language variants. Five built-in advisory checks cover font preloads, synchronous browser requests, Django counts and existence tests, and Parquet compression. See the [CLI examples](ecoscan-cli/README.md#five-built-in-advisory-checks) and [public guidance](ecoscan-cli/RULEBOOK.md#public-guidance-and-detector-limits).
+See the [managed deployment security review](deploy/cloud/SECURITY.md) for the TLS boundaries, certificate inventory, release evidence and outstanding production risks. Use the [Infisical runbook](deploy/cloud/INFISICAL.md) for secret sync and rotation.
 
-From `ecoscan-cli`, run `cargo build --release --locked` followed by `target/release/ecoscan rules verify` and `target/release/ecoscan scan ../dashboard/src --coverage --no-history`. The analyzer now understands Vue single-file components and Podman Containerfiles. Use `target/release/ecoscan scan . --metadata-preview --redact-paths --redact-git` to inspect the ingestion body without publishing. See the [CLI guide](ecoscan-cli/README.md) for policy packs, component history, explicit SCI inputs and retry handling.
-
-## Verification and deployment
-
-Run these commands from the workspace root. Use Rust, Node 26 and npm on the host. The server, database, migrations and Chromium run in Podman.
-
-| Command | Scope |
-|---|---|
-| `bash tests/check.sh` | Formatting, lint, local Rust tests, OpenAPI drift, Pages proxy tests, Vue build, unit tests and Pact generation |
-| `cargo test --locked --manifest-path ecoscan-api/Cargo.toml --test contract` | Provider contract checks without a running database |
-| `cargo test --locked --manifest-path ecoscan-api/Cargo.toml --test live_http -- --ignored --test-threads=2` | Rust HTTP tests against the local integrated stack |
-| `EXAMPLES=20 bash tests/live.sh` | Partition checks, Rust and Node live tests, Pact schema verification, Schemathesis, Playwright E2E, accessibility and components |
-
-**Use a disposable integrated installation for live tests.** Run `tests/check.sh` first to generate the Pact file. The live suites use `podman exec` and create accounts, teams, API keys and scans. They check UTC partition boundaries inside a transaction that rolls back. Schemathesis warnings fail the suite. Set `EXAMPLES=40` for a larger run. See the [test guide](tests/README.md) for environment overrides and individual checks.
-
-```sh
-# A repeatable write workload, with an optional latency ceiling
-SCANS=100000 REPOS=10000 TEAMS=1000 WORKERS=10 FINDINGS=10 P95_MS=250 \
-  node --env-file=.env tests/stack.mjs --load
-```
-
-Read [architecture and SCI](ARCHITECTURE.md), [verification results](tests/RESULTS.md) and the [provider-neutral deployment guide](deploy/kubernetes/README.md). The Kubernetes example uses separate credentials and preserves the database.
-
-## Operating a fleet
-
-Use [the API guide](ecoscan-api/README.md) for queued ingestion, repository coverage, finding reviews, SCI inputs, budgets and policy controls. A new repository defaults to its first reported branch unless the publisher sets `ECOSCAN_DEFAULT_BRANCH`. The dashboard reports default-branch coverage independently of the quality gate in API mode. Only the latest eligible repository scan on the default branch updates the score.
-
-The local installer reset is intentional. Use [the Kubernetes profile](deploy/kubernetes/README.md) for persistent environments. Apply Liquibase through migration 010 before switching API replicas. Run [the mixed workload](tests/load-matrix.sh) on a disposable installation.
-
-## Engineering workspace
-
-Open the [dashboard guide](dashboard/docs/user-guide.md) for finding reviews, scan comparisons, SCI, goals, governance and reports. Use [mock profiles](dashboard/MOCK_DATA.md) to choose a fixture and [dashboard validation](dashboard/TESTING.md) for the pending suites. The integrated installer keeps its deliberate local reset behavior.
+- **Check a change.** With Rust, Node 26 and npm, run `bash tests/check.sh`. This installs locked dashboard packages, checks both Rust crates and OpenAPI copies, builds the dashboard and runs browser-independent tests, Pact and npm audit. See [shared CI](.github/workflows/ci.yml).
+- **Exercise the whole application.** On a running disposable integrated stack, run `EXAMPLES=20 bash tests/live.sh` after the shared checks. It creates accounts, keys and scans. See [individual tests and load profiles](tests/README.md) and [dated results](tests/RESULTS.md).
+- **Prepare a release.** The [managed pilot](DEPLOYMENT_INSTRUCTIONS.md) uses Cloudflare Pages, Render and Neon. The [Kubernetes base](deploy/kubernetes/README.md) uses nginx and an external PostgreSQL service. Apply compatible migrations and grants before switching APIs, then publish the UI and upgrade scanners.
+- **Manage a fleet.** [Administrators](dashboard/docs/administration.md) can issue scoped keys and test a rule pack before enforcement. [Operators](operations/README.md) can inventory repositories, run reports, plan flexible workloads and rehearse restoration.

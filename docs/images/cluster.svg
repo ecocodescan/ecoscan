@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" role="img" aria-labelledby="title desc">
+<title id="title">One frontend and a private API</title><desc id="desc">Requests pass through nginx to the private API. The migration Job, maintenance CronJob and API connect to the external database.</desc>
+<defs><linearGradient id="sea" x2="1" y2="0.4"><stop stop-color="#0a2139"/><stop offset=".63" stop-color="#17365d"/><stop offset="1" stop-color="#383572"/></linearGradient><marker id="tip" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto"><path d="M0 1L7 4 0 7Z" fill="#405a78"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1160" height="640" rx="24" fill="#f3f7fc"/>
+<rect x="0" y="0" width="1160" height="116" rx="22" fill="url(#sea)"/>
+<rect x="0" y="88" width="1160" height="28" rx="0" fill="url(#sea)"/>
+<text x="36" y="39" font-size="18" font-weight="700" fill="#48efd1" text-anchor="start">ECOSCAN    /    KUBERNETES</text>
+<text x="35" y="87" font-size="36" font-weight="700" fill="white" text-anchor="start">One frontend and a private API</text>
+<path d="M967 80l16 -41" stroke="#48efd1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M992 80l16 -41" stroke="#77c8ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1017 80l16 -41" stroke="#c1a2ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1042 80l16 -41" stroke="#ffba52" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1067 80l16 -41" stroke="#ff87a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1092 80l16 -41" stroke="#b9ee62" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<rect x="32" y="151" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="32" y="147" width="332" height="146" rx="16" fill="#d7faf3"/>
+<rect x="48" y="162" width="50" height="50" rx="14" fill="#48efd1"/>
+<path d="M1 3H31V28H1ZM2 10H30M6 7h.5m4 0h.5M8 16h15M8 22h9" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(57 171)"/>
+<text x="112" y="196" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Public host</text>
+<text x="51" y="245" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Browser and scanner</text>
+<text x="51" y="273" font-size="21" font-weight="400" fill="#112740" text-anchor="start">TCP 443 to frontend</text>
+<rect x="414" y="151" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="414" y="147" width="332" height="146" rx="16" fill="#dcefff"/>
+<rect x="430" y="162" width="50" height="50" rx="14" fill="#77c8ff"/>
+<path d="M1 3H31V28H1ZM2 10H30M6 7h.5m4 0h.5M8 16h15M8 22h9" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(439 171)"/>
+<text x="494" y="196" font-size="25" font-weight="700" fill="#112740" text-anchor="start">nginx</text>
+<text x="433" y="245" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Two frontend replicas</text>
+<text x="433" y="273" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Service port 8443</text>
+<rect x="796" y="151" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="796" y="147" width="332" height="146" rx="16" fill="#eee5ff"/>
+<rect x="812" y="162" width="50" height="50" rx="14" fill="#c1a2ff"/>
+<path d="M1 3H31V14H1ZM1 19H31V30H1ZM7 8v1M7 24v1M20 8h5M20 24h5" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(821 171)"/>
+<text x="876" y="196" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Rust API</text>
+<text x="815" y="245" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Private Service on 8443</text>
+<text x="815" y="273" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Two to three replicas</text>
+<rect x="32" y="393" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="32" y="389" width="332" height="146" rx="16" fill="#fff0cd"/>
+<rect x="48" y="404" width="50" height="50" rx="14" fill="#ffba52"/>
+<path d="M6 1H21L27 7V31H6ZM11 13H22M11 19H22M11 25H17" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(57 413)"/>
+<text x="112" y="438" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Migration Job</text>
+<text x="51" y="487" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Apply the schema once</text>
+<text x="51" y="515" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Use the owner identity</text>
+<rect x="414" y="393" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="414" y="389" width="332" height="146" rx="16" fill="#ffe1eb"/>
+<rect x="430" y="404" width="50" height="50" rx="14" fill="#ff87a8"/>
+<path d="M2 7a14 5 0 1 0 28 0a14 5 0 1 0 -28 0V25a14 5 0 1 0 28 0V7M2 16a14 5 0 1 0 28 0" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(439 413)"/>
+<text x="494" y="438" font-size="25" font-weight="700" fill="#112740" text-anchor="start">PostgreSQL 19</text>
+<text x="433" y="487" font-size="21" font-weight="400" fill="#112740" text-anchor="start">External database</text>
+<text x="433" y="515" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Verified hostname</text>
+<rect x="796" y="393" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="796" y="389" width="332" height="146" rx="16" fill="#ecfacf"/>
+<rect x="812" y="404" width="50" height="50" rx="14" fill="#b9ee62"/>
+<path d="M30 16a14 14 0 1 0 -28 0a14 14 0 1 0 28 0M16 7v10l6 3" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(821 413)"/>
+<text x="876" y="438" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Maintenance</text>
+<text x="815" y="487" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Daily at 02:20 UTC</text>
+<text x="815" y="515" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Extend and prune</text>
+<path d="M364 220H407" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M746 220H789" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M962 298V342H580V382" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<text x="713" y="330" font-size="19" font-weight="700" fill="#334b65" text-anchor="start">Runtime role</text>
+<path d="M364 462H407" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M796 462H753" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<rect x="32" y="562" width="1096" height="54" rx="13" fill="#112740"/>
+<circle cx="58" cy="589" r="7" fill="#48efd1"/>
+<text x="80" y="596" font-size="21" font-weight="600" fill="white" text-anchor="start">The migration Job is separate from the Kustomize base. Verify the ledger before rolling out the API.</text>
+</g>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 535" role="img" aria-labelledby="title desc">
+<title id="title">Pick a window for a flexible job</title><desc id="desc">At two kWh, a slot at 120 grams per kWh beats a slot at 300. A cheaper but short window cannot fit the job.</desc>
+<defs><linearGradient id="sea" x2="1" y2="0.4"><stop stop-color="#0a2139"/><stop offset=".63" stop-color="#17365d"/><stop offset="1" stop-color="#383572"/></linearGradient><marker id="tip" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto"><path d="M0 1L7 4 0 7Z" fill="#405a78"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1160" height="535" rx="24" fill="#f3f7fc"/>
+<rect x="0" y="0" width="1160" height="116" rx="22" fill="url(#sea)"/>
+<rect x="0" y="88" width="1160" height="28" rx="0" fill="url(#sea)"/>
+<text x="36" y="39" font-size="18" font-weight="700" fill="#48efd1" text-anchor="start">ECOSCAN    /    OPERATIONS</text>
+<text x="35" y="87" font-size="36" font-weight="700" fill="white" text-anchor="start">Pick a window for a flexible job</text>
+<path d="M967 80l16 -41" stroke="#48efd1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M992 80l16 -41" stroke="#77c8ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1017 80l16 -41" stroke="#c1a2ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1042 80l16 -41" stroke="#ffba52" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1067 80l16 -41" stroke="#ff87a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1092 80l16 -41" stroke="#b9ee62" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<text x="37" y="161" font-size="23" font-weight="700" fill="#112740" text-anchor="start">Example workload   /   2 kWh   ·   60 minutes   ·   Finish by 14:00 UTC</text>
+<rect x="32" y="190" width="1096" height="72" rx="16" fill="#dcefff"/>
+<text x="54" y="235" font-size="23" font-weight="700" fill="#112740" text-anchor="start">10:00 – 11:00</text>
+<text x="270" y="234" font-size="22" font-weight="400" fill="#112740" text-anchor="start">300 g CO₂e/kWh</text>
+<rect x="490" y="209" width="300" height="34" rx="7" fill="#77c8ff"/>
+<text x="836" y="235" font-size="23" font-weight="700" fill="#112740" text-anchor="start">600 g</text>
+<text x="977" y="235" font-size="22" font-weight="700" fill="#112740" text-anchor="start">Feasible</text>
+<rect x="32" y="276" width="1096" height="72" rx="16" fill="#ffe1eb"/>
+<text x="54" y="321" font-size="23" font-weight="700" fill="#112740" text-anchor="start">11:00 – 11:30</text>
+<text x="270" y="320" font-size="22" font-weight="400" fill="#112740" text-anchor="start">80 g CO₂e/kWh</text>
+<rect x="490" y="295" width="80" height="34" rx="7" fill="#ff87a8"/>
+<text x="836" y="321" font-size="23" font-weight="700" fill="#112740" text-anchor="start">—</text>
+<text x="977" y="321" font-size="22" font-weight="700" fill="#112740" text-anchor="start">Too short</text>
+<rect x="32" y="362" width="1096" height="72" rx="16" fill="#d7faf3"/>
+<text x="54" y="407" font-size="23" font-weight="700" fill="#112740" text-anchor="start">12:00 – 13:00</text>
+<text x="270" y="406" font-size="22" font-weight="400" fill="#112740" text-anchor="start">120 g CO₂e/kWh</text>
+<rect x="490" y="381" width="120" height="34" rx="7" fill="#48efd1"/>
+<text x="836" y="407" font-size="23" font-weight="700" fill="#112740" text-anchor="start">240 g</text>
+<text x="977" y="407" font-size="22" font-weight="700" fill="#112740" text-anchor="start">Preferred</text>
+<rect x="32" y="457" width="1096" height="54" rx="13" fill="#112740"/>
+<circle cx="58" cy="484" r="7" fill="#48efd1"/>
+<text x="80" y="491" font-size="21" font-weight="600" fill="white" text-anchor="start">Rank feasible windows by estimated operational emissions. The tool never schedules the job.</text>
+</g>
+</svg>

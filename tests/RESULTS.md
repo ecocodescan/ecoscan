@@ -1,5 +1,14 @@
 # EcoScan verification record
 
+Use the dates to match an observation to its workload. The [test guide](README.md) contains reproduction commands. This record preserves previous runs, including counts from older rule catalogs and API schemas.
+
+| Question | Evidence to consult | Limit |
+|---|---|---|
+| Were accounts, scoped scans and measurement windows exercised together? | [15 December checks](#scope-and-fleet-update-verification) | Local browser and API environment |
+| What happened with large payloads and concurrent reads? | [14 December mixed workloads](#mixed-read-and-write-workload-on-14-december) | Worker counts and request counts varied |
+| How did the CLI handle 100,000 files? | [CLI scale run](#cli-extension-verification-on-14-december-2026) | Generated one-line modules with caching disabled |
+| How fast was the earlier write-only trial? | [13 December workload](#local-write-workload-from-13-december) | Excludes aggregate refresh and concurrent read pressure |
+
 ## Scope and fleet update verification
 
 On 15 December 2026, local verification used the locked Rust crates, Node 26, Chromium, a fresh PostgreSQL 19 container and the API over loopback TLS. The workspace check passed. The isolated test run applied all 10 changesets, exercised the recovery and manifest checks with a dedicated administrator invitation, and passed 12 live HTTP tests. The browser run used the temporary API behind a Vite HTTPS proxy. All 10 integrated cases passed, including a persisted scan, review, occurrence comparison and measured window. The mock suite passed 36 browser and accessibility cases and 16 component cases. The final unit suite passed 53 tests, and Pact passed 29 cases.
@@ -37,6 +46,10 @@ Run `FULL_FLEET=1 bash tests/load-matrix.sh` on a disposable Podman stack. Each 
 | 50 | 1,000 | 4 | 25 | 71.76 | 50 ms | 69 ms | 118 ms | 7 ms |
 | 5 | 10,000 | 2 | 5 | 4.14 | 418 ms | 806 ms | 806 ms | 6 ms |
 | 100,000 | 10 | 16 | 10,000 | 541.25 | 20 ms | 83 ms | 172 ms | 28 ms |
+
+![Write p95 was 20 ms, 69 ms and 806 ms in three local profiles with different finding counts, workers and sample sizes.](../docs/images/latency.svg)
+
+The chart visualizes the first three rows. The final two plotted profiles each submitted 50,000 findings in total, split across 50 and five requests respectively. The 806 ms value describes only five requests. Use the table for exact counts and read timings. The fleet run in the fourth row exercised a different concurrency level.
 
 The largest profile submitted ten scans per repository. A subsequent database query confirmed 1,000 teams, 10,000 repositories, 100,000 scans, 1,000,000 stored findings, 100,000 distinct current finding records and zero pending rollups for that organization. The 10,000 reads were distributed over the run across 16 workers. Other verification traffic shared the host. The largest-payload profile is a five-request smoke test. The previous write-only results below used different workloads and software. Neither establishes a production service level, sustained capacity or recovery behavior.
 

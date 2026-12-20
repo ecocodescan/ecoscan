@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 652" role="img" aria-labelledby="title desc">
+<title id="title">Accepted, committed or visible?</title><desc id="desc">A synchronous request returns a receipt. A queued request returns a job. Both paths share the same scan transaction before summary refresh.</desc>
+<defs><linearGradient id="sea" x2="1" y2="0.4"><stop stop-color="#0a2139"/><stop offset=".63" stop-color="#17365d"/><stop offset="1" stop-color="#383572"/></linearGradient><marker id="tip" markerWidth="8" markerHeight="8" refX="6.4" refY="4" orient="auto"><path d="M0 1L7 4 0 7Z" fill="#405a78"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1160" height="652" rx="24" fill="#f3f7fc"/>
+<rect x="0" y="0" width="1160" height="116" rx="22" fill="url(#sea)"/>
+<rect x="0" y="88" width="1160" height="28" rx="0" fill="url(#sea)"/>
+<text x="36" y="39" font-size="18" font-weight="700" fill="#48efd1" text-anchor="start">ECOSCAN    /    API DELIVERY</text>
+<text x="35" y="87" font-size="36" font-weight="700" fill="white" text-anchor="start">Accepted, committed or visible?</text>
+<path d="M967 80l16 -41" stroke="#48efd1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M992 80l16 -41" stroke="#77c8ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1017 80l16 -41" stroke="#c1a2ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1042 80l16 -41" stroke="#ffba52" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1067 80l16 -41" stroke="#ff87a8" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<path d="M1092 80l16 -41" stroke="#b9ee62" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+<rect x="32" y="149" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="32" y="145" width="332" height="146" rx="16" fill="#d7faf3"/>
+<rect x="48" y="160" width="50" height="50" rx="14" fill="#48efd1"/>
+<path d="M4 6L14 16 4 26M17 26H29" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(57 169)"/>
+<text x="112" y="194" font-size="25" font-weight="700" fill="#112740" text-anchor="start">POST /scans</text>
+<text x="51" y="243" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Synchronous request</text>
+<text x="51" y="271" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Wait for the transaction</text>
+<rect x="32" y="385" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="32" y="381" width="332" height="146" rx="16" fill="#dcefff"/>
+<rect x="48" y="396" width="50" height="50" rx="14" fill="#77c8ff"/>
+<path d="M30 16a14 14 0 1 0 -28 0a14 14 0 1 0 28 0M16 7v10l6 3" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(57 405)"/>
+<text x="112" y="430" font-size="25" font-weight="700" fill="#112740" text-anchor="start">POST /scan-jobs</text>
+<text x="51" y="479" font-size="21" font-weight="400" fill="#112740" text-anchor="start">202 returns a job ID</text>
+<text x="51" y="507" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Worker rechecks access</text>
+<rect x="414" y="266" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="414" y="262" width="332" height="146" rx="16" fill="#eee5ff"/>
+<rect x="430" y="277" width="50" height="50" rx="14" fill="#c1a2ff"/>
+<path d="M2 7a14 5 0 1 0 28 0a14 5 0 1 0 -28 0V25a14 5 0 1 0 28 0V7M2 16a14 5 0 1 0 28 0" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(439 286)"/>
+<text x="494" y="311" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Scan transaction</text>
+<text x="433" y="360" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Store findings and receipt</text>
+<text x="433" y="388" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Promote eligible results</text>
+<rect x="796" y="149" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="796" y="145" width="332" height="146" rx="16" fill="#fff0cd"/>
+<rect x="812" y="160" width="50" height="50" rx="14" fill="#ffba52"/>
+<path d="M6 1H21L27 7V31H6ZM11 13H22M11 19H22M11 25H17" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(821 169)"/>
+<text x="876" y="194" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Receipt</text>
+<text x="815" y="243" font-size="21" font-weight="400" fill="#112740" text-anchor="start">201 on the direct path</text>
+<text x="815" y="271" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Job result on the queued path</text>
+<rect x="796" y="385" width="332" height="146" rx="16" fill="#d3dfed"/>
+<rect x="796" y="381" width="332" height="146" rx="16" fill="#ffe1eb"/>
+<rect x="812" y="396" width="50" height="50" rx="14" fill="#ff87a8"/>
+<path d="M3 29H30M6 23V16M15 23V4M25 23V10" stroke="#112740" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(821 405)"/>
+<text x="876" y="430" font-size="25" font-weight="700" fill="#112740" text-anchor="start">Summary refresh</text>
+<text x="815" y="479" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Process rollup jobs</text>
+<text x="815" y="507" font-size="21" font-weight="400" fill="#112740" text-anchor="start">Update team and fleet totals</text>
+<path d="M364 220H389V307H407" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M364 454H389V367H407" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M746 307H770V220H789" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<path d="M746 367H770V454H789" stroke="#405a78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" marker-end="url(#tip)"/>
+<rect x="32" y="568" width="1096" height="54" rx="13" fill="#112740"/>
+<circle cx="58" cy="595" r="7" fill="#48efd1"/>
+<text x="80" y="602" font-size="21" font-weight="600" fill="white" text-anchor="start">A committed scan can be read before team totals change. Check promotion before investigating lag.</text>
+</g>
+</svg>

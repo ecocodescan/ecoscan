@@ -2,6 +2,44 @@
 
 Complete reference catalog covering **334 catalog entries (307 distinct IDs)** across **23 languages & ecosystems** and **7 frameworks**.
 
+![The CLI selects rule candidates during analysis, then evaluates policy and produces a preview.](../docs/images/scanner.svg)
+
+## How to investigate a rule
+
+Start with the rule ID in the report or the dashboard. Search this page for the exact ID and check the target language. A single ID may have more than one entry. Confidence describes the detector's review hint. Severity affects prioritization. Neither is a measured amount of electricity.
+
+From `ecoscan-cli/` after a [source build](README.md#first-scan-from-source), run the following commands.
+
+```sh
+target/release/ecoscan rules explain ES-PY-21
+target/release/ecoscan scan tests/fixtures --rule ES-PY-21,ES-PY-22 --metadata-preview
+target/release/ecoscan rules verify
+```
+
+### Worked review of two Django checks
+
+[The fixture](tests/fixtures/analytics.py) counts paid orders and checks for any unpaid orders. The first operation needs a number. The second only needs a yes or no. The two detectors flag different expressions, even though both may materialize an entire result. The CLI labels a minor finding `MINOR` when explaining a rule and sends `MEDIUM` in the API envelope. The [upload mapping](src/api_client.rs) also maps info to low and major to high. Critical keeps the same name.
+
+```python
+# Original operations in the fixture
+paid = len(Order.objects.filter(paid=True))
+if Order.objects.filter(paid=False):
+    df.to_parquet(path, compression=None)
+```
+
+```python
+# Candidate when the caller never consumes the matching rows
+paid = Order.objects.filter(paid=True).count()
+if Order.objects.filter(paid=False).exists():
+    df.to_parquet(path, compression=None)
+```
+
+Check empty results, one matching row and a realistic large result. Verify the count and whether the export runs. Compare query counts and rows transferred under the same workload. If later code already needs the fetched objects, an extra query can make the change counterproductive. The Parquet compression decision belongs to `ES-PY-23` and is deliberately unchanged.
+
+### Maintain the catalog
+
+The [dashboard generator](../dashboard/scripts/catalog.py) reads these tables and the [native example pairs](rules/native.inc). Preserve table headings, column order and ID anchors. After editing a detector, check a positive case and a counterexample, run `rules verify` from a fresh build, then run `npm run generate:catalog` from `dashboard/`. Review metadata counts and the individual examples together.
+
 ## Rule Count Summary by Framework
 
 | Framework | Source Reference | Rules |

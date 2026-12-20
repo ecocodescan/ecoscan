@@ -1,20 +1,25 @@
-# EcoScan (`ecoscan`)
+# EcoScan CLI
 
-Use a native build from the checked-out source for this workspace. GitHub runs workflows from the repository root. The nested CLI workflows are standalone examples and do not publish binaries from this repository.
+The Rust scanner analyzes a working tree, a Git selection or staged files. It can report findings locally, estimate annual resource use and publish scan metadata to EcoScan. Build from the checked-out source when a matching release is unavailable.
 
-![Local Podman integration](../docs/images/local.svg)
+![Discover files, analyze code and evaluate policy locally. Preview the envelope before a separate publication.](../docs/images/scanner.svg)
 
-[Local runbook](../LOCAL_SETUP.md) · [Deployment instructions](../DEPLOYMENT_INSTRUCTIONS.md)
+[Installation](#installation) · [Review a repository](#review-a-repository) · [Rules](RULEBOOK.md) · [Architecture](ARCHITECTURE.md) · [Local API](../LOCAL_SETUP.md)
 
-**EcoScan** (`ecoCode Rules Engine v0.0.1`) is a fast, modular, zero-runtime-dependency Rust CLI analyzer that audits multi-language source code, SQL queries, web assets, Vue components, Dockerfiles, Podman Containerfiles, Kubernetes manifests, and shell scripts for software sustainability, energy efficiency, carbon footprint, memory bloat, and cloud resource waste.
+## First scan from source
 
-- **Current Version**: `0.0.1`
-- **Engine**: `ecoCode v0.0.1`
-- **Coverage**: **334 catalog entries (307 distinct IDs)** across **23 languages & ecosystems** and **7 reference families plus original checks**, plus **custom user-defined rules**, **cross-file N+1 call-graph tracking**, and **dead-code / orphan-module / asset pruning**
-- **Full Rule Catalog**: See [`RULEBOOK.md`](RULEBOOK.md)
-- **Custom Rules Template**: See [`rules/custom-rules.example.toml`](rules/custom-rules.example.toml)
+Run from `ecoscan-cli/` in a Git checkout. You need Cargo, a C/C++ toolchain, CMake, Make and Perl. No account or database is needed for this exercise.
 
----
+```sh
+cargo build --release --locked
+target/release/ecoscan rules verify
+target/release/ecoscan scan tests/fixtures --rule ES-PY-21 \
+  --metadata-preview --redact-paths --redact-git
+```
+
+Open [analytics.py](tests/fixtures/analytics.py) and locate `export_orders`. It counts paid orders by loading a fresh query result. Find the matching entry in `findings`. The redacted file label is stable enough to correlate observations. The suggested fix is still readable. To inspect actual paths in a private terminal, repeat the preview without `--redact-paths`.
+
+The current `0.0.1` registry includes **334 entries across 307 distinct IDs**, spanning 23 language and infrastructure targets. The [rulebook](RULEBOOK.md) describes seven external reference families and original checks. Use the [custom rules template](rules/custom-rules.example.toml) for project-specific patterns.
 
 The [original allocation checks](RULEBOOK.md#original-allocation-checks) flag redundant list construction around Python ranges and temporary vector copies in Rust. Use `ecoscan rules --source custom` to inspect the built-in review hints. Validate the suggested change against the actual workload before claiming energy savings.
 
@@ -34,23 +39,13 @@ The [original allocation checks](RULEBOOK.md#original-allocation-checks) flag re
 
 ## Installation
 
-### Cross-Platform Bash Installer (`install.sh` — Binary-First, Zero Rust Required)
+### Install a published binary or build from source
 
 `install.sh` supports **macOS (Apple Silicon / Intel)**, **Linux** (`x86_64` musl / `aarch64`), and **Windows (WSL2 / Git Bash)**. When published release artifacts exist on GitHub Releases (built via `../.github/workflows/cli-release.yml`), `install.sh` downloads the machine-native executable directly with SHA-256 verification and installs it to `~/.local/bin/ecoscan` **without waiting for Rust or Cargo to be installed**. Only if no release tarball matches (e.g., building unreleased source or `--build-from-source`) does it fall back to Cargo/rustup.
 
-**From a remote host URL (example):**
+From the repository root, use `bash ecoscan-cli/install.sh`. From `ecoscan-cli/`, use `./install.sh`. The installer at the workspace root manages the disposable application stack. The [release workflow](../.github/workflows/cli-release.yml) builds native packages from matching version tags.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/gnanendra-bogireddy/ecoscan/main/ecoscan-cli/install.sh | bash
-```
-
-**From a cloned local repository:**
-
-```bash
-bash ecoscan-cli/install.sh
-```
-
-**Installer options:**
+Use these options from `ecoscan-cli/`. Each line is a separate example.
 
 ```bash
 ./install.sh --prefix /usr/local/bin     # Custom installation directory
@@ -61,7 +56,7 @@ bash ecoscan-cli/install.sh
 ./install.sh --version                   # Show target installer version
 ```
 
-**Or directly with Cargo:**
+To install the current checkout with Cargo, run this from `ecoscan-cli/`.
 
 ```bash
 cargo install --path . --locked
@@ -121,6 +116,18 @@ target/release/ecoscan rules explain ES-PY-21
 target/release/ecoscan scan tests/fixtures --no-history --rule ES-HTML-01,ES-JS-06,ES-PY-21,ES-PY-22,ES-PY-23
 ```
 
+### Decide what to scan
+
+| Invocation from the Git root | Input | Effect on the shared dashboard |
+|---|---|---|
+| `ecoscan scan . --staged` | Staged blobs, including edits that differ from the working tree | Local feedback only |
+| `ecoscan scan . --since main --affected` | Changed components and their dependents | Local feedback only |
+| `ecoscan scan dashboard --metadata-preview` | Whole subdirectory | Preview only. Publishing that scope would create component history. |
+| `ecoscan scan . --rule ES-PY-21 --metadata-preview` | One detector at the repository root | Preview only. A regular filtered submission cannot replace repository facts. |
+| `ecoscan scan . --metadata-preview` | Whole working tree | Inspect the declared scope and digest before authorizing a separate publish. |
+
+A full traversal and a repository-wide scan are different concepts. Traversing every file in one package is complete for that package. It provides no evidence about sibling packages. Check [how promotion works](../ARCHITECTURE.md#which-scan-changes-the-score) before planning a CI rollout.
+
 ### Coverage and policy
 
 The JSON `coverage` object includes the scope, discovered paths, unsupported types, unreadable paths, binary or invalid UTF-8 files, files over 4 MiB and analyzed percentage. `--coverage` adds a summary on stderr. Coverage uses the discovered files in scope after ignore and exclusion rules. Explicit language filters remove other recognized languages. Unrecognized files remain in the denominator. A counted file can contain constructs outside the detector set. An empty scan returns `Not analyzed` with score placeholder 0, no SCI model and no repository upload. Set `--min-coverage` to reject empty input. A failed gate exits 1. Execution errors exit 2.
@@ -157,6 +164,16 @@ Set `experimental = false` to omit in-progress and open-PR checks. The maturity 
 
 ### Metadata delivery and recovery
 
+![Direct submissions return receipts. Queued submissions return a job ID before storage and rollup complete.](../docs/images/delivery.svg)
+
+| Need | Choose | Confirm |
+|---|---|---|
+| Require the API to commit before CI succeeds | Synchronous upload with `--api-strict` | Successful acknowledgement. A local gate can independently fail the run. |
+| Keep a failed delivery on a persistent runner | Add `--queue-on-failure` and a private `--queue-dir` | Review pending items and replay to the original endpoint with fresh credentials. |
+| Let the server process the scan later | Use `--async-upload` with a persisted publisher | Check the job in **Scans → jobs**. Acceptance alone does not establish promotion. |
+
+The following sequence shows synchronous delivery with local recovery. The publish line transmits metadata. Set the destination, credential and authoritative branch in the intended environment before running it.
+
 ```sh
 ecoscan scan . --metadata-preview --redact-paths --redact-git
 # Configure ECOSCAN_API_URL, ECOSCAN_API_CA_CERT and ECOSCAN_API_TOKEN securely.
@@ -173,7 +190,7 @@ Delivery attempts use the original scan ID and bytes. A permanent HTTP error suc
 
 `scan` and `estimate` report model assumptions in JSON. The baseline SCI uses the annual operating energy and allocated embodied emissions. Finding-based savings are hypothetical. `plan` groups findings by rule and sorts by severity, detection confidence and effort. Benchmark a representative workload before and after a change. `bench` JSON includes the Git commit when available. Timing and estimated power have different sources.
 
-For externally supplied quantities in one window, use the separate `sci` command. This example allocates 1,000 g of embodied emissions to 5,000 units of 1,000 requests. The result is 1 g CO₂e per 1,000 requests. The optional ±1 kWh range affects only energy.
+For externally supplied quantities in one window, use the separate `sci` command. This example allocates 1,000 g of embodied emissions to 5,000 units of 1,000 requests. The result is 1 g CO₂e per 1,000 requests. The optional ±1 kWh energy uncertainty produces a range of 0.96 to 1.04 g CO₂e per 1,000 requests. It leaves intensity and embodied allocation fixed.
 
 ```sh
 ecoscan sci --energy-kwh 20 --grid-g-kwh 200 --embodied-g 1000 \
@@ -428,7 +445,7 @@ All built-in sustainability rules and rulebooks trace directly to the following 
 
 Set `ECOSCAN_DEFAULT_BRANCH=main` or the authoritative branch name in CI before the first upload. Without it the first accepted branch becomes the default for a newly discovered repository. Include the same setting on every runner. Review repository registration separately for non-main branches.
 
-The API receives the observation timestamp, analysis coverage, scanner release as ruleset version, and stable SHA-256 finding fingerprints. Carbon profiles include a boundary and grid source when available. A fingerprint is linkable across scans. With Git redaction and an explicit default, the payload labels branches as `redacted` or `redacted-other`. Use one consistent redaction policy per repository. With no declared default, Git redaction merges branch names.
+The API receives the observation timestamp, analysis coverage, scanner release, a separate ruleset digest, and stable SHA-256 finding fingerprints. Carbon profiles include a boundary and grid source when available. A fingerprint is linkable across scans. With Git redaction and an explicit default, the payload labels branches as `redacted` or `redacted-other`. Use one consistent redaction policy per repository. With no declared default, Git redaction merges branch names.
 
 ## Hosted scanner
 
@@ -436,7 +453,7 @@ Configure the public Pages origin as ECOSCAN_API_URL and supply a scoped ECOSCAN
 
 ## Scope, delivery and measured data
 
-Use the workspace root for the installer command above. A standalone source build from the CLI directory uses `cargo build --release --locked`. The release workflow packages the version in Cargo.toml and publishes only a matching v-prefixed tag. A source build can run before the first release.
+Use the CLI directory for `./install.sh` or the workspace root for `./ecoscan-cli/install.sh`. A standalone source build from the CLI directory uses `cargo build --release --locked`. The release workflow packages the version in Cargo.toml and publishes only a matching v-prefixed tag. A source build can run before the first release.
 
 ```sh
 ecoscan scan . --rule-pack ecoscan-rules.json --metadata-preview
