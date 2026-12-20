@@ -27,6 +27,9 @@ jobs:
           REPORT_WEBHOOK: ${{ secrets.REPORT_WEBHOOK }}
         run: node operations/report.mjs --notify >> "$GITHUB_STEP_SUMMARY"
   partitions:
+    permissions:
+      contents: read
+      id-token: write
     if: vars.ECOSCAN_PARTITIONS == 'enabled' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -35,10 +38,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Read only the maintenance credential
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          oidc-audience: https://app.infisical.com
+          identity-id: ${{ vars.INFISICAL_MAINTENANCE_IDENTITY }}
+          project-id: ${{ vars.INFISICAL_MIGRATION_PROJECT }}
+          env-slug: prod
+          include-imports: false
       - name: Extend partitions and preview retention
         env:
           DB_HOST: ${{ vars.NEON_HOST }}
           DB_NAME: ${{ vars.NEON_DATABASE }}
           DB_USER: ${{ vars.NEON_MIGRATOR }}
-          DB_PASSWORD: ${{ secrets.NEON_MIGRATION_PASSWORD }}
-        run: bash deploy/cloud/database.sh partitions
+        run: DB_PASSWORD="$NEON_MIGRATION_PASSWORD" bash deploy/cloud/database.sh partitions

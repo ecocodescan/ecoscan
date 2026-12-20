@@ -22,7 +22,7 @@ if (target.serviceDetails?.url !== API_ORIGIN || target.branch !== 'main' || tar
   throw Error('Review the Render service URL, main branch and auto-deploy settings');
 }
 if (process.argv[2] === 'preflight') process.exit(0);
-if (process.argv[2] !== 'deploy' || !/^[0-9a-f]{40}$/.test(GITHUB_SHA ?? '')) throw Error('Invalid deploy');
+if (process.argv[2] !== 'deploy' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(GITHUB_SHA ?? '')) throw Error('Invalid deploy');
 const deploy = await render('/deploys', { commitId: GITHUB_SHA });
 if (!/^dep-[a-z0-9]+$/.test(deploy.id)) throw Error('Missing Render deployment ID');
 console.log('Waiting for Render deployment', deploy.id);

@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const { API_ORIGIN, PUBLIC_ORIGIN, PAGES_PROJECT, GITHUB_SHA } = process.env;
 if (!/^[a-z0-9][a-z0-9-]{0,56}[a-z0-9]$/.test(PAGES_PROJECT ?? '')) throw Error('Invalid Pages project');
-if (!/^[0-9a-f]{40}$/.test(GITHUB_SHA ?? '')) throw Error('Invalid commit');
+if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(GITHUB_SHA ?? '')) throw Error('Invalid commit');
 if (!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(API_ORIGIN ?? '')) throw Error('Use the Render HTTPS origin');
 if (!/^https:\/\/([a-z0-9-]+\.)+[a-z]{2,}$/.test(PUBLIC_ORIGIN ?? '')) throw Error('Use a canonical public HTTPS origin');
 const edge = await readFile('cloudflare/edge.mjs', 'utf8');

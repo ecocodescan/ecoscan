@@ -63,7 +63,7 @@ Replace OWNER with the intended account. Use read-only default workflow permissi
 
 ## 4. Create the Neon database and roles
 
-1. Create a dedicated project near Render. The Blueprint uses Frankfurt. Choose a supported stable PostgreSQL version and record it. Local development uses PostgreSQL 19. Confirm migration compatibility with your hosted major version before using real data.
+1. Create a dedicated project near Render. The Blueprint uses Singapore. Choose a supported stable PostgreSQL version and record it. Local development uses PostgreSQL 19. Confirm migration compatibility with your hosted major version before using real data.
 2. Create an empty database named `ecoscan`. Connect to that database as the project administrator. [Create roles with SQL](https://neon.com/docs/manage/roles) to avoid granting the runtime identity inherited administrator privileges. Use the direct endpoint and verified TLS. The example assumes a dedicated, fresh database with the public schema. Review existing grants before applying it to any other database.
 
 ```sql
@@ -82,7 +82,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 ## 5. Configure GitHub Actions
 
-Under repository Settings → Secrets and variables → Actions, add only the values for this pilot. Use repository variables for public identifiers. The migration operation only requires the Neon entries.
+Under repository Settings → Secrets and variables → Actions, add only the values for this pilot. Use repository variables for public identifiers. Configure the project and identity IDs in the [Infisical guide](deploy/cloud/INFISICAL.md). The migration operation needs the Neon variables and its Infisical identity and project.
 
 | Variable | Value |
 |---|---|
@@ -94,6 +94,8 @@ Under repository Settings → Secrets and variables → Actions, add only the va
 | `PUBLIC_ORIGIN` | Exact canonical browser origin, e.g. `https://your-project.pages.dev` or `https://app.example.com`, no trailing slash |
 | `PAGES_PROJECT` | Actual Cloudflare Pages project name |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID that owns this project |
+
+Store the following secrets in Infisical. Put the migration password in `ecoscan-migrations` and the other three in `ecoscan-deployment`, under Production at the root.
 
 | Secret | Owner and use |
 |---|---|
@@ -107,7 +109,7 @@ Generate secrets privately in a password manager. Keep JWT signing material and 
 ## 6. Prepare Pages, DNS and TLS
 
 1. Create a [Direct Upload Pages project](https://developers.cloudflare.com/pages/get-started/direct-upload/) with production branch `main`. With a signed-in Wrangler CLI, use `wrangler pages project create YOUR_PROJECT --production-branch main`. Do not connect a second Git build pipeline. Record the actual pages.dev hostname.
-2. In Pages settings add the **encrypted production secret** `ECOSCAN_ORIGIN_TOKEN`. Keep it out of previews and every `VITE_*` variable. Redeploy after changing bindings. Configure Functions to fail closed on quota exhaustion where available.
+2. In Pages settings add **encrypted production secrets** `ECOSCAN_ORIGIN_TOKEN`, `NEON_DATABASE` and `NEON_REALTIME_SECRET`. Keep them out of previews and every `VITE_*` variable. Redeploy after changing bindings. Configure Functions to fail closed on quota exhaustion where available.
 3. For a no-domain pilot use the assigned pages.dev origin. If you already own a domain, import DNS records carefully, preserve mail records and verify nameserver delegation. Associate `app.example.com` in [Pages custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/) before editing the CNAME. Allow certificate issuance and confirm HTTPS. Set one canonical origin consistently in GitHub and Render. The function rejects requests from other hostnames including previews.
 4. Cloudflare handles the public edge certificate. Keep HTTPS redirects enabled, use TLS 1.3 where available and [Full (strict)](https://developers.cloudflare.com/ssl/origin-configuration/ssl-modes/full-strict/) for proxied custom origins. Render manages its onrender.com certificate. The function uses that fixed HTTPS hostname. No separate public API DNS record or uploaded Cloudflare Origin CA key is needed. Keep the Render hostname enabled for this design.
 5. On a zone you control, bypass caching for `/api/*`, `/readyz`, `/health*`, `/env-config.js` and `/version.json`. Apply available managed WAF rules and rate limits for authentication and ingestion. Avoid interactive challenges on scanner paths. Verify limits with legitimate payloads. Cloudflare protects traffic entering through its edge. Direct traffic can still reach Render's network. The application rejects untrusted requests before application handlers, except the GET liveness probe. This does not eliminate direct-origin resource exhaustion.
@@ -133,10 +135,12 @@ Use `/healthz` for Render liveness. The workflow checks database readiness separ
 
 ![Release stages](docs/images/release.svg)
 
-In Actions → Deploy pilot → Run workflow choose main, select the operation and paste the complete 40-character SHA at the tip of main. Review the revision and recovery point before dispatch. A stale SHA is rejected. The workflow serializes operations. Avoid queuing multiple pending releases.
+In Actions → Deploy pilot → Run workflow choose main, select the operation and paste the complete 40- or 64-character SHA at the tip of main. Review the revision and recovery point before dispatch. A stale SHA is rejected. The workflow serializes operations. Avoid queuing multiple pending releases.
 
 | Operation | Effect |
 |---|---|
+| `verify-oidc` | Test Infisical access, protected API readiness and the migration ledger without changing data. |
+| `verify` | Also inspect Render and Pages with the deployment keys. |
 | `migrate` | Run shared checks, build the Liquibase image, validate, update and grant runtime access. Use for initial database setup. |
 | `release` | Run checks, build API-mode assets, validate the Render target, update the database, deploy the exact Git SHA, await live status, check readiness and direct access rejection, then publish Pages. The final step checks the public commit, readiness and OpenAPI paths. |
 | `partitions` | Run the owner-only partition function for six months ahead. No application deploy or data deletion. |

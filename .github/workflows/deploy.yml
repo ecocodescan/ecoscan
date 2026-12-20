@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Apply schema only, deploy all services or extend monthly partitions
+        description: Check access, apply the schema, release services or extend partitions
         type: choice
         required: true
-        options: [migrate, release, partitions]
+        options: [verify-oidc, verify, migrate, release, partitions]
       revision:
         description: Paste the full reviewed main commit SHA
         type: string
@@ -31,18 +31,14 @@ jobs:
         run: '[[ "$BRANCH" == refs/heads/main && "$REVIEWED_SHA" == "$CURRENT_SHA" ]]'
   checks:
     needs: authorize
-    if: inputs.operation != 'partitions'
+    if: inputs.operation == 'migrate' || inputs.operation == 'release'
     uses: ./.github/workflows/ci.yml
 
-  publish:
-    needs: [authorize, checks]
-    if: >-
-      ${{ !cancelled() && needs.authorize.result == 'success' &&
-          (needs.checks.result == 'success' || inputs.operation == 'partitions') }}
+  bundle:
+    needs: checks
+    if: inputs.operation == 'release'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
     env:
-      OPERATION: ${{ inputs.operation }}
       PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
       API_ORIGIN: ${{ vars.API_ORIGIN }}
       PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
@@ -52,12 +48,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: inputs.operation == 'release'
         with:
           node-version-file: dashboard/.nvmrc
           package-manager-cache: false
       - name: Prepare live Pages bundle before changing data
-        if: inputs.operation == 'release'
         working-directory: dashboard
         env:
           VITE_DATA_MODE: api
@@ -65,17 +59,71 @@ jobs:
           VITE_API_TIMEOUT_MS: "90000"
           VITE_ENABLE_MOCK_FALLBACK: "false"
           VITE_ENFORCE_HTTPS: "true"
+          NEON_REALTIME_URL: ${{ vars.NEON_REALTIME_URL }}
         run: |
           npm ci --no-fund
           npm run build
           npm run test:budget
           node scripts/pages.mjs
-      - name: Confirm Render service
-        if: inputs.operation == 'release'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages
+          path: dashboard/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  preflight:
+    needs: authorize
+    if: inputs.operation == 'verify-oidc' || inputs.operation == 'verify' || inputs.operation == 'release'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read deployment credentials
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          oidc-audience: https://app.infisical.com
+          identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY }}
+          project-id: ${{ vars.INFISICAL_DEPLOY_PROJECT }}
+          env-slug: prod
+          include-imports: false
+          secret-name: ${{ inputs.operation == 'verify-oidc' && 'ECOSCAN_ORIGIN_TOKEN' || '' }}
+      - name: Verify the origin and provider access without making changes
         env:
-          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-          ECOSCAN_ORIGIN_TOKEN: ${{ secrets.ECOSCAN_ORIGIN_TOKEN }}
-        run: node deploy/cloud/render.mjs preflight
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          OPERATION: ${{ inputs.operation }}
+        run: node deploy/cloud/preflight.mjs
+
+  database:
+    needs: [authorize, checks, bundle, preflight]
+    if: >-
+      ${{ !cancelled() && needs.authorize.result == 'success' &&
+          (inputs.operation == 'partitions' ||
+           inputs.operation == 'verify-oidc' || inputs.operation == 'verify' ||
+           (inputs.operation == 'migrate' && needs.checks.result == 'success') ||
+           (inputs.operation == 'release' && needs.checks.result == 'success' &&
+            needs.bundle.result == 'success' && needs.preflight.result == 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      OPERATION: ${{ inputs.operation }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install database tools
         run: |
           if ! command -v podman || ! command -v psql; then
@@ -83,7 +131,7 @@ jobs:
             sudo apt-get install -y podman postgresql-client
           fi
       - name: Build immutable migration inputs from this checkout
-        if: inputs.operation != 'partitions'
+        if: inputs.operation == 'migrate' || inputs.operation == 'release'
         run: podman build -t localhost/ecoscan-migrations:ci ecoscan-liquibase
       - name: Check main has not advanced while waiting
         env:
@@ -91,27 +139,91 @@ jobs:
         run: |
           latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
           [[ "$latest" == "$GITHUB_SHA" ]]
-      - name: Apply migrations and grants or extend partitions
+      - name: Read only the migration credential
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          oidc-audience: https://app.infisical.com
+          identity-id: ${{ vars.INFISICAL_MIGRATION_IDENTITY }}
+          project-id: ${{ vars.INFISICAL_MIGRATION_PROJECT }}
+          env-slug: prod
+          include-imports: false
+      - name: Verify schema, apply migrations or extend partitions
         env:
           DB_HOST: ${{ vars.NEON_HOST }}
           DB_NAME: ${{ vars.NEON_DATABASE }}
           DB_USER: ${{ vars.NEON_MIGRATOR }}
-          DB_PASSWORD: ${{ secrets.NEON_MIGRATION_PASSWORD }}
-        run: bash deploy/cloud/database.sh "$OPERATION"
+        run: |
+          if [[ "$OPERATION" == verify-oidc ]]; then OPERATION=verify; fi
+          DB_PASSWORD="$NEON_MIGRATION_PASSWORD" bash deploy/cloud/database.sh "$OPERATION"
+
+  render:
+    needs: database
+    if: ${{ !cancelled() && needs.database.result == 'success' && inputs.operation == 'release' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read deployment credentials
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          oidc-audience: https://app.infisical.com
+          identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY }}
+          project-id: ${{ vars.INFISICAL_DEPLOY_PROJECT }}
+          env-slug: prod
+          include-imports: false
       - name: Deploy this commit to Render and check readiness
-        if: inputs.operation == 'release'
         env:
-          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-          ECOSCAN_ORIGIN_TOKEN: ${{ secrets.ECOSCAN_ORIGIN_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ''
         run: node deploy/cloud/render.mjs deploy
+
+  pages:
+    needs: render
+    if: ${{ !cancelled() && needs.render.result == 'success' && inputs.operation == 'release' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PUBLIC_ORIGIN: ${{ vars.PUBLIC_ORIGIN }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      PAGES_PROJECT: ${{ vars.PAGES_PROJECT }}
+      RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: dashboard/dist
+      - name: Read the Pages deployment token
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: oidc
+          oidc-audience: https://app.infisical.com
+          identity-id: ${{ vars.INFISICAL_DEPLOY_IDENTITY }}
+          project-id: ${{ vars.INFISICAL_DEPLOY_PROJECT }}
+          env-slug: prod
+          include-imports: false
+          secret-name: CLOUDFLARE_API_TOKEN
       - name: Publish static UI and Pages Function
-        if: inputs.operation == 'release'
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          apiToken: ${{ env.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.136.3"
           command: pages deploy dashboard/dist --project-name=${{ vars.PAGES_PROJECT }} --branch=main --commit-hash=${{ github.sha }}
       - name: Check public version and API routing
-        if: inputs.operation == 'release'
         run: node deploy/cloud/verify-pages.mjs

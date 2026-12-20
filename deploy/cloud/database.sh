@@ -13,6 +13,14 @@ export PGSSLMODE=verify-full PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt PG
 export PGOPTIONS="-c lock_timeout=10s -c statement_timeout=120s"
 db() { PGPASSWORD="$DB_PASSWORD" psql -X --set ON_ERROR_STOP=on "$@"; }
 case "${1:?}" in
+  verify)
+    # Read only the migration ledger. No locks, changesets or tenant data.
+    result=$(db -Atc "SELECT EXISTS (SELECT FROM databasechangelog
+      WHERE id='010-account-recovery-and-scope') AND NOT EXISTS
+      (SELECT FROM databasechangeloglock WHERE locked)")
+    [[ $result == t ]] || { echo "Check migrations and locks" >&2; exit 1; }
+    echo "Migration access and schema verified"
+    ;;
   partitions)
     db -c 'SELECT ensure_monthly_partitions(6);'
     db -f operations/maintenance.sql

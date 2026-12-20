@@ -8,7 +8,7 @@ services:
     dockerContext: .
     branch: main
     autoDeployTrigger: "off"
-    region: frankfurt
+    region: singapore
     plan: free
     healthCheckPath: /healthz
     envVars:
