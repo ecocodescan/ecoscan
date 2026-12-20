@@ -72,7 +72,7 @@ jobs:
             shasum -a 256 "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256" 2>/dev/null || sha256sum "${STAGE}.tar.gz" > "${STAGE}.tar.gz.sha256"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ecoscan-${{ matrix.target }}
           path: |
