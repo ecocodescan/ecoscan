@@ -1,5 +1,5 @@
 # Historical provider example. See deploy/kubernetes for the managed TLS profile.
-# Fly.io Deployment Configuration for EcoScan Enterprise API
+# Fly.io Deployment Configuration for Ecoscan Enterprise API
 # Terminates TLS 1.3 + Let's Encrypt free SSL at Fly Edge or mount origin certs for direct PQC TLS 1.3.
 
 app = "ecoscan-api"

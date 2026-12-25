@@ -1,4 +1,4 @@
-# Individual / isolated multi-stage Alpine Dockerfile for EcoScan Enterprise API
+# Individual / isolated multi-stage Alpine Dockerfile for Ecoscan Enterprise API
 # Serves Strict TLS 1.3 + Post-Quantum X25519MLKEM768 (:8443) + HTTP->HTTPS 301 (:8080)
 
 FROM docker.io/library/rust:1-alpine AS builder
@@ -18,7 +18,7 @@ RUN cargo build --release --locked && \
 FROM docker.io/library/alpine:3.25 AS runtime
 
 LABEL org.opencontainers.image.title="ecoscan-api" \
-      org.opencontainers.image.description="EcoScan Rust API with native TLS or managed Render ingress" \
+      org.opencontainers.image.description="Ecoscan Rust API with native TLS or managed Render ingress" \
       org.opencontainers.image.source="local/ecoscan-api"
 
 RUN apk add --no-cache ca-certificates curl tzdata && \

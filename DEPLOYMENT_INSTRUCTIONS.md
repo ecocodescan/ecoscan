@@ -1,4 +1,4 @@
-# Deploy and operate EcoScan
+# Deploy and operate Ecoscan
 
 The managed pilot uses GitHub Actions, Infisical, Cloudflare Pages Direct Upload, a Render Web Service and a dedicated Neon PostgreSQL database. The current repository is public. The private repository commands below are for a new installation. Use sanitized data for pilot testing. For Podman use [local setup](LOCAL_SETUP.md).
 
@@ -45,7 +45,7 @@ Copy this guide to an ignored file with `cp DEPLOYMENT_INSTRUCTIONS.md operation
 | Neon runtime role | ecoscan_runtime | — | — | — | — |
 | Cloudflare account, zone and Pages project | — | — | — | — | — |
 | Domain registrar and renewal contact | — | — | — | — | — |
-| EcoScan organization and initial administrator | — | — | — | — | — |
+| Ecoscan organization and initial administrator | — | — | — | — | — |
 | Scanner identities, scopes and expirations | — | — | — | — | — |
 | Incident contact and backup location | — | — | — | — | — |
 
@@ -69,7 +69,7 @@ git diff --cached --name-only
 Confirm that `dashboard/scripts/certs/` contains the generator sources and that private certificates, local overrides, `.env`, backups, logs, reports and build outputs are absent. Review the public dashboard environment defaults and every example file. The tracked-file guard in CI runs **after** a push. It cannot undo a leaked credential. If review is clean, commit and publish explicitly with an authenticated GitHub CLI.
 
 ```bash
-git commit -m "Import EcoScan workspace"
+git commit -m "Import Ecoscan workspace"
 gh repo create OWNER/ecoscan --private --source=. --remote=origin --push
 ```
 

@@ -1,0 +1,9 @@
+**
+!Cargo.toml
+!Cargo.lock
+!LICENSE
+!src/
+!src/**
+!rules/
+rules/**
+!rules/native.inc

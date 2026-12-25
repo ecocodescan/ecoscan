@@ -1,4 +1,4 @@
-# Standalone Podman Compose for TLS PostgreSQL 19 + EcoScan Liquibase migrations.
+# Standalone Podman Compose for TLS PostgreSQL 19 + Ecoscan Liquibase migrations.
 
 name: ecoscan-liquibase
 

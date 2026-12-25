@@ -1,4 +1,4 @@
-//! Built-in EcoScan Sustainability Rule Book combining Creedengo / ecoCode,
+//! Built-in Ecoscan Sustainability Rule Book combining Creedengo / ecoCode,
 //! CAST Highlight Green Patterns, Green Software Foundation Patterns, RGESN 2024,
 //! Green Web Foundation / W3C WSG, and Green Metrics Tool guidelines.
 
@@ -2631,7 +2631,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "WSG-3.9", ref_id: "WSG 3.9 Asset Pruning",
+        id: "WSG-3.9", ref_id: "Ecoscan asset pruning (legacy ID)",
         title: "Prune unreferenced static media, fonts, and large unused asset files",
         source: RuleSource::GreenWebFoundation, cat: IssueCategory::NetworkPayload,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3130,15 +3130,15 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "AWS-SUS02-K8S", ref_id: "AWS SUS02 / SUS03 Alignment & ARM64",
-        title: "Kubernetes: High-replica workloads should enable HPA/KEDA autoscaling and ARM64 scheduling",
+        id: "AWS-SUS02-K8S", ref_id: "AWS SUS02 capacity review",
+        title: "Kubernetes multi-replica workload needs a scaling policy review",
         source: RuleSource::AwsSustainability, cat: IssueCategory::CloudContainer,
         status: RuleStatus::Approved, sev: Severity::Major,
         langs: &[Language::Kubernetes],
         cost: "15min", mins: 15,
-        tags: &["aws-sus", "kubernetes", "hpa", "keda", "graviton", "arm64"],
-        impact: "Fixed multi-replica deployments without HPA/KEDA stay powered at peak size during off-peak hours and miss Graviton ARM64 efficiency.",
-        fix: "Add a companion `HorizontalPodAutoscaler` / KEDA `ScaledObject` and `kubernetes.io/arch: arm64` support.",
+        tags: &["aws-sus", "kubernetes", "hpa", "keda"],
+        impact: "Extra replicas can serve availability requirements. Static manifests cannot show idle energy or whether servers power down.",
+        fix: "Review rendered resources with `ecoscan capacity` and check idle time, resilience and powered hosts with `measure --operations`.",
         url: "https://docs.aws.amazon.com/wellarchitected/latest/sustainability-pillar/sustainability-pillar.html",
         pr: None,
     ),
@@ -3286,7 +3286,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-PY-01", ref_id: "EcoScan Python allocation review",
+        id: "ES-PY-01", ref_id: "Ecoscan Python allocation review",
         title: "Get the length of a range directly",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3298,7 +3298,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-PY-02", ref_id: "EcoScan Python allocation review",
+        id: "ES-PY-02", ref_id: "Ecoscan Python allocation review",
         title: "Sum a range without building a list",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3310,7 +3310,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-PY-03", ref_id: "EcoScan Python allocation review",
+        id: "ES-PY-03", ref_id: "Ecoscan Python allocation review",
         title: "Iterate over a range directly",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3322,7 +3322,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-PY-04", ref_id: "EcoScan Python allocation review",
+        id: "ES-PY-04", ref_id: "Ecoscan Python allocation review",
         title: "Build a tuple directly from a range",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3334,7 +3334,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-PY-05", ref_id: "EcoScan Python allocation review",
+        id: "ES-PY-05", ref_id: "Ecoscan Python allocation review",
         title: "Find the minimum directly on a range",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3346,7 +3346,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-PY-06", ref_id: "EcoScan Python allocation review",
+        id: "ES-PY-06", ref_id: "Ecoscan Python allocation review",
         title: "Find the maximum directly on a range",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3358,7 +3358,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-PY-07", ref_id: "EcoScan Python allocation review",
+        id: "ES-PY-07", ref_id: "Ecoscan Python allocation review",
         title: "Build a set directly from a range",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3370,7 +3370,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-RS-01", ref_id: "EcoScan Rust allocation review",
+        id: "ES-RS-01", ref_id: "Ecoscan Rust allocation review",
         title: "Read the slice length without cloning it",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3382,7 +3382,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-RS-02", ref_id: "EcoScan Rust allocation review",
+        id: "ES-RS-02", ref_id: "Ecoscan Rust allocation review",
         title: "Check the slice directly for emptiness",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,
@@ -3394,7 +3394,7 @@ static LEGACY_RULES: &[RuleMetadata] = &[
         pr: None,
     ),
     rule!(
-        id: "ES-RS-03", ref_id: "EcoScan Rust allocation review",
+        id: "ES-RS-03", ref_id: "Ecoscan Rust allocation review",
         title: "Borrow the original slice without cloning it",
         source: RuleSource::Custom, cat: IssueCategory::AlgorithmCpu,
         status: RuleStatus::InProgress, sev: Severity::Minor,

@@ -603,15 +603,16 @@ pub fn analyze(ctx: &mut AnalysisContext<'_>) {
     if ctx.has_rule("WSG-4.3")
         && (full_code.contains("express(") || full_code.contains("fastify("))
         && full_code.contains(".listen(")
-        && !ctx.source.contains("compression")
-        && !ctx.source.contains("compress")
+        && !full_code.contains("compression(")
+        && !full_code.contains("compress(")
+        && !lex.strings.iter().any(|s| s.text == "@fastify/compress")
     {
         ctx.report(
             "WSG-4.3",
             1,
             1,
             10,
-            "Express/Fastify HTTP server lacks response compression (`compression()` or `@fastify/compress`)",
+            "Check response compression at the server or proxy. No local middleware detected",
         );
     }
 

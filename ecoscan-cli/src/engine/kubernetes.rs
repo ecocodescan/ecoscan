@@ -6,28 +6,23 @@ pub fn analyze(ctx: &mut AnalysisContext<'_>) {
         return;
     };
 
-    for doc in docs {
+    for doc in &docs {
         let Some(kind) = doc["kind"].as_str() else {
             continue;
         };
         if ctx.has_rule("AWS-SUS02-K8S")
             && matches!(kind, "Deployment" | "StatefulSet")
             && doc["spec"]["replicas"].as_i64().unwrap_or(1) >= 2
+            && !crate::capacity::has_controller(doc, &docs)
         {
-            let lower_src = ctx.source.to_ascii_lowercase();
-            let has_autoscaling =
-                lower_src.contains("horizontalpodautoscaler") || lower_src.contains("scaledobject");
-            let has_arm = lower_src.contains("arm64");
-            if !has_autoscaling || !has_arm {
-                let (l, c, e) = find_yaml_key_line(ctx, "replicas");
-                ctx.report(
+            let (l, c, e) = find_yaml_key_line(ctx, "replicas");
+            ctx.report(
                     "AWS-SUS02-K8S",
                     l,
                     c,
                     e,
-                    format!("{kind} specifies multiple static replicas without HPA/KEDA autoscaling and ARM64 scheduling hints"),
+                    format!("{kind} declares multiple replicas with no matching HPA/KEDA in this file. Review rendered resources with ecoscan capacity"),
                 );
-            }
         }
         let containers = match kind {
             "Deployment" | "StatefulSet" | "DaemonSet" | "ReplicaSet" => {

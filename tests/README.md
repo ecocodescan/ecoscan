@@ -1,4 +1,4 @@
-# Running EcoScan verification
+# Running Ecoscan verification
 
 The root GitHub workflow invokes `tests/check.sh` on Linux. It includes [offline Pages routing cases](../dashboard/cloudflare/edge.test.mjs) for host checks, token handling, cookies and redirects. Database-backed suites, browser runs and scale exercises are separate disposable-environment checks. Never target a shared database with test credentials.
 

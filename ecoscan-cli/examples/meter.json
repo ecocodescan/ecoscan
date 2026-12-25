@@ -1,0 +1,33 @@
+{
+  "boundary": "Synthetic facility meter dedicated to an API including cooling",
+  "exclusions": "External network and clients",
+  "start": "2026-01-01T10:00:00Z",
+  "end": "2026-01-01T11:00:00Z",
+  "unit": "requests",
+  "completed": 3600,
+  "count_source": "Synthetic successful responses at 1 request per second",
+  "components": [{
+    "name":"api",
+    "hosting":"On premises",
+    "deployment":"Dedicated hosts",
+    "region":"Example zone",
+    "hardware":"Two x86 servers with 32 GB DDR5 each",
+    "os":"Linux",
+    "runtime":"Python 3.12",
+    "autoscaling":"Fixed pair",
+    "coverage":"Both servers, idle and site overhead",
+    "intervals":[{
+      "end":"2026-01-01T11:00:00Z",
+      "replicas":2,
+      "energy_source":"Synthetic cumulative facility meter, absolute error on interval delta",
+      "energy":{"kind":"meter","start_kwh":70,"end_kwh":70.5,"pue":1},
+      "energy_error_kwh":0.01,
+      "supplies":[
+        {"source":"solar","evidence":"Synthetic on-site consumption and lifecycle factor","percent":40,"g_per_kwh":50,"intensity_error_g_per_kwh":5},
+        {"source":"grid","evidence":"Synthetic grid imports and lifecycle factor","percent":60,"g_per_kwh":500,"intensity_error_g_per_kwh":30}
+      ],
+      "embodied_source":"Synthetic allocated inventory",
+      "embodied":{"kind":"allocated","grams":10}
+    }]
+  }]
+}

@@ -1,4 +1,4 @@
-# EcoScan design system
+# Ecoscan design system
 
 Use the standard mock profile as a repeatable visual reference. The interface uses the forest palette, light neutral surfaces, rounded panels and tabular numbers. Components inherit tokens in `src/styles/main.css` and `src/styles/workspace.css`.
 

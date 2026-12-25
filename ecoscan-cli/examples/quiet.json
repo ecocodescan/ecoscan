@@ -1,0 +1,53 @@
+{
+  "boundary": "Synthetic example of an API pool during a quiet period",
+  "exclusions": "Database, network and clients excluded for illustration",
+  "start": "2026-06-01T00:00:00Z",
+  "end": "2026-06-01T02:00:00Z",
+  "unit": "requests",
+  "completed": 0,
+  "count_source": "Synthetic gateway and queue history. No arrivals or background work",
+  "components": [{
+    "name": "api",
+    "hosting": "on-premises",
+    "deployment": "Kubernetes",
+    "region": "Synthetic zone",
+    "hardware": "Two dedicated servers",
+    "os": "Linux",
+    "runtime": "Synthetic service",
+    "autoscaling": "Desired two replicas throughout",
+    "coverage": "Whole API server pool with overhead, independent of pod count",
+    "intervals": [
+      {
+        "end": "2026-06-01T01:00:00Z",
+        "replicas": 3,
+        "energy_source": "Synthetic facility meter",
+        "energy": {"kind":"facility","kwh":0.24},
+        "supplies": [{"source":"grid","evidence":"Invented factor","percent":100,"g_per_kwh":500}],
+        "embodied_source": "Synthetic whole pool allocation",
+        "embodied": {"kind":"allocated","grams":10},
+        "activity": {
+          "evidence":"Synthetic pod and power history",
+          "idle_replicas":3, "desired":2, "ready":3, "powered_hosts":2
+        }
+      },
+      {
+        "end": "2026-06-01T02:00:00Z",
+        "replicas": 2,
+        "energy_source": "Synthetic facility meter",
+        "energy": {"kind":"facility","kwh":0.22},
+        "supplies": [{"source":"grid","evidence":"Invented factor","percent":100,"g_per_kwh":500}],
+        "embodied_source": "Synthetic whole pool allocation",
+        "embodied": {"kind":"allocated","grams":10},
+        "activity": {
+          "evidence":"Synthetic pod and power history",
+          "idle_replicas":2, "desired":2, "ready":2, "powered_hosts":2,
+          "alternative": {
+            "evidence":"Illustrative lower-power policy for both hosts with equivalent readiness, including wake-up cost",
+            "same_work_and_service_constraints":true,
+            "facility_kwh":0.18
+          }
+        }
+      }
+    ]
+  }]
+}

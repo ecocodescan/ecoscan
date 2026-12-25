@@ -14,7 +14,7 @@ test.describe('HTTPS & Post-Quantum TLS 1.3 Enforcement', () => {
 
     const securityDetails = await response?.securityDetails();
     expect(securityDetails?.protocol).toBe('TLS 1.3');
-    expect(securityDetails?.issuer).toContain('EcoScan');
+    expect(securityDetails?.issuer).toContain('Ecoscan');
     expect(securityDetails?.issuer).toContain('Root CA');
   });
 });

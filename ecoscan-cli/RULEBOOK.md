@@ -1,10 +1,12 @@
-# EcoScan Sustainability Rule Book (ecoCode Engine v0.0.1)
+# Ecoscan Sustainability Rule Book (ecoCode Engine v0.0.1)
 
 Complete reference catalog covering **334 catalog entries (307 distinct IDs)** across **23 languages & ecosystems** and **7 frameworks**.
 
 ![The CLI selects rule candidates during analysis, then evaluates policy and produces a preview.](../docs/images/scanner.svg)
 
 ## How to investigate a rule
+
+Use `ecoscan rules ranges RULE_ID` for proposed inputs. The [benchmark guide](benchmarks/README.md) includes measured CPU ranges, limitations and the paired energy input format.
 
 Start with the rule ID in the report or the dashboard. Search this page for the exact ID and check the target language. A single ID may have more than one entry. Confidence describes the detector's review hint. Severity affects prioritization. Neither is a measured amount of electricity.
 
@@ -51,9 +53,9 @@ The [dashboard generator](../dashboard/scripts/catalog.py) reads these tables an
 | Green Web Foundation, W3C Web Sustainability Guidelines (WSG) & INR GR491 / CNUMR | https://www.w3.org/TR/web-sustainability-guidelines/ | 9 |
 | Green Metrics Tool (Green Coding Solutions) | https://github.com/green-coding-solutions/green-metrics-tool | 5 |
 | AWS Well-Architected Sustainability Pillar & Checkov IaC | https://docs.aws.amazon.com/wellarchitected/latest/sustainability-pillar/sustainability-pillar.html | 4 |
-| EcoScan original Python heuristics | [Python ranges](https://docs.python.org/3/library/stdtypes.html#ranges) | 7 |
-| EcoScan original Rust heuristics | [Slice copies](https://doc.rust-lang.org/std/primitive.slice.html#method.to_vec) | 3 |
-| EcoScan native checks with paired examples | [Executable rule definitions](rules/native.inc) | 78 |
+| Ecoscan original Python heuristics | [Python ranges](https://docs.python.org/3/library/stdtypes.html#ranges) | 7 |
+| Ecoscan original Rust heuristics | [Slice copies](https://doc.rust-lang.org/std/primitive.slice.html#method.to_vec) | 3 |
+| Ecoscan native checks with paired examples | [Executable rule definitions](rules/native.inc) | 78 |
 | **Total catalog entries** | | **334** |
 
 ---
@@ -147,7 +149,7 @@ The catalog includes multiple language and maturity variants for some IDs. `GCI5
 
 ### Public guidance and detector limits
 
-The [Green Software Foundation describes how contributors reviewed its patterns](https://greensoftware.foundation/stories/green-software-patterns/). The five checks below are EcoScan interpretations. Their authorship and review status are separate from those of the public guidance. They use the `custom` source and `in-progress` status. Default scans include them. Approved-only scans exclude them. Each finding links to a primary reference. No energy savings have been measured for these detectors.
+The [Green Software Foundation describes how contributors reviewed its patterns](https://greensoftware.foundation/stories/green-software-patterns/). The five checks below are Ecoscan interpretations. Their authorship and review status are separate from those of the public guidance. They use the `custom` source and `in-progress` status. Default scans include them. Approved-only scans exclude them. Each finding links to a primary reference. No energy savings have been measured for these detectors.
 
 | Check | Evidence | Scope and verification |
 |---|---|---|
@@ -468,7 +470,7 @@ Official References: https://www.w3.org/TR/web-sustainability-guidelines/ · htt
 | `WSG-2.9` | W3C WSG 2.9 / GR491 Media | approved | `major` | network-payload | html, javascript, typescript | Web Media: Disable default `autoplay` and `preload="auto"` on `<video>`/`<audio>` | Remove `autoplay`, set `preload="none"` (or `preload="metadata"`), and let the user initiate playback. |
 | `WSG-3.2` | W3C WSG 3.2 Dead / Chatty Code | approved | `minor` | web-dom-css | javascript, typescript | Web JS/TS: Avoid synchronous `document.write()` and hot-loop `console.log` serialization | Use structured batch DOM templates (`DocumentFragment`) and strip debug logs from tight runtime loops. |
 | `WSG-3.5` | W3C WSG 3.5 Third-Party Scripts | approved | `minor` | network-payload | html | HTML: Third-party scripts must load async/defer and prefer self-hosted assets | Audit whether the external script is necessary, self-host critical static scripts, and add `async`/`defer`. |
-| `WSG-3.9` | WSG 3.9 Asset Pruning | in-progress | `minor` | network-payload | html, css, javascript, typescript, xml | Prune unreferenced static media, fonts, and large unused asset files | Delete orphaned static media assets or verify whether they are dynamically referenced and ignore intentionally if external. |
+| `WSG-3.9` | Ecoscan asset pruning (legacy ID) | in-progress | `minor` | network-payload | html, css, javascript, typescript, xml | Prune unreferenced static media, fonts, and large unused asset files | Delete orphaned static media assets or verify whether they are dynamically referenced and ignore intentionally if external. |
 | `WSG-4.3` | W3C WSG 4.3 / CNUMR Compression | approved | `minor` | network-payload | javascript, typescript, python | Backend/API: Enable Brotli/Gzip response compression on Express/FastAPI HTTP servers | Mount `compression()` (Node/Express/Fastify) or `GZipMiddleware` (FastAPI/Starlette) before route handlers. |
 | `GR491-API` | INR GR491 / CNUMR API & GraphQL | approved | `major` | database-sql | javascript, typescript, python, rust, go | API/GraphQL: Restrict GraphQL query depth/complexity and disable production introspection | Attach query `depthLimit` / complexity validation rules, disable production introspection, and enable persisted queries. |
 
@@ -490,7 +492,7 @@ Official Reference: https://docs.aws.amazon.com/wellarchitected/latest/sustainab
 
 | Rule ID | Ref / PR | Maturity | Severity | Issue Type | Languages | Rule Name | Suggested Fix |
 |---|---|---|---|---|---|---|---|
-| `AWS-SUS02-K8S` | AWS SUS02 / SUS03 Alignment & ARM64 | approved | `major` | cloud-container | kubernetes | Kubernetes: High-replica workloads should enable HPA/KEDA autoscaling and ARM64 scheduling | Add a companion `HorizontalPodAutoscaler` / KEDA `ScaledObject` and `kubernetes.io/arch: arm64` support. |
+| `AWS-SUS02-K8S` | AWS SUS02 capacity review | approved | `major` | cloud-container | kubernetes | Kubernetes multi-replica workload needs a scaling policy review | Review rendered resources with `ecoscan capacity` and check idle time, resilience and powered hosts with `measure --operations`. |
 | `AWS-SUS03-ARM` | AWS SUS03 Graviton ARM64 Silicon | approved | `minor` | cloud-container | terraform | Terraform: Prefer `arm64` / Graviton (`t4g`, `m7g`, `c7g`, `architectures = ["arm64"]`) compute | Set `architectures = ["arm64"]` on Lambda/ECS tasks and select `t4g`/`m7g`/`c7g` EKS node instance types. |
 | `AWS-SUS04-LOGS` | AWS SUS04 / Checkov CKV_AWS_338 | approved | `major` | memory-leak | terraform | Terraform: Enforce finite `retention_in_days` on CloudWatch Log Groups (avoid infinite storage) | Set an explicit bounded lifecycle such as `retention_in_days = 30` or `90` on `aws_cloudwatch_log_group`. |
 | `AWS-SUS04-NET` | AWS SUS04 Network / NAT Waste | approved | `minor` | network-payload | terraform | Terraform: Pair VPC NAT Gateways with S3/DynamoDB Gateway Endpoints to cut routing energy | Provision zero-cost `aws_vpc_endpoint` (Gateway type for `s3`/`dynamodb`) alongside NAT Gateways or consolidate non-prod NATs. |

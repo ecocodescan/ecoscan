@@ -11,8 +11,8 @@ const org = env.ECOSCAN_ORG || 'acme';
 const api = Number(env.API_HTTPS_PORT || 8444);
 const ca = readFileSync(env.ECOSCAN_CA_CERT || '.ecoscan-certs/ca/ecoscan-root-ca.crt');
 const agent = new Agent({ ca, keepAlive: true, minVersion: 'TLSv1.3', ecdhCurve: 'X25519MLKEM768' });
-const key = { 'X-EcoScan-Api-Key': env.ECOSCAN_INGEST_API_KEY };
-assert.ok(key['X-EcoScan-Api-Key'], 'Use node --env-file=.env tests/stack.mjs in the local installation');
+const key = { 'X-Ecoscan-Api-Key': env.ECOSCAN_INGEST_API_KEY };
+assert.ok(key['X-Ecoscan-Api-Key'], 'Use node --env-file=.env tests/stack.mjs in the local installation');
 const run = randomUUID().slice(0, 12);
 const user = {email: 'qa-' + run + '@example.org', password: randomUUID() + 'Ab3!', fullName: 'Contract Tester', role: 'Developer', organization: org};
 const scan = {
@@ -83,7 +83,7 @@ async function invitations() {
   assert.equal(updated.lead,'Casey');
   await call('audit-events',200,auth);
   const scoped=(await call('auth/api-keys',201,auth,{name:'Test publisher',expiresInDays:1,team:scan.team,repository:scan.repository})).data;
-  const publisher={'X-EcoScan-Api-Key':scoped.apiKey};
+  const publisher={'X-Ecoscan-Api-Key':scoped.apiKey};
   await call('scans',403,publisher,scan);
   await call('scans',201,publisher,{...scan,organization:tenant});
   await call('overview',403,publisher);
@@ -94,7 +94,7 @@ async function invitations() {
   const keyPath='auth/api-keys/'+scoped.id;
   const rotated=(await call(keyPath+'/rotate',200,auth,{})).data;
   await call('scans',401,publisher,permitted);
-  const replacement={'X-EcoScan-Api-Key':rotated.apiKey};
+  const replacement={'X-Ecoscan-Api-Key':rotated.apiKey};
   await call('scans',201,replacement,permitted);
   await call(keyPath,200,auth,undefined,api,'DELETE');
   await call('scans',401,replacement,permitted);
@@ -220,7 +220,7 @@ async function load() {
   const reader = readEvery || isolated ? (await call('auth/register',201,{},isolated?.inv ?? user)).data : null;
   const auth = reader && {Authorization:'Bearer '+reader.accessToken};
   const credential = isolated && (await call('auth/api-keys',201,auth,{name:'load',expiresInDays:1})).data;
-  const writer = isolated ? {'X-EcoScan-Api-Key':credential.apiKey} : key;
+  const writer = isolated ? {'X-Ecoscan-Api-Key':credential.apiKey} : key;
   const organization = isolated?.tenant ?? org;
   let throttled=0;
   async function boundedCall(...args) {

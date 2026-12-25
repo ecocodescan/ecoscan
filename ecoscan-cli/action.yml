@@ -1,5 +1,5 @@
-name: "EcoScan Sustainability & Carbon Gate"
-description: "Run EcoScan static sustainability analysis, ISO 21031 SCI carbon estimation, quality gates, SARIF, HTML trends, and PR summaries."
+name: "Ecoscan Sustainability & Carbon Gate"
+description: "Run Ecoscan static sustainability analysis, ISO 21031 SCI carbon estimation, quality gates, SARIF, HTML trends, and PR summaries."
 branding:
   icon: "zap"
   color: "green"
@@ -20,7 +20,7 @@ inputs:
   profile:
     description: "Carbon/deployment profile preset (onprem, aws-us-east-1, aws-eu-west-3, aws-eu-north-1, aws-ap-south-1, gcp-europe-north1, azure-eastus)"
     required: false
-    default: "aws-us-east-1"
+    default: ""
   org:
     description: "Organization name for multi-tenant sustainability attribution"
     required: false
@@ -122,12 +122,13 @@ runs:
           cargo install ecoscan --locked
         fi
 
-    - name: Run EcoScan scan, Quality Gate, and reports
+    - name: Run Ecoscan scan, Quality Gate, and reports
       id: run-ecoscan
       shell: bash
       run: |
         set +e
-        ARGS=("scan" "${{ inputs.path }}" "--carbon" "--profile" "${{ inputs.profile }}" "--html" "${{ inputs.html-file }}")
+        ARGS=("scan" "${{ inputs.path }}" "--html" "${{ inputs.html-file }}")
+        [ -n "${{ inputs.profile }}" ] && ARGS+=("--carbon" "--profile" "${{ inputs.profile }}")
 
         case "${{ inputs.diff-mode }}" in
           staged) ARGS+=("--staged") ;;

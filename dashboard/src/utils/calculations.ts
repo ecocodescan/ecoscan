@@ -11,7 +11,7 @@ export const RESIDENTIAL_KWH_PER_HOME_YR = 1095;
 export const EPA_G_CO2_PER_MILE = 404;
 export const MATURE_TREE_KG_CO2_YR = 21.8;
 
-/** Compute Eco-Score letter grade aligned with EcoScan rubric. */
+/** Compute Eco-Score letter grade aligned with Ecoscan rubric. */
 export function computeEcoGrade(score: number): EcoGrade {
   if (score >= 95) return 'A+';
   if (score >= 85) return 'A';

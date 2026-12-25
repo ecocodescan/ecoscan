@@ -1,0 +1,20 @@
+{
+  "scope": "Synthetic tutorial. One detector version and one fixed API hardware class.",
+  "source": "Invented review cases and held-out meter windows for checking arithmetic only",
+  "independent": false,
+  "reviews": [
+    {"case_id":"a","rule":"ES-PY-15","language":"python","detected":true,"confirmed":true},
+    {"case_id":"b","rule":"ES-PY-15","language":"python","detected":true,"confirmed":false},
+    {"case_id":"c","rule":"ES-PY-15","language":"python","detected":false,"confirmed":true}
+  ],
+  "energy": {
+    "meter": "Synthetic rack AC readings with the same boundary as predictions",
+    "held_out": true,
+    "tolerance_percent": 10,
+    "windows": [
+      {"id":"idle","predicted_kwh":0.55,"reference_kwh":0.5},
+      {"id":"normal","predicted_kwh":1.0,"reference_kwh":1.0},
+      {"id":"peak","predicted_kwh":2.5,"reference_kwh":2.0}
+    ]
+  }
+}

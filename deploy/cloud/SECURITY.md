@@ -1,4 +1,4 @@
-# EcoScan managed deployment security review
+# Ecoscan managed deployment security review
 
 **Reviewed 20 December 2026 UTC** · [Live dashboard](https://ecoscan-dashboard.pages.dev) · [Release 1c6f0f7a](https://github.com/ecocodescan/ecoscan/commit/1c6f0f7afee69dc87fadccc54b6f824b08ce8c042afc064a0a70e46f05a103f4)
 
@@ -11,7 +11,7 @@ The release uses several well-established controls. Before broad production use,
 ```mermaid
 flowchart LR
   B[Browser] -->|HTTPS| P[Cloudflare Pages]
-  C[EcoScan CLI] -->|HTTPS| P
+  C[Ecoscan CLI] -->|HTTPS| P
   P -->|API routes| F[Pages Function]
   F -->|Separate HTTPS request with origin token| L[Render ingress]
   L -->|HTTP inside Render| A[Rust API]

@@ -43,7 +43,7 @@ pub fn serve_dashboard(
         .with_context(|| format!("Failed to bind web dashboard server on {addr}"))?;
     let store = HistoryStore::open(db_path)?;
 
-    println!("EcoScan Team Sustainability Dashboard listening at http://{addr}/");
+    println!("Ecoscan Team Sustainability Dashboard listening at http://{addr}/");
     println!("Reading SQLite store: {}", db_path.display());
     println!("Press Ctrl+C to stop.");
 
@@ -221,7 +221,7 @@ fn render_dashboard_html() -> String {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EcoScan Team &amp; Company Sustainability Dashboard</title>
+<title>Ecoscan Team &amp; Company Sustainability Dashboard</title>
 <style>
   :root { color-scheme: light dark; --bg:#f5faf7; --card:#ffffff; --text:#12211a; --muted:#51685c; --border:#d4e4da; --accent:#147a4b; }
   @media (prefers-color-scheme: dark) {
@@ -250,7 +250,7 @@ fn render_dashboard_html() -> String {
 <div class="wrap">
   <header>
     <div>
-      <h1>EcoScan Sustainability Hub</h1>
+      <h1>Ecoscan Sustainability Hub</h1>
       <div class="lbl">Team, Repository, Eco-Score &amp; Carbon Telemetry Overview</div>
     </div>
     <div class="controls">
@@ -400,7 +400,7 @@ mod tests {
             handle_http_request(&store, "GET / HTTP/1.1", None, None, None);
         assert_eq!(st_html, 200);
         assert!(ct_html.contains("text/html"));
-        assert!(String::from_utf8_lossy(&body_html).contains("EcoScan Sustainability Hub"));
+        assert!(String::from_utf8_lossy(&body_html).contains("Ecoscan Sustainability Hub"));
 
         let (st_api, _, body_api) =
             handle_http_request(&store, "GET /api/dashboard HTTP/1.1", None, None, None);

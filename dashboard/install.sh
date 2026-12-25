@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 # ==============================================================================
-# EcoScan Frontend Dashboard Standalone Installer (Mock Data + Nginx TLS 1.3 PQC)
+# Ecoscan Frontend Dashboard Standalone Installer (Mock Data + Nginx TLS 1.3 PQC)
 # Cross-platform (macOS Apple Silicon/Intel, Linux, Windows WSL2/Git Bash/MSYS2)
 #
 # - Checks prerequisites (Podman, openssl, curl)
@@ -100,8 +100,8 @@ prompt = no
 distinguished_name = dn
 x509_extensions = v3_ca
 [dn]
-CN = EcoScan Post-Quantum Root CA
-O = EcoScan Sustainability Security
+CN = Ecoscan Post-Quantum Root CA
+O = Ecoscan Sustainability Security
 [v3_ca]
 basicConstraints = critical, CA:TRUE, pathlen:1
 keyUsage = critical, keyCertSign, cRLSign, digitalSignature
@@ -124,7 +124,7 @@ prompt = no
 distinguished_name = dn
 [dn]
 CN = ecoscan-frontend
-O = EcoScan Enterprise Security
+O = Ecoscan Enterprise Security
 [v3_ext]
 basicConstraints = critical, CA:FALSE
 subjectKeyIdentifier = hash
@@ -237,7 +237,7 @@ case "${CMD}" in
 
   help|-h|--help)
     cat <<'EOF'
-EcoScan Dashboard Standalone Installer (Mock Data + Nginx TLS 1.3 PQC)
+Ecoscan Dashboard Standalone Installer (Mock Data + Nginx TLS 1.3 PQC)
 
 Usage: ./install.sh [up|down|logs|help]
   up    Check prerequisites, compile Dockerfile (mock mode), start Nginx TLS container

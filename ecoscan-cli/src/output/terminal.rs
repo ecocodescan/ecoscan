@@ -27,7 +27,7 @@ pub fn print_tool_overview() {
     println!();
     println!(
         "{} {} {}",
-        "EcoScan".bright_green().bold(),
+        "Ecoscan".bright_green().bold(),
         "|".dimmed(),
         format!("ecoCode Rules Engine v{}", env!("CARGO_PKG_VERSION"))
             .cyan()
@@ -94,12 +94,8 @@ pub fn print_tool_overview() {
     println!(
         "  ecoscan cache stats|prune|clear     Inspect or prune incremental SHA-256 file cache"
     );
-    println!(
-        "  ecoscan bench -- <cmd...>           Benchmark wall time, RSS, energy (mWh), & CO2eq"
-    );
-    println!(
-        "  ecoscan compare [from] [to]         Compare cloud regions, x86 vs ARM, grids, or langs"
-    );
+    println!("  ecoscan bench --profile NAME -- CMD  Benchmark wall time and model energy");
+    println!("  ecoscan compare FROM TO             Compare deployment scenarios");
     println!(
         "  ecoscan upgrade [--check]           Self-upgrade binary from GitHub Releases or archive"
     );
@@ -108,10 +104,9 @@ pub fn print_tool_overview() {
     println!(
         "  ecoscan export [--otlp <URL>]       Export company/team dashboard JSON or OTLP metrics"
     );
-    println!(
-        "  ecoscan estimate [<path>]           Model energy (kWh), SCI, idle power & CO2 savings"
-    );
-    println!("  ecoscan -v | --version              Print EcoScan & ecoCode version");
+    println!("  ecoscan estimate --profile NAME     Model an annual deployment scenario");
+    println!("  ecoscan measure [--input FILE]      Account for energy, electricity sources and SCI by interval");
+    println!("  ecoscan -v | --version              Print Ecoscan & ecoCode version");
     println!("  ecoscan -h | --help                 Show full CLI reference");
     println!();
     println!("SQLite History:");
@@ -203,6 +198,7 @@ pub fn print_enriched_terminal_report_with_top(
 /// Default CLI report: prints `ecoCode` header + version, formatted issue table, and summary.
 pub fn print_terminal_report(report: &ScanReport) {
     let env = EnrichedScanEnvelope {
+        measurement: None,
         report: report.clone(),
         organization: OrgMetadata::default(),
         project: ProjectProfile {
@@ -339,6 +335,7 @@ pub fn render_findings_table_limited(
 /// Verbose multi-line block report (`-f detailed`) with highlighted code snippets.
 pub fn print_detailed_report(report: &ScanReport) {
     let env = EnrichedScanEnvelope {
+        measurement: None,
         report: report.clone(),
         organization: OrgMetadata::default(),
         project: ProjectProfile {
@@ -377,7 +374,7 @@ pub fn print_compact_report(report: &ScanReport) {
         );
     }
     eprintln!(
-        "EcoScan (ecoCode v{}): {} issue(s) across {} file(s) ({} lines) in {}ms | Eco-Score: {:.1}/100 ({})",
+        "Ecoscan (ecoCode v{}): {} issue(s) across {} file(s) ({} lines) in {}ms | Eco-Score: {:.1}/100 ({})",
         report.version,
         report.issues.len(),
         report.files_scanned,
@@ -454,13 +451,13 @@ fn print_issue_block(issue: &Issue) {
 
 fn print_project_header_panel(report: &ScanReport, project: &ProjectProfile, org: &OrgMetadata) {
     let right_badge = format!(
-        "ecoCode v{} · EcoScan v{}",
+        "ecoCode v{} · Ecoscan v{}",
         report.version,
         env!("CARGO_PKG_VERSION")
     );
     println!(
         "{}",
-        render_panel_top("EcoScan Sustainability Analyzer", &right_badge, PANEL_W)
+        render_panel_top("Ecoscan Sustainability Analyzer", &right_badge, PANEL_W)
     );
 
     let proj_name = if project.project_name.is_empty() {
@@ -659,6 +656,10 @@ fn print_ecoscore_and_footprint_panel(
     if let Some(est) = carbon {
         println!(
             "{}",
+            render_panel_row("Annual preset scenario. Savings are hypothetical.", PANEL_W)
+        );
+        println!(
+            "{}",
             render_panel_cols(
                 &format!(
                     "Total Energy   : {:.1} kWh/yr ({:.1}W avg)",
@@ -671,6 +672,15 @@ fn print_ecoscore_and_footprint_panel(
                 PANEL_W
             )
         );
+        if let Some([low, high]) = est.cpu_load_range_kwh_year {
+            println!(
+                "{}",
+                render_panel_row(
+                    &format!("CPU 0–100%, other inputs fixed | {low:.1}–{high:.1} kWh/yr"),
+                    PANEL_W
+                )
+            );
+        }
         let waste_pct = if est.baseline_total_kwh_year > 0.0 {
             (est.kwh_saved_year / est.baseline_total_kwh_year) * 100.0
         } else {
@@ -682,14 +692,14 @@ fn print_ecoscore_and_footprint_panel(
                 .bold()
                 .to_string()
         } else {
-            "0.0 kWh/yr (0.0% static waste)".bright_green().to_string()
+            "0.0 kWh/yr (0.0% modeled)".bright_green().to_string()
         };
         println!(
             "{}",
             render_panel_cols(
-                &format!("Energy Waste   : {waste_val}"),
+                &format!("Scenario saving: {waste_val}"),
                 &format!(
-                    "Avoidable CO2  : {:.2} kgCO2eq/yr savable",
+                    "Scenario CO2   : {:.2} kgCO2eq/yr saved",
                     est.co2_saved_kg_year
                 ),
                 PANEL_W
@@ -1104,7 +1114,7 @@ fn print_previous_scan_comparison_panel(
     if let (Some(curr), Some(prev_waste)) = (carbon, d.previous_est_savings_kwh_year) {
         let dw = d.savings_kwh_delta.unwrap_or(0.0);
         let w_label = if dw < -0.05 {
-            format!("▼ {:.1} kWh/yr waste eliminated", dw.abs())
+            format!("▼ {:.1} kWh/yr less hypothetical waste", dw.abs())
                 .bright_green()
                 .bold()
                 .to_string()
@@ -1204,16 +1214,16 @@ fn print_developer_guidance_panel(
                 .to_string(),
             "CI Lock  : Protect this score with `ecoscan scan --min-score 100 --max-critical 0 --fail-on-regression`."
                 .to_string(),
-            "Telemetry: Validate live production joules via `ecoscan correlate --source kepler|scaphandre|codecarbon --file <data>`."
+            "Telemetry: Run `ecoscan measure` to account for timed Kepler or CodeCarbon readings."
                 .to_string(),
-            "Cloud/HW : Compare ARM64 Graviton & clean grid savings via `ecoscan estimate --instance m6i.xlarge`."
+            "Cloud/HW : Compare ARM64 Graviton & clean grid savings via `ecoscan estimate --profile aws-us-east-1 --instance m6i.xlarge`."
                 .to_string(),
         )
     } else if report.eco_score >= 85.0 && critical_cnt == 0 {
         let save_hint = carbon
             .map(|c| {
                 format!(
-                    "Cleaning {} issue(s) saves ~{:.1} kWh/yr ({:.2} kgCO2eq/yr).",
+                    "Hypothetical savings for {} issue(s) | {:.1} kWh/yr ({:.2} kgCO2eq/yr).",
                     report.issues.len(),
                     c.kwh_saved_year,
                     c.co2_saved_kg_year
@@ -1247,7 +1257,7 @@ fn print_developer_guidance_panel(
         let save_hint = carbon
             .map(|c| {
                 format!(
-                    "Addressing findings reclaims up to {:.1} kWh/yr & {:.2} kgCO2eq/yr (-{:.1}%).",
+                    "Hypothetical savings | {:.1} kWh/yr & {:.2} kgCO2eq/yr (-{:.1}%).",
                     c.kwh_saved_year, c.co2_saved_kg_year, c.optimization_potential_pct
                 )
             })
@@ -1278,7 +1288,7 @@ fn print_developer_guidance_panel(
         let save_hint = carbon
             .map(|c| {
                 format!(
-                    "Resolving these eliminates ~{:.1} kWh/yr & ~{:.2} kgCO2eq/yr of avoidable emissions.",
+                    "Hypothetical savings | {:.1} kWh/yr and {:.2} kgCO2eq/yr.",
                     c.kwh_saved_year, c.co2_saved_kg_year
                 )
             })
@@ -1826,7 +1836,7 @@ pub fn print_history_table(scans: &[ScanSummaryRow], db_path: &Path) {
     println!();
     println!(
         "{} {} {}",
-        "EcoScan History".bright_green().bold(),
+        "Ecoscan History".bright_green().bold(),
         "|".dimmed(),
         db_path.display().to_string().dimmed()
     );
@@ -1891,23 +1901,25 @@ pub fn print_telemetry_calibration_report(cal: &TelemetryCalibrationReport) {
             PANEL_W
         )
     );
-    println!(
-        "{}",
-        render_panel_cols(
-            &format!("Measured Avg  : {:.2} W", cal.mean_measured_watts),
-            &format!("Extrapolated  : {:.1} kWh/yr", cal.extrapolated_kwh_year),
-            PANEL_W
-        )
-    );
-    if let (Some(pred), Some(ratio)) = (cal.predicted_kwh_year, cal.variance_ratio) {
+    if let Some(w) = cal.measured_watts {
         println!(
             "{}",
-            render_panel_cols(
-                &format!("Static Model  : {:.1} kWh/yr", pred),
-                &format!(
-                    "Variance      : {:.2}x (implied ~{:.1}% CPU)",
-                    ratio, cal.implied_cpu_util_pct
-                ),
+            render_panel_row(&format!("Reported power {w:.2} W"), PANEL_W)
+        );
+    }
+    if let Some(pred) = cal.predicted_kwh_year {
+        println!(
+            "{}",
+            render_panel_row(
+                &format!("Static Model {pred:.1} kWh/yr (selected scan)"),
+                PANEL_W
+            )
+        );
+    } else {
+        println!(
+            "{}",
+            render_panel_row(
+                "Static Model unavailable. Select a modeled --scan-id",
                 PANEL_W
             )
         );
@@ -1923,7 +1935,7 @@ pub fn print_stats_dashboard(stats: &HistoryStats, db_path: &Path) {
     println!();
     println!(
         "{} {} {}",
-        "EcoScan Historical Analytics".bright_green().bold(),
+        "Ecoscan Historical Analytics".bright_green().bold(),
         "|".dimmed(),
         db_path.display().to_string().dimmed()
     );
@@ -2022,7 +2034,7 @@ pub fn print_diff_report(diff: &ScanDiff) {
     println!();
     println!(
         "{} #{} ({}) -> #{} ({})",
-        "EcoScan Scan Diff:".bright_green().bold(),
+        "Ecoscan Scan Diff:".bright_green().bold(),
         diff.base_scan.id,
         diff.base_scan.started_at,
         diff.head_scan.id,
@@ -2109,9 +2121,9 @@ pub fn print_carbon_estimate_report(est: &CarbonEstimateReport) {
     println!();
     println!(
         "{} {} {}",
-        "EcoScan Energy, CO2 & SCI Model".bright_green().bold(),
+        "Ecoscan Energy, CO2 & SCI Model".bright_green().bold(),
         "|".dimmed(),
-        "ISO/IEC 21031 · CCF · Boavizta · SWDM v4 · Pereira et al.".dimmed()
+        "Annual scenario with hypothetical savings".dimmed()
     );
     println!("{}", "=".repeat(88).dimmed());
     println!(
@@ -2165,27 +2177,24 @@ pub fn print_carbon_estimate_report(est: &CarbonEstimateReport) {
     }
 
     if !est.language_mix.is_empty() {
-        println!(
-            "\n  Language Energy Benchmarks (Pereira et al. SLE 2017 | I/O-weighted multiplier={:.2}x):",
-            est.dominant_language_multiplier
-        );
-        for lm in &est.language_mix {
-            println!(
-                "    - {:<14} {:<26} CPU Energy={:>5.2}x | Time={:>5.2}x | Effective={:.2}x",
-                lm.language.cyan(),
-                lm.execution_tier.dimmed(),
-                lm.energy_ratio_vs_c,
-                lm.time_ratio_vs_c,
-                lm.effective_workload_multiplier
-            );
-        }
+        let languages = est
+            .language_mix
+            .iter()
+            .map(|item| item.language.as_str())
+            .collect::<Vec<_>>();
+        println!("\n  Languages in findings | {}", languages.join(", "));
+        println!("  Use ecoscan workload to compare energy at equal offered load.");
     }
 
     println!("\n  Annual Footprint & Optimization Savings Projection:");
+    println!("  Savings are hypothetical. A preset provides no measured savings interval.");
     println!(
         "    Baseline Energy   : {:.1} kWh/yr (Compute {:.1} kWh + SWDM4 Network {:.1} kWh)",
         est.baseline_total_kwh_year, est.baseline_compute_kwh_year, est.baseline_network_kwh_year
     );
+    if let Some([low, high]) = est.cpu_load_range_kwh_year {
+        println!("    CPU 0–100%, other inputs fixed | {low:.1}–{high:.1} kWh/yr");
+    }
     println!(
         "    Baseline CO2eq    : {:.2} kgCO2eq/yr (Operational {:.2} kg + Embodied {:.2} kg)",
         est.baseline_total_co2_kg_year,
@@ -2212,10 +2221,10 @@ pub fn print_carbon_estimate_report(est: &CarbonEstimateReport) {
     );
 
     if !est.category_savings.is_empty() {
-        println!("\n  Savings Drivers by EcoScan Category:");
+        println!("\n  Hypothetical severity weights by category:");
         for cs in &est.category_savings {
             println!(
-                "    - {:<22} {:>2} issues | up to ~{:.1}% waste | {}",
+                "    - {:<22} {:>2} issues | weight {:.1}% | {}",
                 cs.category.bold(),
                 cs.issues_count,
                 cs.est_waste_reduction_pct,
@@ -2390,11 +2399,15 @@ pub fn print_audit_report(audit: &DependencyAuditReport) {
     println!("  Lockfile Packages   : {}", audit.total_lockfile_packages);
     println!("  Duplicate Packages  : {}", audit.duplicate_packages.len());
     println!(
-        "  Est. JS Bundle Size : {:.1} kB (SWDM v4: {:.2} gCO2eq / 1k loads @ {:.0} g/kWh)",
-        audit.estimated_js_bundle_kb,
-        audit.estimated_g_co2_per_1k_loads,
-        audit.grid_carbon_intensity_g_kwh
+        "  Est. JS Bundle Size : {:.1} kB",
+        audit.estimated_js_bundle_kb
     );
+    if let (Some(g), Some(i)) = (
+        audit.estimated_g_co2_per_1k_loads,
+        audit.grid_carbon_intensity_g_kwh,
+    ) {
+        println!("  SWDM v4 scenario    : {g:.2} gCO2eq / 1k loads @ {i:.1} g/kWh");
+    }
 
     if !audit.heavy_dependencies.is_empty() {
         println!("\n  Heavy Dependencies Detected:");
@@ -2436,21 +2449,12 @@ pub fn print_correlate_summary(samples: &[TelemetrySample], latest_est_kwh_yr: O
         println!();
         return;
     }
-    let avg_watts: Vec<f64> = samples.iter().filter_map(|s| s.cpu_watts).collect();
-    if !avg_watts.is_empty() {
-        let mean = avg_watts.iter().sum::<f64>() / (avg_watts.len() as f64);
-        let extrapolated_kwh_yr = (mean * 8760.0) / 1000.0;
-        println!(
-            "  Mean Measured CPU Power : {:.2} W (~{:.1} kWh/yr continuous)",
-            mean, extrapolated_kwh_yr
-        );
-        if let Some(pred) = latest_est_kwh_yr {
-            println!("  Prior Scan Static Model : {:.1} kWh/yr", pred);
-        }
+    if let Some(pred) = latest_est_kwh_yr {
+        println!("  Selected annual scenario {pred:.1} kWh/yr");
     }
     for s in samples.iter().take(10) {
         println!(
-            "    • [{}] host={} workload={} cpu={}W kwh={} co2={}g",
+            "    • [{}] host={} workload={} cpu={} W kwh={} co2={}g",
             s.provider.as_str(),
             s.node_or_host,
             s.workload_name.as_deref().unwrap_or("-"),
@@ -2474,7 +2478,7 @@ pub fn print_cache_stats(stats: &CacheStatsReport) {
     println!(
         "{}",
         render_panel_top(
-            "EcoScan Incremental File Cache",
+            "Ecoscan Incremental File Cache",
             &format!("{} entries", stats.total_entries),
             PANEL_W
         )
@@ -2570,7 +2574,7 @@ pub fn print_bench_report(rep: &BenchReport) {
     };
     println!(
         "{}",
-        render_panel_top("EcoScan Micro-Benchmark", &badge, PANEL_W)
+        render_panel_top("Ecoscan Micro-Benchmark", &badge, PANEL_W)
     );
     println!(
         "{}",
@@ -2642,7 +2646,7 @@ pub fn print_compare_report(cmp: &ScenarioComparison) {
     println!(
         "{}",
         render_panel_top(
-            "EcoScan What-If Carbon & Energy Comparison",
+            "Ecoscan What-If Carbon & Energy Comparison",
             &delta_tag,
             PANEL_W
         )
@@ -2683,6 +2687,19 @@ pub fn print_compare_report(cmp: &ScenarioComparison) {
             PANEL_W
         )
     );
+    if let (Some([a, b]), Some([c, d])) = (
+        cmp.baseline.cpu_load_range_kwh_year,
+        cmp.candidate.cpu_load_range_kwh_year,
+    ) {
+        println!(
+            "{}",
+            render_panel_cols(
+                &format!("CPU only 0–100%: {a:.1}–{b:.1} kWh/yr"),
+                &format!("CPU only 0–100%: {c:.1}–{d:.1} kWh/yr"),
+                PANEL_W
+            )
+        );
+    }
     println!(
         "{}",
         render_panel_cols(
@@ -2744,7 +2761,7 @@ pub fn print_upgrade_report(rep: &UpgradeReport) {
     if rep.updated {
         println!(
             "{} {} -> {} ({})",
-            "Upgraded EcoScan:".bright_green().bold(),
+            "Upgraded Ecoscan:".bright_green().bold(),
             rep.current_version,
             rep.target_version,
             rep.install_path
@@ -2762,7 +2779,7 @@ pub fn print_upgrade_report(rep: &UpgradeReport) {
         }
     } else if rep.already_up_to_date {
         println!(
-            "EcoScan v{} is already up to date (target v{}, platform {}).",
+            "Ecoscan v{} is already up to date (target v{}, platform {}).",
             rep.current_version, rep.target_version, rep.target_triple
         );
     } else {
@@ -2837,7 +2854,7 @@ mod tests {
         assert!(line_widths.windows(2).all(|w| w[0] == w[1]));
 
         // Check ANSI-stripped visible border alignment for panels
-        let top = render_panel_top("EcoScan Test", "A+ · 100.0/100", PANEL_W);
+        let top = render_panel_top("Ecoscan Test", "A+ · 100.0/100", PANEL_W);
         let row = render_panel_cols("Project : demo", "Repo : org/demo", PANEL_W);
         let bot = render_panel_bottom(PANEL_W);
         assert_eq!(visible_char_len(&top), PANEL_W + 4);

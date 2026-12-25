@@ -1,4 +1,4 @@
-//! Persistent SQLite storage for EcoScan scan history, diffs, and longitudinal stats.
+//! Persistent SQLite storage for Ecoscan scan history, diffs, and longitudinal stats.
 
 use crate::cache::{CachedFileEntry, ScanCacheBackend};
 use crate::carbon::CarbonEstimateReport;
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i32 = 7;
+const SCHEMA_VERSION: i32 = 8;
 
 /// Captured filter & rule configuration serialized alongside each stored scan.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -261,7 +261,7 @@ pub struct BenchmarkRunRecord {
     pub grid_intensity: f64,
 }
 
-/// SQLite-backed persistence handle for EcoScan scan history and analytics.
+/// SQLite-backed persistence handle for Ecoscan scan history and analytics.
 pub struct HistoryStore {
     conn: Connection,
     path: PathBuf,
@@ -565,6 +565,11 @@ impl HistoryStore {
             params![SCHEMA_VERSION, now_iso],
         )?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        ensure_columns(
+            &tx,
+            "scans",
+            &[("carbon_snapshot", "TEXT"), ("measurement", "TEXT")],
+        )?;
         ensure_columns(&tx, "benchmark_runs", &[("git_commit", "TEXT")])?;
         tx.commit()?;
         Ok(())
@@ -610,7 +615,7 @@ impl HistoryStore {
         report: &ScanReport,
         filter: &FilterSnapshot,
     ) -> Result<RecordedScanOutcome> {
-        self.record_scan_full(report, filter, None, None, None, None)
+        self.record_scan_full(report, filter, None, None, None, None, None)
     }
 
     /// Atomically persists a completed `ScanReport` together with optional energy/SCI carbon estimates.
@@ -620,10 +625,11 @@ impl HistoryStore {
         filter: &FilterSnapshot,
         carbon: Option<&CarbonEstimateReport>,
     ) -> Result<RecordedScanOutcome> {
-        self.record_scan_full(report, filter, carbon, None, None, None)
+        self.record_scan_full(report, filter, carbon, None, None, None, None)
     }
 
     /// Full enterprise persistence including project topology, org/team dimensions, and quality gate status.
+    #[allow(clippy::too_many_arguments)]
     pub fn record_scan_full(
         &mut self,
         report: &ScanReport,
@@ -632,6 +638,7 @@ impl HistoryStore {
         project: Option<&ProjectProfile>,
         org: Option<&OrgMetadata>,
         gate: Option<&QualityGateResult>,
+        measurement: Option<&serde_json::Value>,
     ) -> Result<RecordedScanOutcome> {
         let canonical = resolve_canonical_root(&report.root);
         let canonical_str = canonical.display().to_string();
@@ -754,6 +761,16 @@ impl HistoryStore {
             ],
         )?;
         let scan_id = tx.last_insert_rowid();
+        if carbon.is_some() || measurement.is_some() {
+            tx.execute(
+                "UPDATE scans SET carbon_snapshot=?1,measurement=?2 WHERE id=?3",
+                params![
+                    carbon.map(serde_json::to_string).transpose()?,
+                    measurement.map(serde_json::to_string).transpose()?,
+                    scan_id
+                ],
+            )?;
+        }
         if !report.coverage.components.is_empty() {
             tx.execute(
                 "INSERT INTO component_scores(scan_id,path,score)
@@ -1360,7 +1377,22 @@ impl HistoryStore {
             .map_err(Into::into)
     }
 
-    fn find_scan_summary(&self, scan_ref: &str) -> Result<Option<ScanSummaryRow>> {
+    pub fn saved_carbon(
+        &self,
+        id: i64,
+    ) -> Result<(Option<CarbonEstimateReport>, Option<serde_json::Value>)> {
+        let (annual, window): (Option<String>, Option<String>) = self.conn.query_row(
+            "SELECT carbon_snapshot,measurement FROM scans WHERE id=?1",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok((
+            annual.as_deref().map(serde_json::from_str).transpose()?,
+            window.as_deref().map(serde_json::from_str).transpose()?,
+        ))
+    }
+
+    pub fn find_scan_summary(&self, scan_ref: &str) -> Result<Option<ScanSummaryRow>> {
         let trimmed = scan_ref.trim().trim_start_matches('#');
         let numeric_id: Option<i64> = trimmed.parse().ok();
         if trimmed.is_empty() || !trimmed.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
@@ -2079,7 +2111,10 @@ fn compute_prior_scan_delta(
     let prev: Option<PriorScanMeta> = conn
         .query_row(
             "SELECT id, started_at, eco_score, eco_grade, total_issues,
-                    est_kwh_year, est_co2_kg_year, est_savings_kwh_year, est_savings_kg_year, git_commit
+                    CASE WHEN carbon_snapshot IS NOT NULL THEN est_kwh_year END,
+                    CASE WHEN carbon_snapshot IS NOT NULL THEN est_co2_kg_year END,
+                    CASE WHEN carbon_snapshot IS NOT NULL THEN est_savings_kwh_year END,
+                    CASE WHEN carbon_snapshot IS NOT NULL THEN est_savings_kg_year END, git_commit
              FROM scans WHERE project_id = ?1 AND (?2 IS NULL OR json_extract(filter_snapshot_json,'$.digest')=?2) ORDER BY id DESC LIMIT 1",
             params![project_id,digest],
             |r| {

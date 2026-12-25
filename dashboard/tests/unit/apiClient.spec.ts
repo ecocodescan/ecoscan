@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, EcoScanApiClient } from '@/api/client';
+import { ApiError, EcoscanApiClient } from '@/api/client';
 
-describe('EcoScanApiClient', () => {
+describe('EcoscanApiClient', () => {
   it('fetches overview telemetry from configured base URL', async () => {
     const mockFetch = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ organizationName: 'acme', ecoScore: 86.2 }), {
@@ -10,7 +10,7 @@ describe('EcoScanApiClient', () => {
       })
     );
 
-    const client = new EcoScanApiClient({
+    const client = new EcoscanApiClient({
       baseUrl: 'http://localhost:8080/',
       fetchImpl: mockFetch as unknown as typeof fetch
     });
@@ -34,7 +34,7 @@ describe('EcoScanApiClient', () => {
       })
     );
 
-    const client = new EcoScanApiClient({
+    const client = new EcoscanApiClient({
       baseUrl: 'http://localhost:8080',
       fetchImpl: mockFetch as unknown as typeof fetch
     });
@@ -54,7 +54,7 @@ describe('EcoScanApiClient', () => {
       })
     );
 
-    const client = new EcoScanApiClient({
+    const client = new EcoscanApiClient({
       baseUrl: 'http://localhost:8080',
       fetchImpl: mockFetch as unknown as typeof fetch
     });
@@ -79,7 +79,7 @@ it('continues the repository directory with a team-scoped cursor', async () => {
   const fetchImpl = vi.fn()
     .mockResolvedValueOnce(Response.json({team:{id:73},repositories:[{name:'a'}],repositoriesNextCursor:'next'}))
     .mockResolvedValueOnce(Response.json({items:[{name:'b'}],nextCursor:null}));
-  const client = new EcoScanApiClient({baseUrl:'https://localhost', fetchImpl});
+  const client = new EcoscanApiClient({baseUrl:'https://localhost', fetchImpl});
   expect((await client.getTeamDetail(73)).repositories.map(repo => repo.name)).toEqual(['a','b']);
   expect(fetchImpl.mock.calls[1]?.[0]).toContain('team_id=73&cursor=next&limit=500');
 });

@@ -93,7 +93,7 @@ pub fn generate_self_signed_dev_cert(cert_path: &Path, key_path: &Path) -> Resul
         .push(DnType::CommonName, "ecoscan-api");
     params
         .distinguished_name
-        .push(DnType::OrganizationName, "EcoScan Botanical Telemetry");
+        .push(DnType::OrganizationName, "Ecoscan Botanical Telemetry");
     params
         .subject_alt_names
         .push(SanType::IpAddress(IpAddr::V4(Ipv4Addr::LOCALHOST)));

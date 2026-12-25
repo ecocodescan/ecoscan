@@ -48,7 +48,7 @@ impl Modify for SecurityAddon {
         components.add_security_scheme(
             "ApiKeyAuth",
             SecurityScheme::ApiKey(ApiKey::Header(ApiKeyValue::with_description(
-                "X-EcoScan-Api-Key",
+                "X-Ecoscan-Api-Key",
                 "Scoped SHA-256 CI/CD service-account API key for automated scan ingestion",
             ))),
         );
@@ -58,9 +58,9 @@ impl Modify for SecurityAddon {
 #[derive(OpenApi)]
 #[openapi(
     info(
-        title = "EcoScan Enterprise Sustainability Telemetry API",
+        title = "Ecoscan Enterprise Sustainability Telemetry API",
         version = "1.0.0",
-        description = "EcoScan metadata, observed daily history and modeled SCI. Bearer JWT for users and write-only keys for CI. TLS 1.3 with hybrid X25519MLKEM768 and PostgreSQL 19.",
+        description = "Ecoscan metadata, observed daily history and modeled SCI. Bearer JWT for users and write-only keys for CI. TLS 1.3 with hybrid X25519MLKEM768 and PostgreSQL 19.",
         license(name = "GPL-3.0-or-later")
     ),
     servers(

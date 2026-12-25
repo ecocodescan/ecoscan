@@ -1,4 +1,4 @@
-# EcoScan dashboard
+# Ecoscan dashboard
 
 Use the dashboard to find a repository that needs attention, assign a finding and check the next scan. Start in `dashboard/`. The [guided tour](docs/user-guide.md) follows `acme/payment-gateway` and explains the numbers on screen.
 

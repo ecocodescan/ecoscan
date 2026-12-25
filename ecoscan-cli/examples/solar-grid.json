@@ -1,0 +1,47 @@
+{
+  "boundary": "Synthetic example. API servers and facility overhead",
+  "exclusions": "Demonstration only. Database, clients and network excluded",
+  "start": "2026-06-01T08:00:00+05:30",
+  "end": "2026-06-01T10:00:00+05:30",
+  "unit": "requests",
+  "completed": 10000,
+  "count_source": "Synthetic gateway success count",
+  "components": [
+    {
+      "name": "checkout",
+      "hosting": "on-premises",
+      "deployment": "Kubernetes with containerd",
+      "region": "Example site A",
+      "hardware": "Intel, dedicated nodes, 32 GB RAM, no GPU",
+      "os": "Linux",
+      "runtime": "Java 21",
+      "autoscaling": "One to two nodes at 09:00",
+      "coverage": "Whole IT including idle, RAM and storage. Network outside this example",
+      "intervals": [
+        {
+          "end": "2026-06-01T09:00:00+05:30",
+          "replicas": 1,
+          "energy_source": "Synthetic per-node power and site PUE",
+          "energy": {"kind":"power","watts":200,"pue":1.25},
+          "supplies": [
+            {"source":"on-site solar","evidence":"Illustrative site meter and lifecycle factor","percent":80,"g_per_kwh":50},
+            {"source":"grid","evidence":"Illustrative hourly grid lifecycle factor","percent":20,"g_per_kwh":800}
+          ],
+          "embodied_source":"Synthetic hardware lifecycle data",
+          "embodied":{"kind":"hardware","host_kg":400,"lifetime_hours":40000,"share_per_replica":1}
+        },
+        {
+          "end": "2026-06-01T10:00:00+05:30",
+          "replicas": 2,
+          "energy_source": "Synthetic per-node power and site PUE",
+          "energy": {"kind":"power","watts":200,"pue":1.25},
+          "supplies": [
+            {"source":"coal-heavy grid","evidence":"Illustrative hourly grid lifecycle factor","percent":100,"g_per_kwh":800}
+          ],
+          "embodied_source":"Synthetic hardware lifecycle data",
+          "embodied":{"kind":"hardware","host_kg":400,"lifetime_hours":40000,"share_per_replica":1}
+        }
+      ]
+    }
+  ]
+}

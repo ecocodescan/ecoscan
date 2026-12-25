@@ -52,6 +52,22 @@ pub fn emit_enriched_report_with_top(
         println!("Not analyzed — no eligible files");
         return Ok(());
     }
+    if let Some(m) = &env.measurement {
+        if matches!(format, OutputFormat::Terminal | OutputFormat::Detailed) {
+            let rate = if m["sci_g_per_unit"].is_number() {
+                format!("{} g CO2e per {}", m["sci_g_per_unit"], m["inputs"]["unit"])
+            } else {
+                "undefined (no completed work)".to_owned()
+            };
+            println!(
+                "Inventory {} to {} | {} kWh | {} g CO2e | SCI {}",
+                m["inputs"]["start"], m["inputs"]["end"], m["energy_kwh"], m["total_co2e_g"], rate
+            );
+            if let Some(bounds) = m["electricity"]["energy_bounds_kwh"].as_array() {
+                println!("Supplied error bounds | {}–{} kWh", bounds[0], bounds[1]);
+            }
+        }
+    }
     match format {
         OutputFormat::Json => {
             println!("{}", serde_json::to_string_pretty(env)?);

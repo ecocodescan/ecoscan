@@ -109,7 +109,7 @@ async function main() {
   };
   const report = await summarize(get);
   const text = [
-    "EcoScan fleet report · " + report.asOf,
+    "Ecoscan fleet report · " + report.asOf,
     report.repositories + " repositories",
     "Annual modeled kg CO2e / kWh · " +
       (report.budget.annualKg ?? "unknown") +
@@ -143,7 +143,7 @@ async function main() {
       input:
         "To: " +
         env.ALERT_TO +
-        "\nSubject: EcoScan fleet alerts\nContent-Type: text/plain; charset=utf-8\n\n" +
+        "\nSubject: Ecoscan fleet alerts\nContent-Type: text/plain; charset=utf-8\n\n" +
         text +
         "\n",
       timeout: 30000,

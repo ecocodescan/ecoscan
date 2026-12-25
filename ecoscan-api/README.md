@@ -1,4 +1,4 @@
-# EcoScan API
+# Ecoscan API
 
 The Rust API accepts scanner metadata, manages sessions and serves repository history, reviews and sustainability reports. Axum and Tokio handle HTTP, SQLx connects to PostgreSQL, and Liquibase installs the schema before rollout.
 
@@ -20,7 +20,7 @@ Run `./install.sh up` from this directory with Bash, Podman, Compose and OpenSSL
 
 Local identity bootstrap is limited to the default organization. The first user becomes `org_admin` and subsequent users default to `developer`. The submitted role label cannot grant privileges. The managed flow requires a one-use invitation. See [provisioning](ARCHITECTURE.md).
 
-Send a Bearer access JWT for user operations. Send `X-EcoScan-Api-Key` on ingestion only. The local convenience value comes from `ECOSCAN_INGEST_API_KEY`. Supplying it disables production startup. Use management endpoints to issue scoped keys in production. Only explicit HTTPS origins in `CORS_ALLOWED_ORIGINS` can use credentialed browser requests.
+Send a Bearer access JWT for user operations. Send `X-Ecoscan-Api-Key` on ingestion only. The local convenience value comes from `ECOSCAN_INGEST_API_KEY`. Supplying it disables production startup. Use management endpoints to issue scoped keys in production. Only explicit HTTPS origins in `CORS_ALLOWED_ORIGINS` can use credentialed browser requests.
 
 ## Follow a submission
 

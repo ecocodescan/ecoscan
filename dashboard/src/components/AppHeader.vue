@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import EcoScanLogo from '@/components/EcoScanLogo.vue';
+import EcoscanWordmark from '@/components/EcoscanWordmark.vue';
 import { useTelemetryStore } from '@/stores/telemetry';
 
 const props = withDefaults(
@@ -117,8 +117,8 @@ onBeforeUnmount(() => {
       class="max-w-7xl mx-auto px-page-margin min-h-16 flex flex-wrap py-2 md:py-0 lg:grid lg:grid-cols-12 items-center justify-between gap-gutter-md"
     >
       <div class="lg:col-span-3 flex items-center">
-        <RouterLink to="/" class="flex" aria-label="EcoScan Overview Home">
-          <EcoScanLogo wordmark-tone="primary" />
+        <RouterLink to="/" class="flex" aria-label="Ecoscan Overview Home">
+          <EcoscanWordmark wordmark-tone="primary" />
         </RouterLink>
       </div>
 

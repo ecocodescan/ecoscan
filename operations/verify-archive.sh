@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore a trusted custom-format EcoScan archive into an isolated ephemeral container.
+# Restore a trusted custom-format Ecoscan archive into an isolated ephemeral container.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 archive="${1:?Supply the absolute path to a trusted pg_dump -Fc archive}"

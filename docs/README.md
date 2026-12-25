@@ -1,12 +1,12 @@
-# EcoScan documentation
+# Ecoscan documentation
 
 Start with the [project overview](../README.md). Follow a row below for a specific task. Commands in the workspace guides use the repository root. Component guides name their own working directory.
 
-![EcoScan field guide. From a local code review to team sustainability reporting.](images/ecoscan.svg)
+![Ecoscan field guide. From a local code review to team sustainability reporting.](images/ecoscan.svg)
 
 | I want to… | Start here | Continue with |
 |---|---|---|
-| Try EcoScan without a server | [Run the CLI](../ecoscan-cli/README.md) | [Interpret a rule](../ecoscan-cli/RULEBOOK.md) · [Understand scoring and caching](../ecoscan-cli/ARCHITECTURE.md) |
+| Try Ecoscan without a server | [Run the CLI](../ecoscan-cli/README.md) | [Interpret a rule](../ecoscan-cli/RULEBOOK.md) · [Understand scoring and caching](../ecoscan-cli/ARCHITECTURE.md) |
 | Run a local stack | [Local setup](../LOCAL_SETUP.md) | [Platform architecture](../ARCHITECTURE.md) |
 | Explore the interface | [Dashboard](../dashboard/README.md) | [Sample datasets](../dashboard/MOCK_DATA.md) · [User walkthrough](../dashboard/docs/user-guide.md) |
 | Evaluate a change | [SCI and measurements](../dashboard/docs/sustainability-methodology.md) | [Policies and accounts](../dashboard/docs/administration.md) |

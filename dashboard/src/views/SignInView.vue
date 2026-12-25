@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import EcoScanLogo from '@/components/EcoScanLogo.vue';
+import EcoscanWordmark from '@/components/EcoscanWordmark.vue';
 import { postAuthTarget } from '@/utils/postAuthTarget';
 import { useTelemetryStore } from '@/stores/telemetry';
 
@@ -47,7 +47,7 @@ async function handleSubmit() {
 
 function toggleRecovery() {
   if (store.dataMode === 'mock') {
-    authError.value = 'Password recovery requires the EcoScan API.';
+    authError.value = 'Password recovery requires the Ecoscan API.';
     return;
   }
   recovery.value = !recovery.value;
@@ -78,7 +78,7 @@ function handleGoogleSignIn() {
       />
 
       <div class="relative z-10 flex items-center">
-        <EcoScanLogo wordmark-tone="inverse" />
+        <EcoscanWordmark wordmark-tone="inverse" />
       </div>
 
       <div class="relative z-10 my-gutter-xl flex flex-col gap-gutter-lg max-w-lg">
@@ -151,7 +151,7 @@ function handleGoogleSignIn() {
             class="font-headline text-headline-lg text-light-on-surface"
             data-design-text-token="headline-lg"
           >
-            Sign in to EcoScan
+            Sign in to Ecoscan
           </h2>
           <p
             class="font-body text-body-md text-light-on-surface-variant"
@@ -287,7 +287,7 @@ function handleGoogleSignIn() {
 
         <div class="text-center">
           <span class="font-body text-body-sm text-light-on-surface-variant">
-            New to EcoScan?
+            New to Ecoscan?
             <RouterLink
               to="/register"
               class="font-label text-label-lg text-light-primary hover:underline ml-1"
@@ -300,7 +300,7 @@ function handleGoogleSignIn() {
         <footer
           class="pt-gutter-md border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-xs text-body-sm text-light-on-surface-variant"
         >
-          <span>© 2026 ecoscan</span>
+          <span>© 2026 Ecoscan</span>
           <div class="flex items-center gap-gutter-sm font-label text-label-sm">
             <a
               href="https://www.iso.org/standard/86612.html"

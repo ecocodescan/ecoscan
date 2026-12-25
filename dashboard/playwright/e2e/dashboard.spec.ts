@@ -1,7 +1,7 @@
 import { expect, test, signIn } from './standalone';
 import { test as signedOut } from '@playwright/test';
 
-test.describe('EcoScan Dashboard End-to-End Flows', () => {
+test.describe('Ecoscan Dashboard End-to-End Flows', () => {
   test('matches the Stitch overview on a dark device', async ({
     page
   }) => {
@@ -110,14 +110,14 @@ test.describe('EcoScan Dashboard End-to-End Flows', () => {
   test('supports Sign In, Register, and standalone overlay routes', async ({ page }) => {
     await page.getByTestId('user-menu-btn').click();
     await page.getByRole('menuitem', { name: 'Sign Out' }).click();
-    await expect(page.getByRole('heading', { name: 'Sign in to EcoScan' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign in to Ecoscan' })).toBeVisible();
     await signIn(page);
     await expect(page).toHaveURL(/\/$/);
 
     await page.getByTestId('user-menu-btn').click();
     await page.getByRole('menuitem', { name: 'Sign Out' }).click();
     await page.goto('/register');
-    await expect(page.getByRole('heading', { name: 'Create your EcoScan account' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create your Ecoscan account' })).toBeVisible();
 
     await page.goto('/login');
     await signIn(page);

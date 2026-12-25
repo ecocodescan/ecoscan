@@ -144,7 +144,7 @@ function toPemCert(derBuffer) {
 function createSignedX509Certificate({
   subjectCn,
   issuerCn,
-  organization = 'EcoScan Botanical Telemetry',
+  organization = 'Ecoscan Botanical Telemetry',
   organizationalUnit = 'Post-Quantum Zero Trust',
   publicKey,
   issuerPublicKey,
@@ -246,8 +246,8 @@ export function generateAllCerts(projectRoot, options = {}) {
   const leafPair = crypto.generateKeyPairSync('ec', { namedCurve: 'P-384' });
 
   const caCertPem = createSignedX509Certificate({
-    subjectCn: 'EcoScan Post-Quantum Root CA',
-    issuerCn: 'EcoScan Post-Quantum Root CA',
+    subjectCn: 'Ecoscan Post-Quantum Root CA',
+    issuerCn: 'Ecoscan Post-Quantum Root CA',
     publicKey: caPair.publicKey,
     issuerPublicKey: caPair.publicKey,
     signingPrivateKey: caPair.privateKey,
@@ -259,7 +259,7 @@ export function generateAllCerts(projectRoot, options = {}) {
 
   const leafCertPem = createSignedX509Certificate({
     subjectCn: 'localhost',
-    issuerCn: 'EcoScan Post-Quantum Root CA',
+    issuerCn: 'Ecoscan Post-Quantum Root CA',
     publicKey: leafPair.publicKey,
     issuerPublicKey: caPair.publicKey,
     signingPrivateKey: caPair.privateKey,
@@ -289,8 +289,8 @@ export function generateAllCerts(projectRoot, options = {}) {
     const pqLeafPair = crypto.generateKeyPairSync('ml-dsa-65');
 
     const pqCaCertPem = createSignedX509Certificate({
-      subjectCn: 'EcoScan FIPS-204 ML-DSA-65 Root CA',
-      issuerCn: 'EcoScan FIPS-204 ML-DSA-65 Root CA',
+      subjectCn: 'Ecoscan FIPS-204 ML-DSA-65 Root CA',
+      issuerCn: 'Ecoscan FIPS-204 ML-DSA-65 Root CA',
       publicKey: pqCaPair.publicKey,
       issuerPublicKey: pqCaPair.publicKey,
       signingPrivateKey: pqCaPair.privateKey,
@@ -302,7 +302,7 @@ export function generateAllCerts(projectRoot, options = {}) {
 
     const pqLeafCertPem = createSignedX509Certificate({
       subjectCn: 'localhost',
-      issuerCn: 'EcoScan FIPS-204 ML-DSA-65 Root CA',
+      issuerCn: 'Ecoscan FIPS-204 ML-DSA-65 Root CA',
       publicKey: pqLeafPair.publicKey,
       issuerPublicKey: pqCaPair.publicKey,
       signingPrivateKey: pqCaPair.privateKey,

@@ -1,4 +1,4 @@
-# EcoScan live database checks
+# Ecoscan live database checks
 
 The Administration panel shows the five newest checks across the installation. Each check contains only a random UUID and a database timestamp. Keep tenant data out of this table. The Pages Function verifies the current admin session through Render before sealing the fixed query and again at renewal. Only the server can issue a subscription. The browser holds the short-lived result in memory.
 

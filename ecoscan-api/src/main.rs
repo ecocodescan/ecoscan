@@ -1,4 +1,4 @@
-//! EcoScan Enterprise API binary entrypoint.
+//! Ecoscan Enterprise API binary entrypoint.
 //!
 //! Supports:
 //! - Default server run (`Strict TLS 1.3 + Post-Quantum X25519MLKEM768` + optional HTTP->HTTPS 301 redirector)
@@ -34,7 +34,7 @@ use tracing::{info, warn};
 #[command(
     name = "ecoscan-api",
     version,
-    about = "EcoScan Enterprise Sustainability API (GCP / Postgres 17 / Strict PQC TLS 1.3)"
+    about = "Ecoscan Enterprise Sustainability API (GCP / Postgres 17 / Strict PQC TLS 1.3)"
 )]
 struct CliFlags {
     /// Export the OpenAPI 3.1.0 YAML specification to stdout or file and exit
@@ -63,7 +63,7 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    let cfg = Arc::new(AppConfig::from_env().context("Invalid EcoScan API configuration")?);
+    let cfg = Arc::new(AppConfig::from_env().context("Invalid Ecoscan API configuration")?);
     init_tracing(&cfg);
 
     info!(
@@ -73,7 +73,7 @@ async fn main() -> Result<()> {
         gcp_region = %cfg.gcp_default_region,
         https = cfg.https_enabled,
         pqc = if cfg.https_enabled { PQC_KEM_LABEL } else { "edge-managed" },
-        "Starting EcoScan Enterprise API"
+        "Starting Ecoscan Enterprise API"
     );
 
     if cfg.https_enabled {

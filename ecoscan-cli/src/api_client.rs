@@ -225,7 +225,7 @@ pub fn build_ingest_scan_payload(env: &EnrichedScanEnvelope) -> ApiIngestScanPay
                 suggested_fix: bound_api_text(
                     &issue.recommendation,
                     512,
-                    "Review and refactor per EcoScan green coding guideline",
+                    "Review and refactor per Ecoscan green coding guideline",
                 ),
                 remediation_minutes: issue.remediation_minutes,
             }
@@ -242,10 +242,9 @@ pub fn build_ingest_scan_payload(env: &EnrichedScanEnvelope) -> ApiIngestScanPay
             .and_then(|c| c.profile.profile_name.split('-').next())
             .filter(|p| matches!(*p, "gcp" | "aws" | "azure"))
             .map(str::to_owned),
-        boundary: env
-            .carbon
-            .as_ref()
-            .map(|_| "Annual application compute, allocated hardware and network".to_string()),
+        boundary: env.carbon.as_ref().map(|_| {
+            "ecoscan-annual-2: compute, allocated hardware and network electricity".to_string()
+        }),
         intensity_source: env.carbon.as_ref().map(|c| {
             bound_api_text(
                 c.profile
@@ -515,7 +514,7 @@ fn send(
             request = if is_compact_jwt(value) {
                 request.bearer_auth(value)
             } else {
-                request.header("X-EcoScan-Api-Key", value)
+                request.header("X-Ecoscan-Api-Key", value)
             };
         }
         match request.send() {
@@ -562,6 +561,7 @@ mod tests {
     #[test]
     fn builds_ingest_scan_payload_matching_api_oas_contract() {
         let env = EnrichedScanEnvelope {
+            measurement: None,
             report: ScanReport {
                 coverage: Default::default(),
                 version: "0.0.1".to_string(),

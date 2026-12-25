@@ -10,7 +10,7 @@ escape_js_string() {
   printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\r//g' | tr '\n' ' '
 }
 
-APP_NAME=$(escape_js_string "${VITE_APP_NAME:-EcoScan Telemetry}")
+APP_NAME=$(escape_js_string "${VITE_APP_NAME:-Ecoscan Telemetry}")
 PROFILE=$(escape_js_string "${VITE_MOCK_PROFILE:-stitch}")
 DATA_MODE=$(escape_js_string "${VITE_DATA_MODE:-mock}")
 API_BASE_URL=$(escape_js_string "${VITE_API_BASE_URL:-https://localhost:8444}")
@@ -52,8 +52,8 @@ prompt = no
 distinguished_name = dn
 x509_extensions = v3_ca
 [dn]
-CN = EcoScan Post-Quantum Root CA
-O = EcoScan Botanical Telemetry
+CN = Ecoscan Post-Quantum Root CA
+O = Ecoscan Botanical Telemetry
 [v3_ca]
 basicConstraints = critical, CA:TRUE, pathlen:1
 keyUsage = critical, keyCertSign, cRLSign, digitalSignature
@@ -65,7 +65,7 @@ prompt = no
 distinguished_name = dn
 [dn]
 CN = localhost
-O = EcoScan Botanical Telemetry
+O = Ecoscan Botanical Telemetry
 [v3_ext]
 basicConstraints = critical, CA:FALSE
 subjectKeyIdentifier = hash
@@ -200,7 +200,7 @@ if ($request_method = OPTIONS) {
   add_header Access-Control-Allow-Origin $ecoscan_cors_origin always;
   add_header Access-Control-Allow-Credentials $ecoscan_cors_creds always;
   add_header Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS" always;
-  add_header Access-Control-Allow-Headers "Accept, Authorization, Content-Type, Idempotency-Key, X-EcoScan-Api-Key, X-EcoScan-Org, X-Request-Id" always;
+  add_header Access-Control-Allow-Headers "Accept, Authorization, Content-Type, Idempotency-Key, X-Ecoscan-Api-Key, X-Ecoscan-Org, X-Request-Id" always;
   add_header Access-Control-Max-Age 3600 always;
   add_header Vary "Origin" always;
   return 204;

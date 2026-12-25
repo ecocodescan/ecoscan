@@ -82,7 +82,7 @@ export function getEnvConfig(
   const appName =
     nonEmptyString(winOverrides.VITE_APP_NAME) ??
     nonEmptyString(buildEnv.VITE_APP_NAME) ??
-    'EcoScan Telemetry';
+    'Ecoscan Telemetry';
 
   const rawDataMode =
     nonEmptyString(winOverrides.VITE_DATA_MODE) ?? nonEmptyString(buildEnv.VITE_DATA_MODE);

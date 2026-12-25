@@ -1,0 +1,204 @@
+# Proposed test inputs. References identify precedent, not guaranteed limits.
+
+[[plan]]
+ids = ["GCI75", "GCI105", "RB-04"]
+inputs = "1, 100, 5000 appends of 30 ASCII characters. Repeat with variable UTF-8 widths. Only 5000 x 30 is the Microsoft C# example."
+track = "Total output bytes, intermediate allocations, GC and CPU. Compare equivalent final strings."
+reference = "https://learn.microsoft.com/en-us/troubleshoot/developer/visualstudio/csharp/language-compilers/string-concatenation"
+
+[[plan]]
+ids = ["GCI1", "GCI72", "GCI502", "GCI606", "CRJVM206", "RB-01", "CALLGRAPH-N1", "GCI535-DART"]
+inputs = "1, 5, 10, 15, 20 lookups per request. TechEmpower DB counts adapted for other I/O. Test repeated and distinct keys."
+track = "Calls, bytes, retries and client plus downstream CPU. For one batch replacing n calls, n minus 1 calls avoided."
+reference = "https://github.com/TechEmpower/FrameworkBenchmarks/wiki/Project-Information-Framework-Tests-Overview"
+
+[[plan]]
+ids = ["GCI5", "GCI78"]
+inputs = "1, 10, 1000 executions per connection, warm and cold plan caches"
+track = "Parse, bind and execution CPU, database calls and rows committed"
+
+[[plan]]
+ids = ["GCI13", "GCI24", "S6904", "RB-02", "ES-SQL-01", "ES-PY-17", "ES-PY-21", "ES-PY-22"]
+inputs = "1, 100, 10000 qualifying rows, first and last pages, reuse on/off"
+track = "Fetched rows, objects materialized, rows examined, round trips and memory peak"
+
+[[plan]]
+ids = ["GCI74", "GCI95", "GCI96"]
+inputs = "1, 100, 5000 rows, one required column and 0, 100, 1000 unused bytes per row"
+track = "Decoded columns and excess bytes = rows times unused width before compression"
+
+[[plan]]
+ids = ["CRJVM-INDEX", "CAST-06", "CAST-07", "CAST-08", "CAST-09", "CAST-10", "CAST-11", "CAST-12", "ES-SQL-02", "ES-SQL-04", "ES-SQL-07"]
+inputs = "100000 and 10000000 rows from pgbench scale 1 and 100. Adapt schema and compare 0.1% and 100% selectivity on isolated fixtures."
+track = "Query plan, actual rows, page reads, spill bytes, CPU, changed rows and result equivalence"
+reference = "https://www.postgresql.org/docs/current/pgbench.html"
+
+[[plan]]
+ids = ["GCI2", "GCI4", "GCI7", "GCI22", "GCI66", "GCI67", "GCI81", "GCI82", "GCI83", "GCI85", "GCI92", "GCI95-CS", "GCI97", "GCI106", "GCI535"]
+inputs = "1, 100, 5000 operations with variable operands. Test early and late branches, optimized builds."
+track = "Retired instructions and allocations. Verify results are consumed and language semantics agree."
+
+[[plan]]
+ids = ["GCI3", "GCI69", "GCI94", "GCI620", "ES-RS-09"]
+inputs = "1, 100, 5000 iterations with invariant and varying data, lazy branch hit and miss"
+track = "Actual evaluations. Hoisting one pure call avoids at most n minus 1 evaluations for n positive."
+
+[[plan]]
+ids = ["GCI77", "GCI604", "CAST-02", "CAST-04", "CPP-04", "ES-RS-04", "ES-PY-14", "ES-JS-04"]
+inputs = "1, 100, 5000 constructions, same and distinct arguments, cold and warm caches"
+track = "Constructor calls, cache hits, allocation bytes and retained memory"
+
+[[plan]]
+ids = ["GCI28", "GCI35", "GCI98", "GCI109", "CAST-01"]
+inputs = "1, 100, 5000 operations at 0%, 50%, 100% exceptions, identical failure semantics"
+track = "Throws, stack capture CPU, error handling and cleanup"
+
+[[plan]]
+ids = ["GCI79", "GCI88", "GO-01", "CPP-03", "RB-03"]
+inputs = "1, 100, 5000 acquisitions including failure paths, over a bounded session"
+track = "Outstanding descriptors and bytes, backlog and cleanup time"
+
+[[plan]]
+ids = ["GCI76", "GCI86", "GCI89", "GCI112", "ES-VUE-10"]
+inputs = "1, 100, 5000 objects or mount cycles, repeated and unique keys, fixed observation window"
+track = "Resident bytes over time, survivor count, eviction, collection time and hit rate"
+
+[[plan]]
+ids = ["GCI27", "GCI32", "GCI104", "GCI107", "GO-03", "CPP-02", "RS-03", "ES-RS-01", "ES-RS-02", "ES-RS-03", "ES-RS-08", "ES-RS-12", "ES-PY-08", "ES-PY-11", "ES-PY-13"]
+inputs = "1, 100, 5000 elements or chunks of 8 and 128 bytes. For fixed buffers test 64 KiB per use."
+track = "Temporary bytes, reallocation count, copied elements and peak live bytes"
+
+[[plan]]
+ids = ["GCI87", "GCI90", "GCI103", "GCI111", "GCI605", "GCI114", "GCI115", "GCI404", "RS-01", "ES-PY-01", "ES-PY-02", "ES-PY-03", "ES-PY-04", "ES-PY-05", "ES-PY-06", "ES-PY-07", "ES-RS-07", "ES-PY-12", "ES-JS-05"]
+inputs = "1, 100, 5000 items. Include empty input where defined. For logging test enabled and disabled."
+track = "Evaluations, materialized items and allocations. Removing one eager collection avoids up to n temporary entries."
+
+[[plan]]
+ids = ["GCI108"]
+inputs = "1, 100, 5000 sequential front inserts into an empty collection"
+track = "Array shifts under contiguous insertion = n times (n minus 1) / 2. Also measure deque allocation and CPU."
+
+[[plan]]
+ids = ["GCI91", "ES-VUE-01", "ES-VUE-02", "ES-JS-03"]
+inputs = "1, 100, 5000 elements, sorted and shuffled, 0%, 50%, 100% retained"
+track = "Comparator calls, elements sorted, render count, allocations"
+
+[[plan]]
+ids = ["CAST-05"]
+inputs = "1, 10, 50 iterations per dimension, three levels, early exit and full traversal"
+track = "Body calls up to product of bounds. Check side effects before changing traversal."
+
+[[plan]]
+ids = ["ES-PY-15", "ES-PY-16", "ES-JS-01", "ES-JS-02"]
+inputs = "1, 100, 5000 items. First, last and absent decisive element."
+track = "With a pure predicate and k items needed, eager evaluation can do n minus k extra predicate calls."
+
+[[plan]]
+ids = ["GCI99", "ES-PY-10", "ES-PY-23"]
+inputs = "100, 10000, 100000 rows of 10 fields, low and high entropy. Compare formats at identical precision."
+track = "Encoded and decoded bytes, compression CPU, I/O and peak memory"
+
+[[plan]]
+ids = ["CAST-03", "CPP-01", "RS-04", "ES-RS-10", "ES-PY-09", "ES-PY-19", "ES-PY-20"]
+inputs = "1 KiB, 1 MiB, 16 MiB files, short and long records, cold and warm file cache"
+track = "Opens, read/write calls, flushes, copied bytes and peak memory"
+
+[[plan]]
+ids = ["GCI84", "GCI93", "GSF-01", "RS-02", "ES-RS-11", "ES-JS-06"]
+inputs = "1, 16, 128 concurrent jobs with 1 and 100 ms I/O delays"
+track = "Blocked threads, pool saturation, task launches, timeouts, p99 and idle power"
+
+[[plan]]
+ids = ["GCI536", "GMT-03", "GCI203-DART", "ES-RS-06", "ES-SH-01", "ES-SH-02"]
+inputs = "Bound runs to 60 seconds with no events, then 1 and 10 events/s. Include hidden or idle state."
+track = "Unproductive polls, wakeups, active CPU seconds and delivery latency"
+
+[[plan]]
+ids = ["GCI9", "GCI26", "GCI110", "GCI2536", "GCI-WEB-CSS-GROUP", "GCI-WEB-INLINE", "GSF-06", "GSF-08", "GSF-09", "RGESN-4.8", "GWF-01", "GWF-02", "GWF-03", "WSG-3.9", "GMT-04", "WSG-3.5", "ES-HTML-01"]
+inputs = "1, 10, 100 navigations or launches with cold and warm caches, full and reduced bundles"
+track = "Compressed bytes, parse and execution time, cache misses and startup energy"
+
+[[plan]]
+ids = ["GCI10", "GCI10-JAVA", "GCI25", "GCI31", "GCI203", "GCI-WEB-IMG-RESIZE", "GSF-02", "GSF-03", "GCI532-DART"]
+inputs = "1 and 20 assets at 320 and 1920 pixels wide, cold and warm cache, visible and offscreen"
+track = "Downloads, decoded pixels, CPU and GPU work at equivalent visual quality"
+
+[[plan]]
+ids = ["GCI11", "GCI12", "GCI536-ANGULAR", "GCI-WEB-DOM-LOOP", "GCI-WEB-DOM-HIDE", "GSF-04", "GCI201", "GCI202", "ES-VUE-03", "ES-VUE-06", "ES-VUE-07"]
+inputs = "1000 and 10000 rows adapted from JS framework benchmark. Replay one update and full replacement."
+track = "Nodes visited, style recalculations, layouts, render CPU, dropped frames and heap"
+reference = "https://github.com/krausest/js-framework-benchmark"
+
+[[plan]]
+ids = ["GCI29", "GCI36", "GCI510", "GCI531", "GCI549", "GCI603", "GCI531-DART", "WSG-2.9"]
+inputs = "10 and 60 second playback or animation, visible and background, 30 and 60 fps where supported"
+track = "Decoded and displayed frames, GPU use, transferred bytes and display energy"
+
+[[plan]]
+ids = ["GCI30", "GCI532", "CRJVM207", "GCI-WEB-SOCIAL"]
+inputs = "0, 1, 10 actual print, share, tracking or cookie events. Review consent and functional requirements first."
+track = "Count resources only if the event occurs. Policy compliance alone has no compute conversion."
+
+[[plan]]
+ids = ["GCI500", "GCI501", "GCI503", "GCI505", "GCI506", "GCI507", "GCI508", "GCI509", "GCI511", "GCI512", "GCI512-SWIFT", "GCI513", "GCI514", "GCI515", "GCI516", "GCI517", "GCI518", "GCI519", "GCI520", "GCI521", "GCI522", "GCI523", "GCI524", "GCI525", "GCI526", "GCI527", "GCI528", "GCI528-SWIFT", "GCI529", "GCI530", "GCI533", "GCI534", "GCI540", "GCI541", "GCI542", "GCI543", "GCI544", "GCI545", "GCI546", "GCI547", "GCI548", "GCI602", "GCI534-DART", "GCI536-DART"]
+inputs = "60 and 300 second sessions, foreground and background, idle and active device, same battery and brightness policy"
+track = "Sensor samples, screen time, radio and wake durations, thermal state and device energy. Android reference applies to supported devices only."
+reference = "https://developer.android.com/topic/performance/benchmarking/macrobenchmark-metrics"
+
+[[plan]]
+ids = ["ES-VUE-04", "ES-VUE-05"]
+inputs = "1, 10, 100 mount/unmount cycles and 60 seconds after removal"
+track = "Outstanding listeners, callbacks, timer wakeups and retained heap"
+
+[[plan]]
+ids = ["GCI504", "WSG-4.3", "ES-CI-06"]
+inputs = "1 KiB, 1 MiB and 16 MiB payloads, compressible and already compressed"
+track = "Compression and decompression CPU, bytes sent and end-to-end energy"
+
+[[plan]]
+ids = ["RGESN-4.2", "RGESN-4.9", "RGESN-6.2", "GO-02", "WSG-3.2", "GR491-API", "ES-RS-05", "ES-PY-18"]
+inputs = "1, 10, 100 requests or interactions. Vary cache reuse, connection reuse, timeouts and fanout within service limits."
+track = "Requests, connections, main-thread time, cache hits, downstream calls and retries"
+
+[[plan]]
+ids = ["RGESN-7.2", "TF-03", "AWS-SUS04-LOGS", "ES-CI-05", "ES-K8S-06", "ES-TF-02"]
+inputs = "1, 7, 30 days of replayed retention, fixed ingest, include retrievals"
+track = "Byte-hours, reads and writes, restore work. Apply real retention requirements."
+
+[[plan]]
+ids = ["GSF-07", "RGESN-9.6", "AI-03", "ES-AI-01", "ES-AI-02", "ES-AI-03", "ES-AI-06", "ES-AI-07", "ES-AI-11"]
+inputs = "Batches of 1, 8, 32 with short and long inputs, fixed model and quality target. Separate cold and warm starts."
+track = "Token counts, model loads, accelerator energy, CPU, peak memory and accuracy. Remote usage alone cannot give device joules."
+reference = "https://mlcommons.org/benchmarks/inference-datacenter/"
+
+[[plan]]
+ids = ["GCI100", "GCI101", "GCI102", "GCI113", "AI-01", "AI-02", "ES-AI-04", "ES-AI-05", "ES-AI-08", "ES-AI-09", "ES-AI-10", "ES-AI-12"]
+inputs = "1, 8, 32 items per batch, same dataset split, dtype, convergence or accuracy goal and device"
+track = "Host/device transfer bytes, synchronization, CPU and GPU joules per equivalent result"
+
+[[plan]]
+ids = ["GCI1024", "GSF-05", "GMT-01", "GMT-02", "HELM-01", "TF-01", "AWS-SUS02-K8S", "AWS-SUS03-ARM", "ES-TF-03"]
+inputs = "Idle and 10% to 100% of common throughput in 10% steps adapted from SPECpower. Include cold start and scale-down."
+track = "Replica and node hours, throttling, restart count and whole fleet energy under matching service objectives"
+reference = "https://open.spec.org/power/docs/specpower_ssj2008-run_reporting_rules/"
+
+[[plan]]
+ids = ["TF-02", "ES-K8S-01", "ES-K8S-03", "ES-TF-01"]
+inputs = "24 hours of scheduled events at 0%, 50% and 100% active duty, include startup and overlap"
+track = "Invocations, duplicates, active host time, transition energy, telemetry bytes"
+
+[[plan]]
+ids = ["TF-04", "AWS-SUS04-NET"]
+inputs = "Replay YCSB A style 1000 operations, 50/50 reads and updates, 10 fields of 100 bytes, fixed path"
+track = "Storage operations, route bytes, provisioned hours and site-specific intensity. Track energy and carbon separately."
+reference = "https://github.com/brianfrankcooper/YCSB/blob/master/workloads/workloada"
+
+[[plan]]
+ids = ["CI-01", "CI-02", "CI-03", "ES-CTR-01", "ES-CTR-03", "ES-CTR-04", "ES-CTR-06", "ES-K8S-05", "ES-SH-05", "ES-CI-04", "ES-CI-07"]
+inputs = "1, 5, 20 builds with and without cache hits, failures and overlapping commits"
+track = "Runner CPU seconds, canceled work, pulls, layer bytes and retained artifacts"
+
+[[plan]]
+ids = ["ES-SH-03", "ES-SH-04", "ES-SH-06", "ES-SH-07"]
+inputs = "1, 100, 5000 files, records or invocations, fixed locale and output"
+track = "Child processes launched, CPU including children, pipe bytes and memory"

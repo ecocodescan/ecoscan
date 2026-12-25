@@ -1,4 +1,4 @@
-// Read-only check for the managed EcoScan pilot. No credentials or local env files.
+// Read-only check for the managed Ecoscan pilot. No credentials or local env files.
 import { connect as tcp } from 'node:net';
 import { connect as tls } from 'node:tls';
 import { once } from 'node:events';

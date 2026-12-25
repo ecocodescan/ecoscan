@@ -151,7 +151,7 @@ where
 }
 
 /// Resolves caller identity from Bearer JWT (with active DB session validation),
-/// scoped CI API key (`X-EcoScan-Api-Key`), or sandbox-only local fallback.
+/// scoped CI API key (`X-Ecoscan-Api-Key`), or sandbox-only local fallback.
 #[derive(Debug, Clone)]
 pub struct AuthUser(pub CallerContext);
 
@@ -183,7 +183,7 @@ where
             .get("x-ecoscan-org")
             .and_then(|v| v.to_str().ok())
             .map(str::trim)
-            .filter(|s| !s.is_empty() && validate_clean_text("X-EcoScan-Org", s, 1, 100).is_ok())
+            .filter(|s| !s.is_empty() && validate_clean_text("X-Ecoscan-Org", s, 1, 100).is_ok())
             .map(|s| s.to_ascii_lowercase())
             .unwrap_or_else(|| app_state.config.default_org_slug.clone());
 
@@ -238,7 +238,7 @@ where
             .into_response());
         }
 
-        // 2. Check static bootstrap or DB-backed CI ingestion API key (`X-EcoScan-Api-Key`)
+        // 2. Check static bootstrap or DB-backed CI ingestion API key (`X-Ecoscan-Api-Key`)
         if let Some(api_key_hdr) = parts.headers.get("x-ecoscan-api-key") {
             if parts.method != axum::http::Method::POST
                 || !matches!(
@@ -254,7 +254,7 @@ where
                 );
             }
             let raw = api_key_hdr.to_str().map_err(|_| {
-                AppError::Unauthorized("Malformed X-EcoScan-Api-Key header".into()).into_response()
+                AppError::Unauthorized("Malformed X-Ecoscan-Api-Key header".into()).into_response()
             })?;
             if app_state.jwt.verify_ingest_api_key(raw) {
                 return checked(CallerContext {
@@ -285,7 +285,7 @@ where
                     request_id,
                 });
             }
-            return Err(AppError::Unauthorized("Invalid X-EcoScan-Api-Key".into()).into_response());
+            return Err(AppError::Unauthorized("Invalid X-Ecoscan-Api-Key".into()).into_response());
         }
 
         // 4. Enforce or permit unauthenticated access depending on `AUTH_MODE`

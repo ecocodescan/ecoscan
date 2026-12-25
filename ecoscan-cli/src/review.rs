@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 pub fn verify() -> Result<()> {
+    crate::ranges::verify()?;
     let mut ids = BTreeSet::new();
     for r in registry::all_rules() {
         ensure!(
@@ -106,31 +107,34 @@ pub fn doctor(path: &Path, online: bool) -> Result<()> {
 }
 
 pub fn plan(report: &crate::model::ScanReport) -> serde_json::Value {
+    plan_with_evidence(report, None)
+}
+
+pub fn plan_with_evidence(
+    report: &crate::model::ScanReport,
+    validation: Option<&serde_json::Value>,
+) -> serde_json::Value {
     use std::cmp::Reverse;
     use std::collections::BTreeMap;
     let mut by_rule = BTreeMap::new();
     for issue in &report.issues {
         let entry = by_rule
-            .entry(&issue.rule_id)
+            .entry((&issue.rule_id, issue.language))
             .or_insert((issue, 0usize, 0u64));
         entry.1 += 1;
         entry.2 += u64::from(issue.remediation_minutes);
     }
-    let confidence = |id: &str| {
-        CASES
-            .iter()
-            .find(|c| c.meta.id == id)
-            .map_or("unrated", |c| c.confidence)
-    };
     let mut plans: Vec<_> = by_rule.into_values().collect();
-    plans.sort_by_key(|(i, count, mins)| {
-        (
-            Reverse(i.severity),
-            confidence(&i.rule_id) != "high",
-            *mins,
-            Reverse(*count),
-        )
-    });
-    let items:Vec<_>=plans.iter().map(|(i,count,mins)|serde_json::json!({"rule":i.rule_id,"title":i.title,"severity":i.severity,"confidence":confidence(&i.rule_id),"findings":count,"estimated_minutes":mins,"action":i.recommendation})).collect();
-    serde_json::json!({"files":report.files_scanned,"coverage":report.coverage,"items":items,"evidence":"Static analysis. Benchmark before claiming reductions."})
+    plans.sort_by_key(|(i, count, mins)| (Reverse(i.severity), *mins, Reverse(*count)));
+    let items:Vec<_>=plans.iter().map(|(i,count,mins)|{
+        let precision=validation.and_then(|v|v["rules"].as_array())
+            .and_then(|rows|rows.iter().find(|r|r["rule"]==i.rule_id && r["language"]==i.language.slug()))
+            .map(|r|&r["precision"]);
+        let hint=CASES.iter().find(|c|c.meta.id==i.rule_id && c.meta.languages.contains(&i.language)).map(|c|c.confidence);
+        serde_json::json!({"rule":i.rule_id,"language":i.language,"title":i.title,"severity":i.severity,
+            "review_hint":hint,"detection_precision":precision,"findings":count,"estimated_minutes":mins,"action":i.recommendation})
+    }).collect();
+    serde_json::json!({"files":report.files_scanned,"coverage":report.coverage,"items":items,
+        "validation":validation.map(|v|serde_json::json!({"scope":v["scope"],"source":v["source"],"independent":v["independent"]})),
+        "evidence":"Static review hints are manual. Detection precision requires reviewed labels. Energy savings require paired measurements."})
 }

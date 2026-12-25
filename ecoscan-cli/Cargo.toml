@@ -3,7 +3,7 @@ name = "ecoscan"
 version = "0.0.1"
 edition = "2021"
 rust-version = "1.94"
-authors = ["EcoScan Contributors"]
+authors = ["Ecoscan Contributors"]
 description = "A fast Rust CLI static analyzer for software sustainability, eco-design, and historical metrics"
 license = "GPL-3.0-or-later"
 readme = "README.md"
@@ -41,6 +41,8 @@ tree-sitter-python = "0.25.0"
 tree-sitter-bash = "0.25.1"
 tree-sitter-sequel = "0.3.13"
 chrono = {version="0.4.46", features=["serde"]}
+csv = "1.4.0"
+statrs = { version = "0.19.1", default-features = false }
 
 [dev-dependencies]
 rcgen = "0.13"

@@ -115,6 +115,23 @@ fn run() -> Result<()> {
             }
             Ok(())
         }
+        Some(Commands::Workload { input }) => {
+            let report = ecoscan::measure::workload::compare(input.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
+        }
+        Some(Commands::Capacity { files }) => {
+            let report = ecoscan::capacity::inspect(&files)?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(())
+        }
+        Some(Commands::Measure(args)) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&ecoscan::measure::run(args)?)?
+            );
+            Ok(())
+        }
         Some(Commands::Sci(inputs)) => {
             let mut result = inputs.calculate()?;
             if let Some(repository) = &inputs.record_for {
@@ -124,7 +141,18 @@ fn run() -> Result<()> {
             println!("{result}");
             Ok(())
         }
-        Some(Commands::Plan { path }) => {
+        Some(Commands::Evidence { input }) => {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&ecoscan::evidence::evaluate(&input)?)?
+            );
+            Ok(())
+        }
+        Some(Commands::Plan { path, evidence }) => {
+            let validation = evidence
+                .as_deref()
+                .map(ecoscan::evidence::evaluate)
+                .transpose()?;
             let cfg = ConfigFile::load_checked(&path)?;
             let (filter, _) = build_filter_and_snapshot(&FilterInputs {
                 file_cfg: &cfg,
@@ -146,7 +174,10 @@ fn run() -> Result<()> {
             })?;
             println!(
                 "{}",
-                serde_json::to_string_pretty(&ecoscan::review::plan(&report))?
+                serde_json::to_string_pretty(&ecoscan::review::plan_with_evidence(
+                    &report,
+                    validation.as_ref()
+                ))?
             );
             Ok(())
         }
@@ -175,7 +206,7 @@ fn run() -> Result<()> {
         Some(Commands::Explain(args)) => {
             if !print_explain(&args.rule_id) {
                 anyhow::bail!(
-                    "Unknown EcoScan rule ID '{}'. Run `ecoscan rules` to see all supported rules.",
+                    "Unknown Ecoscan rule ID '{}'. Run `ecoscan rules` to see all supported rules.",
                     args.rule_id
                 );
             }
@@ -572,37 +603,37 @@ fn cmd_scan(
         fs::write(save_path, serde_json::to_string_pretty(&base)?)?;
     }
 
-    let effective_profile = args
-        .profile
-        .as_deref()
-        .or(file_cfg.carbon.profile.as_deref())
-        .unwrap_or("onprem");
-    let mut profile = DeploymentProfile::from_preset(effective_profile);
-    if let Some(pue) = file_cfg.carbon.pue {
-        profile.pue = pue;
-    }
-    if let Some(req) = args.monthly_requests.or(file_cfg.carbon.monthly_requests) {
+    let profile = scan_profile(&args, &file_cfg.carbon)?;
+    let measurement = if args.measurement.is_some() || (args.carbon && profile.is_none()) {
         anyhow::ensure!(
-            req.is_finite() && req > 0.0,
-            "SCI requires positive monthly requests"
+            !empty
+                && matches!(scope, ScanScope::Full)
+                && !args.metadata_preview
+                && matches!(
+                    args.format,
+                    OutputFormat::Json | OutputFormat::Terminal | OutputFormat::Detailed
+                ),
+            "A measurement requires a nonempty full scan with terminal or JSON output"
         );
-        profile.monthly_requests = req;
-    }
-    if let Some(gb) = file_cfg.carbon.monthly_payload_gb {
-        profile.monthly_payload_gb = gb;
-    }
-    apply_carbon_overrides(
-        &mut profile,
-        args.instance
-            .as_deref()
-            .or(file_cfg.carbon.instance.as_deref()),
-        args.grid_intensity.or(file_cfg.carbon.grid_intensity),
-        args.grid_json
-            .as_deref()
-            .or(file_cfg.carbon.grid_json.as_deref()),
-    )?;
-    ecoscan::sci::validate(&profile)?;
-    let carbon_estimate = (!empty).then(|| estimate_carbon_impact(&report, &profile));
+        let value = ecoscan::measure::run(ecoscan::measure::Args {
+            input: args.measurement.clone(),
+            uncertainty: false,
+            operations: false,
+            save: None,
+        })?;
+        anyhow::ensure!(
+            gate_policy.max_sci_g_per_1k_req.is_none()
+                || value["sci_g_per_1k_requests"].is_number(),
+            "--max-sci requires the requests unit and positive completed work"
+        );
+        Some(value)
+    } else {
+        None
+    };
+    let carbon_estimate = profile
+        .as_ref()
+        .filter(|_| !empty)
+        .map(|p| estimate_carbon_impact(&report, p));
     let is_partial_scope = !matches!(scope, ScanScope::Full);
 
     // When --no-history is active alongside --fail-on-regression, inspect existing SQLite
@@ -665,7 +696,8 @@ fn cmd_scan(
         &gate_policy,
         carbon_estimate
             .as_ref()
-            .map(|c| c.baseline_sci_g_per_1k_req),
+            .map(|c| c.baseline_sci_g_per_1k_req)
+            .or_else(|| measurement.as_ref()?.get("sci_g_per_1k_requests")?.as_f64()),
         score_delta,
         new_findings_cnt,
     );
@@ -703,6 +735,7 @@ fn cmd_scan(
                 Some(&project_profile),
                 Some(&org),
                 Some(&quality_gate),
+                measurement.as_ref(),
             ) {
                 Ok(outcome) => Some(outcome),
                 Err(err) => {
@@ -742,6 +775,7 @@ fn cmd_scan(
         project: project_profile,
         quality_gate,
         carbon: carbon_estimate,
+        measurement,
         history: history_outcome,
     };
 
@@ -930,7 +964,7 @@ fn cmd_scan(
                         if args.api_strict {
                             return Err(err);
                         }
-                        eprintln!("Warning: EcoScan API upload failed: {err:#}");
+                        eprintln!("Warning: Ecoscan API upload failed: {err:#}");
                     }
                 }
             }
@@ -988,6 +1022,45 @@ fn cmd_completions(args: CompletionsArgs) -> Result<()> {
     Ok(())
 }
 
+fn scan_profile(
+    args: &ScanArgs,
+    cfg: &ecoscan::config::CarbonConfig,
+) -> Result<Option<DeploymentProfile>> {
+    if args.measurement.is_some() {
+        return Ok(None);
+    }
+    let name = args.profile.as_deref().or(cfg.profile.as_deref());
+    let Some(name) = name else {
+        anyhow::ensure!(args.instance.is_none() && args.grid_json.is_none() && args.grid_intensity.is_none()
+            && args.monthly_requests.is_none() && cfg.instance.is_none() && cfg.grid_json.is_none() && cfg.grid_intensity.is_none()
+            && cfg.pue.is_none() && cfg.monthly_requests.is_none() && cfg.monthly_payload_gb.is_none(),
+            "Annual overrides need an explicit --profile or [carbon].profile. Use measure for a specific deployment");
+        anyhow::ensure!(
+            !args.watch || !args.carbon,
+            "Watch requires a profile for annual estimates"
+        );
+        return Ok(None);
+    };
+    let mut p = DeploymentProfile::from_preset(name)?;
+    if let Some(v) = cfg.pue {
+        p.pue = v
+    }
+    if let Some(v) = args.monthly_requests.or(cfg.monthly_requests) {
+        p.monthly_requests = v
+    }
+    if let Some(v) = cfg.monthly_payload_gb {
+        p.monthly_payload_gb = v
+    }
+    apply_carbon_overrides(
+        &mut p,
+        args.instance.as_deref().or(cfg.instance.as_deref()),
+        args.grid_intensity.or(cfg.grid_intensity),
+        args.grid_json.as_deref().or(cfg.grid_json.as_deref()),
+    )?;
+    ecoscan::sci::validate(&p)?;
+    Ok(Some(p))
+}
+
 fn apply_carbon_overrides(
     profile: &mut DeploymentProfile,
     instance: Option<&str>,
@@ -997,6 +1070,10 @@ fn apply_carbon_overrides(
     if let Some(sku) = instance {
         profile.apply_instance(sku)?;
     }
+    anyhow::ensure!(
+        grid_json.is_none() || grid_intensity.is_none(),
+        "Specify a numeric intensity or a grid snapshot, not both"
+    );
     if let Some(json_path) = grid_json {
         profile.grid_source = Some("grid-json".into());
         let raw = fs::read_to_string(json_path)
@@ -1007,6 +1084,12 @@ fn apply_carbon_overrides(
                 json_path.display()
             );
         };
+        let snapshot: serde_json::Value = serde_json::from_str(&raw)?;
+        profile.grid_observed_at = snapshot
+            .get("datetime")
+            .or_else(|| snapshot.pointer("/data/datetime"))
+            .map(|v| serde_json::from_value(v.clone()))
+            .transpose()?;
         profile.carbon_intensity_g_kwh = ci;
         if let Some(z) = zone {
             profile.grid_region = format!("{z} (Grid JSON)");
@@ -1050,26 +1133,24 @@ fn run_watch_mode(
     org: &OrgMetadata,
 ) -> Result<()> {
     let mut prev_snap = watch_snapshot(opts, scope)?;
-    let effective_profile = args
-        .profile
-        .as_deref()
-        .or(file_cfg.carbon.profile.as_deref())
-        .unwrap_or("onprem");
-    let prof = DeploymentProfile::from_preset(effective_profile);
-
+    let prof = scan_profile(args, &file_cfg.carbon)?;
     let mut mem_cache = InMemoryScanCache::default();
     let emit_watch = |report: ecoscan::model::ScanReport| -> Result<(f64, usize, f64)> {
         let project = detect_project_profile(&opts.root);
-        let carbon = estimate_carbon_impact(&report, &prof);
+        let carbon = prof
+            .as_ref()
+            .filter(|_| report.files_scanned > 0)
+            .map(|p| estimate_carbon_impact(&report, p));
         let score = report.eco_score;
         let issues = report.issues.len();
-        let waste_kwh = carbon.kwh_saved_year;
+        let waste_kwh = carbon.as_ref().map_or(0., |c| c.kwh_saved_year);
         let env = EnrichedScanEnvelope {
             report,
             organization: org.clone(),
             project,
             quality_gate: Default::default(),
-            carbon: Some(carbon),
+            carbon,
+            measurement: None,
             history: None,
         };
         emit_enriched_report_with_top(&env, OutputFormat::Terminal, false, args.top)?;
@@ -1114,6 +1195,10 @@ fn run_watch_mode(
             prev_score = score;
             prev_issues = issues;
             prev_waste = waste_kwh;
+            if prof.is_none() {
+                println!("Watch delta: Eco-Score {delta_score:+.1} | Issues {delta_issues:+}");
+                continue;
+            }
             println!(
                 "Watch delta: Eco-Score {:+.1} | Issues {:+} | Energy Waste {:+.1} kWh/yr (cache: {} hits / {} refreshed) — waiting...",
                 delta_score, delta_issues, delta_waste, metrics.cache_hits, metrics.cache_misses
@@ -1158,16 +1243,23 @@ fn cmd_correlate(args: CorrelateArgs, cli_db: Option<PathBuf>) -> Result<()> {
     };
 
     let mut samples = if provider == TelemetrySourceKind::CodeCarbon {
-        parse_codecarbon_csv(&raw, &now_ts)
+        parse_codecarbon_csv(&raw, &now_ts)?
     } else {
         parse_prometheus_watt_lines(&raw, provider, &now_ts)
     };
 
     let db_path = resolve_db_path(cli_db, None);
     let mut store = HistoryStore::open(&db_path)?;
-    let recent_scans = store.list_scans(None, 1)?;
-    let target_scan_id = args.scan_id.or_else(|| recent_scans.first().map(|s| s.id));
-    let latest_est_kwh = recent_scans.first().and_then(|s| s.est_kwh_year);
+    anyhow::ensure!(!samples.is_empty(),"No valid watt gauges or CodeCarbon readings. Joule counters need timed readings via measure");
+    let target_scan_id = args.scan_id;
+    let latest_est_kwh = if let Some(id) = target_scan_id {
+        store
+            .find_scan_summary(&id.to_string())?
+            .context("Scan not found")?
+            .est_kwh_year
+    } else {
+        None
+    };
 
     for s in &mut samples {
         s.scan_id = target_scan_id;
@@ -1250,7 +1342,7 @@ fn cmd_export(args: ExportArgs, cli_db: Option<PathBuf>, org: OrgMetadata) -> Re
 }
 
 fn cmd_estimate(args: EstimateArgs, cli_ignore: &[String], cli_rules: &[String]) -> Result<()> {
-    let file_cfg = ConfigFile::load_from_dir(&args.path).unwrap_or_default();
+    let file_cfg = ConfigFile::load_checked(&args.path)?;
     let (filter, _) = build_filter_and_snapshot(&FilterInputs {
         file_cfg: &file_cfg,
         languages: &[],
@@ -1274,13 +1366,18 @@ fn cmd_estimate(args: EstimateArgs, cli_ignore: &[String], cli_rules: &[String])
         &ScanScope::Full,
     )?;
 
-    let mut profile = DeploymentProfile::from_preset(&args.profile);
-    apply_carbon_overrides(
-        &mut profile,
-        args.instance.as_deref(),
-        args.carbon_intensity,
-        args.grid_json.as_deref(),
-    )?;
+    let mut profile = scan_profile(
+        &ScanArgs {
+            profile: args.profile,
+            instance: args.instance,
+            grid_intensity: args.carbon_intensity,
+            grid_json: args.grid_json,
+            monthly_requests: args.monthly_requests,
+            ..Default::default()
+        },
+        &file_cfg.carbon,
+    )?
+    .context("Choose a scenario with --profile or run ecoscan measure")?;
     if let Some(v) = args.cpu_util {
         profile.cpu_util_pct = v;
     }
@@ -1296,21 +1393,11 @@ fn cmd_estimate(args: EstimateArgs, cli_ignore: &[String], cli_rules: &[String])
     if let Some(v) = args.pue {
         profile.pue = v;
     }
-    if let Some(v) = args.carbon_intensity {
-        profile.carbon_intensity_g_kwh = v;
-    }
     if let Some(v) = args.freq_ratio {
         profile.freq_ratio = v;
     }
     if let Some(v) = args.io_bound {
         profile.io_bound_fraction = v;
-    }
-    if let Some(v) = args.monthly_requests {
-        anyhow::ensure!(
-            v.is_finite() && v > 0.0,
-            "SCI requires positive monthly requests"
-        );
-        profile.monthly_requests = v;
     }
     if let Some(v) = args.monthly_payload_gb {
         profile.monthly_payload_gb = v;
@@ -1435,11 +1522,10 @@ fn cmd_history(
             org.team.as_deref(),
             20,
         )?;
-        let replay_profile =
-            DeploymentProfile::from_preset(summary.cloud_profile.as_deref().unwrap_or("onprem"));
-        let replay_carbon = summary
-            .est_kwh_year
-            .map(|_| estimate_carbon_impact(&report, &replay_profile));
+        let (replay_carbon, measurement) = store.saved_carbon(summary.id)?;
+        if replay_carbon.is_none() && summary.est_kwh_year.is_some() {
+            eprintln!("Legacy scan lacks original model inputs. Skipping reconstruction.");
+        }
         let replay_org = OrgMetadata {
             org: summary.org_name,
             team: summary.team_name,
@@ -1481,6 +1567,7 @@ fn cmd_history(
             project: replay_project,
             quality_gate: Default::default(),
             carbon: replay_carbon,
+            measurement,
             history: None,
         };
         emit_enriched_report_with_top(&env, args.format, false, None)?;
@@ -1547,6 +1634,11 @@ fn cmd_rules(args: RulesArgs) -> Result<()> {
     use ecoscan::cli::RuleAction;
     if let Some(action) = args.action {
         match action {
+            RuleAction::Ranges { rule_id, samples } => {
+                let report = ecoscan::ranges::report(rule_id.as_deref(), samples.as_deref())?;
+                serde_json::to_writer_pretty(io::stdout().lock(), &report)?;
+                println!();
+            }
             RuleAction::Verify => {
                 ecoscan::review::verify()?;
                 let coverage = ecoscan::review::coverage();
@@ -1563,7 +1655,7 @@ fn cmd_rules(args: RulesArgs) -> Result<()> {
                     .find(|c| c.meta.id.eq_ignore_ascii_case(&a.rule_id))
                 {
                     println!(
-                        "Confidence {} (manual review)\nFlagged example\n{}\nCounterexample\n{}",
+                        "Review hint {} (manual, detection precision requires labeled evidence)\nFlagged example\n{}\nCounterexample\n{}",
                         case.confidence, case.positive, case.negative
                     );
                 }
@@ -1708,7 +1800,7 @@ fn cmd_cache(args: CacheArgs, cli_db: Option<PathBuf>) -> Result<()> {
 }
 
 fn cmd_bench(args: BenchArgs, cli_db: Option<PathBuf>, skip_history: bool) -> Result<()> {
-    let mut profile = DeploymentProfile::from_preset(&args.profile);
+    let mut profile = DeploymentProfile::from_preset(&args.profile)?;
     apply_carbon_overrides(
         &mut profile,
         args.instance.as_deref(),
@@ -1716,6 +1808,7 @@ fn cmd_bench(args: BenchArgs, cli_db: Option<PathBuf>, skip_history: bool) -> Re
         args.grid_json.as_deref(),
     )?;
     let db_path = cli_db.unwrap_or_else(default_db_path);
+    ecoscan::sci::validate(&profile)?;
     let opts = BenchOptions {
         command: args.command,
         iterations: args.iterations,
@@ -1734,19 +1827,16 @@ fn cmd_bench(args: BenchArgs, cli_db: Option<PathBuf>, skip_history: bool) -> Re
 }
 
 fn cmd_compare(args: CompareArgs) -> Result<()> {
-    let from_profile = args.from_profile.unwrap_or_else(|| "onprem".to_string());
+    let from_profile = args.from_profile.context("Select a baseline profile")?;
     let has_target_override = args.to_instance.is_some()
         || args.to_lang.is_some()
         || args.to_grid.is_some()
         || args.to_pue.is_some();
-    let to_profile = args.to_profile.unwrap_or_else(|| {
-        if has_target_override {
-            from_profile.clone()
-        } else {
-            "aws-eu-north-1".to_string()
-        }
-    });
-
+    anyhow::ensure!(
+        args.to_profile.is_some() || has_target_override,
+        "Select a target profile or target override"
+    );
+    let to_profile = args.to_profile.unwrap_or_else(|| from_profile.clone());
     let from_lang = parse_optional_language(args.from_lang.as_deref())?;
     let to_lang = parse_optional_language(args.to_lang.as_deref())?;
 

@@ -5,7 +5,7 @@ describe('getEnvConfig', () => {
   it('returns HTTPS-enforced safe default configuration when no overrides are supplied', () => {
     const config = getEnvConfig({}, {});
     expect(config).toEqual({
-      appName: 'EcoScan Telemetry',
+      appName: 'Ecoscan Telemetry',
       dataMode: 'mock',
       apiBaseUrl: 'https://localhost:8443',
       apiTimeoutMs: 15000,
@@ -19,7 +19,7 @@ describe('getEnvConfig', () => {
     const config = getEnvConfig(
       {},
       {
-        VITE_APP_NAME: 'EcoScan Staging',
+        VITE_APP_NAME: 'Ecoscan Staging',
         VITE_DATA_MODE: 'api',
         VITE_API_BASE_URL: 'https://api.staging.ecoscan.internal',
         VITE_API_TIMEOUT_MS: '8500',
@@ -30,7 +30,7 @@ describe('getEnvConfig', () => {
     );
 
     expect(config).toEqual({
-      appName: 'EcoScan Staging',
+      appName: 'Ecoscan Staging',
       dataMode: 'api',
       apiBaseUrl: 'https://api.staging.ecoscan.internal',
       apiTimeoutMs: 8500,

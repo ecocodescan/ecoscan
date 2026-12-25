@@ -1,14 +1,14 @@
 import path from 'node:path';
 import { MatchersV3, PactV3 } from '@pact-foundation/pact';
 import { describe, expect, it } from 'vitest';
-import { EcoScanApiClient } from '@/api/client';
+import { EcoscanApiClient } from '@/api/client';
 import { buildSeedDataset, deriveOverviewFromState } from '@/data/mockTelemetry';
 
 const { like, eachLike, decimal, integer, string, boolean } = MatchersV3;
 
 const provider = new PactV3({
-  consumer: 'EcoScanWeb',
-  provider: 'EcoScanAPI',
+  consumer: 'EcoscanDashboard',
+  provider: 'EcoscanAPI',
   dir: path.resolve(process.cwd(), 'pacts'),
   logLevel: 'warn'
 });
@@ -16,7 +16,7 @@ const provider = new PactV3({
 const protectedHeaders = { Accept: 'application/json', Authorization: 'Bearer pact-example' };
 const jsonHeaders = { 'Content-Type': 'application/json' };
 const signedInClient = (baseUrl: string) =>
-  new EcoScanApiClient({
+  new EcoscanApiClient({
     baseUrl,
     getToken: () => 'pact-example'
   });
@@ -82,7 +82,7 @@ const repoMatcherBody = () => ({
   findings: eachLike(sampleRepo.findings[0]!)
 });
 
-describe('EcoScan Web -> EcoScan API Pact Contracts', () => {
+describe('Ecoscan Web -> Ecoscan API Pact Contracts', () => {
   it('GET /api/v1/overview returns organization KPIs, impact, severity, and trends', async () => {
     provider
       .given('organization telemetry metrics exist')
@@ -351,7 +351,7 @@ describe('EcoScan Web -> EcoScan API Pact Contracts', () => {
         },
         body: {
           email: 'john.doe@acme.io',
-          password: 'EcoScanSecure2026'
+          password: 'EcoscanSecure2026'
         }
       })
       .willRespondWith({
@@ -368,10 +368,10 @@ describe('EcoScan Web -> EcoScan API Pact Contracts', () => {
       });
 
     await provider.executeTest(async (mockServer) => {
-      const client = new EcoScanApiClient({ baseUrl: mockServer.url });
+      const client = new EcoscanApiClient({ baseUrl: mockServer.url });
       const session = await client.login({
         email: 'john.doe@acme.io',
-        password: 'EcoScanSecure2026'
+        password: 'EcoscanSecure2026'
       });
       expect(session.authenticated).toBe(true);
       expect(session.initials).toBe('JD');
@@ -384,7 +384,7 @@ describe('EcoScan Web -> EcoScan API Pact Contracts', () => {
       email: 'marcus.chen@acme.io',
       organization: 'acme-corp',
       role: 'Team Lead',
-      password: 'EcoScanPassword2026'
+      password: 'EcoscanPassword2026'
     };
 
     provider
@@ -413,7 +413,7 @@ describe('EcoScan Web -> EcoScan API Pact Contracts', () => {
       });
 
     await provider.executeTest(async (mockServer) => {
-      const client = new EcoScanApiClient({ baseUrl: mockServer.url });
+      const client = new EcoscanApiClient({ baseUrl: mockServer.url });
       const session = await client.register(regPayload);
       expect(session.authenticated).toBe(true);
       expect(session.name).toBe('Marcus Chen');
@@ -479,7 +479,7 @@ describe('EcoScan Web -> EcoScan API Pact Contracts', () => {
         }
       });
     await provider.executeTest(async ({ url }) => {
-      const session = await new EcoScanApiClient({
+      const session = await new EcoscanApiClient({
         baseUrl: url,
         credentials: 'include'
       }).refreshSession();

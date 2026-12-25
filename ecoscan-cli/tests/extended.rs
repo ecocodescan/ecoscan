@@ -347,6 +347,58 @@ fn component_scores_gates_history_and_transitive_changes() {
     assert_eq!(val["coverage"]["scope"], "affected");
 }
 #[test]
+fn scan_separates_static_score_from_modeled_intensity() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let scan = |requests: &str, grid: &str| {
+        let args = [
+            "scan",
+            ".",
+            "--no-history",
+            "-f",
+            "json",
+            "--rule",
+            "ES-PY-21",
+            "--profile",
+            "aws-us-east-1",
+            "--requests",
+            requests,
+            "--grid-intensity",
+            grid,
+        ];
+        let result: ecoscan::telemetry::EnrichedScanEnvelope =
+            serde_json::from_value(json(cli(root, &args))).unwrap();
+        (result.report, result.carbon.unwrap())
+    };
+    write(root, "app.py", "total = len(Order.objects.all())\n");
+    let (report, base) = scan("1000000", "400");
+    let (busier, more_requests) = scan("2000000", "400");
+    let (relocated, cleaner_grid) = scan("1000000", "100");
+    write(root, "app.py", "total = Order.objects.all().count()\n");
+    let (fixed, after_fix) = scan("1000000", "400");
+
+    assert_eq!(report.issues[0].rule_id, "ES-PY-21");
+    assert_eq!(report.eco_score, busier.eco_score);
+    assert_eq!(report.eco_score, relocated.eco_score);
+    assert!(fixed.eco_score > report.eco_score);
+    assert_eq!(base.provenance["basis"], "modeled");
+    for variant in [&more_requests, &cleaner_grid, &after_fix] {
+        assert_eq!(
+            base.baseline_operational_kwh_year,
+            variant.baseline_operational_kwh_year
+        );
+    }
+    let kg = base.baseline_total_co2_kg_year;
+    assert_eq!(kg, more_requests.baseline_total_co2_kg_year);
+    assert_eq!(kg, after_fix.baseline_total_co2_kg_year);
+    assert!(cleaner_grid.baseline_total_co2_kg_year < kg);
+    for (model, monthly) in [(&base, 1_000_000.), (&more_requests, 2_000_000.)] {
+        let expected = kg * 1_000. / (monthly * 12. / 1_000.);
+        assert!((model.baseline_sci_g_per_1k_req - expected).abs() <= 0.005);
+    }
+}
+
+#[test]
 fn sci_provenance_uncertainty_validation_and_plan() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path();
@@ -375,6 +427,7 @@ fn sci_provenance_uncertainty_validation_and_plan() {
     ];
     let value = json(cli(p, &args));
     assert_eq!(value["sci_g_per_unit"], 1.0);
+    assert_eq!(value["energy_bounds_kwh"], serde_json::json!([19., 21.]));
     assert_eq!(
         value["energy_only_bounds_g_per_unit"],
         serde_json::json!([0.96, 1.04])
@@ -392,6 +445,8 @@ fn sci_provenance_uncertainty_validation_and_plan() {
             "--no-history",
             "-f",
             "json",
+            "--profile",
+            "onprem",
             "--grid-intensity",
             "300",
         ],

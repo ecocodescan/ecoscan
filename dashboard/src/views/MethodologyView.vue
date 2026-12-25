@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EnergyMethodologyContent from '@/components/EnergyMethodologyContent.vue';
 import { RouterLink } from 'vue-router';
 import AppShell from '@/components/AppShell.vue';
 </script>
@@ -18,32 +19,7 @@ import AppShell from '@/components/AppShell.vue';
           </RouterLink>
         </header>
 
-        <div class="p-gutter-lg flex flex-col gap-gutter-md text-body-sm text-light-on-surface-variant">
-          <div class="flex items-start gap-gutter-sm">
-            <span class="material-symbols-outlined text-title-md text-light-primary mt-0.5 shrink-0" aria-hidden="true">electric_bolt</span>
-            <div>
-              <p class="font-semibold text-light-on-surface">Compute &amp; Facility Energy (kWh/yr)</p>
-              <p>Modeled via CMOS DVFS power curves <code class="font-mono text-mono-sm text-light-primary">P_it = P_cpu(u,f) + 0.392 * RAM_GB</code> multiplied by region PUE (1.09–1.52) over 8,760 hrs/yr.</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-gutter-sm">
-            <span class="material-symbols-outlined text-title-md text-light-primary mt-0.5 shrink-0" aria-hidden="true">co2</span>
-            <div>
-              <p class="font-semibold text-light-on-surface">Carbon &amp; Embodied M (ISO/IEC 21031 SCI)</p>
-              <p>Combines operational grid intensity (<code class="font-mono text-mono-sm text-light-primary">E * I</code>) plus Boavizta/CCF amortized server embodied emissions (<code class="font-mono text-mono-sm text-light-primary">1000 kg / 4 yr</code>) and SWDM v4 network egress (<code class="font-mono text-mono-sm text-light-primary">0.300 kWh/GB</code>).</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-gutter-sm">
-            <span class="material-symbols-outlined text-title-md text-light-primary mt-0.5 shrink-0" aria-hidden="true">park</span>
-            <div>
-              <p class="font-semibold text-light-on-surface">Real-World Equivalency Factors</p>
-              <p>EPA Greenhouse Gas Equivalencies: <code class="font-mono text-mono-sm text-light-primary">1,095 kWh/yr</code> per home, <code class="font-mono text-mono-sm text-light-primary">404 gCO2/mi</code> passenger vehicle, <code class="font-mono text-mono-sm text-light-primary">21.8 kgCO2/yr</code> per mature tree, and CCF PUE 1.14 + Graviton vCPU-hours.</p>
-            </div>
-          </div>
-        </div>
-
+        <EnergyMethodologyContent />
         <footer class="px-gutter-lg py-gutter-md border-t border-light-outline-variant bg-light-surface-container-low flex items-center justify-between gap-gutter-sm">
           <div class="flex items-center gap-gutter-sm font-label text-label-sm text-light-on-surface-variant">
             <a href="https://www.iso.org/standard/86612.html" target="_blank" rel="noopener noreferrer" class="hover:text-light-primary hover:underline">ISO/IEC 21031</a>

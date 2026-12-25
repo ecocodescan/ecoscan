@@ -1,4 +1,4 @@
-# Using EcoScan
+# Using Ecoscan
 
 Follow the sample repository below to learn the screens. Then use the same steps on a live repository to check whether a change fixed a finding. The screenshots use the **standard** [mock profile](../MOCK_DATA.md). Its changes disappear on reload. Live sessions show only records the API returns for your organization.
 

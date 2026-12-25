@@ -1,18 +1,10 @@
-//! Energy, Software Carbon Intensity (SCI / ISO 21031), server idle-vs-active power modeling,
-//! and pre/post-optimization CO2 savings estimates grounded in open-source methodologies:
-//! - Green Software Foundation SCI (ISO/IEC 21031:2024) & Impact Framework (Teads curve / TDP)
-//! - Cloud Carbon Footprint (CCF minWatts/maxWatts, 0.392 W/GB RAM, regional EPA/EEA intensity)
-//! - Uptime Institute average facility PUE (1.52) vs hyperscaler fleet PUE (AWS 1.14, GCP 1.09)
-//! - Barroso & Hölzle Energy-Proportional Computing idle power floors & DVFS CMOS scaling (C * V^2 * f)
-//! - Boavizta embodied hardware carbon amortization
-//! - Green Web Foundation CO2.js Sustainable Web Design Model v4 (0.300 kWh/GB, 494 gCO2eq/kWh)
-//! - Pereira et al. (SLE 2017) Energy Efficiency across Programming Languages
-
+//! Explicit annual scenarios. Presets are illustrative. See MEASUREMENT.md for
+//! evidence requirements and src/measure for time-resolved inventory accounting.
 use crate::model::{IssueCategory, Language, ScanReport, Severity};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// CCF standardized memory power draw per gigabyte (DDR4/DDR5 average).
+/// CCF memory power estimate per allocated GB.
 pub const CCF_RAM_WATTS_PER_GB: f64 = 0.392;
 /// SWDM v4 operational energy intensity per GB transferred (DC 0.055 + Net 0.059 + Device 0.080).
 pub const SWDM4_OP_KWH_PER_GB: f64 = 0.194;
@@ -20,6 +12,8 @@ pub const SWDM4_OP_KWH_PER_GB: f64 = 0.194;
 pub const SWDM4_EMBODIED_KWH_PER_GB: f64 = 0.106;
 /// SWDM v4 blended total energy intensity per GB transferred.
 pub const SWDM4_TOTAL_KWH_PER_GB: f64 = 0.300;
+/// Only transport electricity belongs next to a separately modeled server.
+pub const NETWORK_KWH_PER_GB: f64 = 0.059;
 /// Hours in a standard non-leap year.
 pub const HOURS_PER_YEAR: f64 = 8_760.0;
 
@@ -27,6 +21,8 @@ pub const HOURS_PER_YEAR: f64 = 8_760.0;
 pub struct DeploymentProfile {
     #[serde(default)]
     pub grid_source: Option<String>,
+    #[serde(default)]
+    pub grid_observed_at: Option<chrono::DateTime<chrono::Utc>>,
     pub profile_name: String,
     pub environment_kind: String,
     pub grid_region: String,
@@ -50,7 +46,7 @@ pub struct DeploymentProfile {
     pub lifespan_years: f64,
     /// Share of physical server allocated to this workload (1.0 = dedicated host, 0.0625 = 2/32 vCPU VM).
     pub resource_share: f64,
-    /// Estimated fraction of request time spent I/O bound (0.0 = pure CPU math, 0.75 = typical DB/API service).
+    /// Reported I/O wait fraction retained for compatibility. It does not scale energy.
     pub io_bound_fraction: f64,
     /// Monthly functional units / requests R (used for SCI = ((E * I) + M) / R).
     pub monthly_requests: f64,
@@ -395,16 +391,17 @@ pub fn parse_electricity_maps_json(raw: &str) -> Option<(f64, Option<String>)> {
 
 impl Default for DeploymentProfile {
     fn default() -> Self {
-        Self::from_preset("onprem")
+        Self::from_preset("onprem").expect("built-in preset")
     }
 }
 
 impl DeploymentProfile {
     /// Returns a grounded preset matching published CCF, Uptime Institute, EEA/EPA, and SWDM v4 factors.
-    pub fn from_preset(name: &str) -> Self {
-        match name.trim().to_ascii_lowercase().as_str() {
+    pub fn from_preset(name: &str) -> anyhow::Result<Self> {
+        Ok(match name.trim().to_ascii_lowercase().as_str() {
             "aws-us-east-1" | "us-east-1" | "aws" | "aws-us" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "aws-us-east-1".to_string(),
                 environment_kind: "Cloud VM/Containers (AWS US East)".to_string(),
                 grid_region: "US-SERC (EPA eGRID)".to_string(),
@@ -425,6 +422,7 @@ impl DeploymentProfile {
             },
             "aws-eu-west-3" | "eu-west-3" | "france" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "aws-eu-west-3".to_string(),
                 environment_kind: "Cloud VM/Containers (AWS Paris)".to_string(),
                 grid_region: "France (EEA)".to_string(),
@@ -445,6 +443,7 @@ impl DeploymentProfile {
             },
             "aws-eu-north-1" | "eu-north-1" | "sweden" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "aws-eu-north-1".to_string(),
                 environment_kind: "Cloud VM/Containers (AWS Stockholm)".to_string(),
                 grid_region: "Sweden (EEA)".to_string(),
@@ -465,6 +464,7 @@ impl DeploymentProfile {
             },
             "aws-ap-south-1" | "ap-south-1" | "india" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "aws-ap-south-1".to_string(),
                 environment_kind: "Cloud VM/Containers (AWS Mumbai)".to_string(),
                 grid_region: "India (CCF)".to_string(),
@@ -485,6 +485,7 @@ impl DeploymentProfile {
             },
             "gcp" | "gcp-europe-north1" | "gcp-finland" | "gcp-eu" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "gcp-europe-north1".to_string(),
                 environment_kind: "Cloud VM/Containers (GCP Finland)".to_string(),
                 grid_region: "Finland / Google 12m PUE".to_string(),
@@ -505,6 +506,7 @@ impl DeploymentProfile {
             },
             "gcp-europe-west2" | "gcp-london" | "gcp-uk" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "gcp-europe-west2".to_string(),
                 environment_kind: "Cloud VM/Containers (GCP London)".to_string(),
                 grid_region: "UK National Grid / Google PUE 1.09".to_string(),
@@ -525,6 +527,7 @@ impl DeploymentProfile {
             },
             "gcp-us-east4" | "gcp-virginia" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "gcp-us-east4".to_string(),
                 environment_kind: "Cloud VM/Containers (GCP Northern Virginia)".to_string(),
                 grid_region: "US-RFC / Google PUE 1.09".to_string(),
@@ -545,6 +548,7 @@ impl DeploymentProfile {
             },
             "gcp-australia-southeast1" | "gcp-sydney" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "gcp-australia-southeast1".to_string(),
                 environment_kind: "Cloud VM/Containers (GCP Sydney)".to_string(),
                 grid_region: "Australia NSW / Google PUE 1.09".to_string(),
@@ -565,6 +569,7 @@ impl DeploymentProfile {
             },
             "gcp-northamerica-northeast1" | "gcp-montreal" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "gcp-northamerica-northeast1".to_string(),
                 environment_kind: "Cloud VM/Containers (GCP Montreal)".to_string(),
                 grid_region: "Quebec Hydro / Google PUE 1.09".to_string(),
@@ -583,8 +588,9 @@ impl DeploymentProfile {
                 monthly_payload_gb: 50.0,
                 instance_type: None,
             },
-            "azure" | "azure-eastus" | "azure-uk" | "azure-east" => Self {
+            "azure" | "azure-eastus" | "azure-east" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "azure-eastus".to_string(),
                 environment_kind: "Cloud VM/Containers (Azure East US)".to_string(),
                 grid_region: "US East (EPA eGRID)".to_string(),
@@ -603,8 +609,9 @@ impl DeploymentProfile {
                 monthly_payload_gb: 50.0,
                 instance_type: None,
             },
-            _ => Self {
+            "onprem" => Self {
                 grid_source: None,
+                grid_observed_at: None,
                 profile_name: "onprem".to_string(),
                 environment_kind: "Company On-Premises Server (1U/2U Host)".to_string(),
                 grid_region: "Global Average (Ember / SWDM v4)".to_string(),
@@ -623,7 +630,11 @@ impl DeploymentProfile {
                 monthly_payload_gb: 50.0,
                 instance_type: None,
             },
-        }
+            _ => anyhow::bail!(
+                "Unknown deployment profile {name:?}. Choose from {}",
+                Self::preset_names().join(", ")
+            ),
+        })
     }
 
     pub fn preset_names() -> &'static [&'static str] {
@@ -643,13 +654,16 @@ impl DeploymentProfile {
     }
 }
 
-/// Language energy & performance profile from Pereira et al. (normalized C = 1.00).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Language labels are descriptive. Retain historical fields only on replay.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct LanguageEnergyProfile {
     pub language: String,
-    pub execution_tier: String,
-    pub energy_ratio_vs_c: f64,
-    pub time_ratio_vs_c: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub execution_tier: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub energy_ratio_vs_c: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_ratio_vs_c: Option<f64>,
     pub effective_workload_multiplier: f64,
 }
 
@@ -687,6 +701,9 @@ pub struct CarbonEstimateReport {
     pub baseline_compute_kwh_year: f64,
     pub baseline_network_kwh_year: f64,
     pub baseline_total_kwh_year: f64,
+    /// Annual kWh at 0% and 100% CPU with every other input held fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_load_range_kwh_year: Option<[f64; 2]>,
     pub baseline_operational_kwh_year: f64,
     pub baseline_operational_co2_kg_year: f64,
     pub baseline_embodied_co2_kg_year: f64,
@@ -715,6 +732,17 @@ impl DeploymentProfile {
                 available_instance_names().join(", ")
             );
         };
+        let provider = spec.provider.split_whitespace().next().unwrap_or_default();
+        anyhow::ensure!(
+            self.profile_name
+                .split('-')
+                .next()
+                .is_some_and(|v| v.eq_ignore_ascii_case(provider)),
+            "Instance {} belongs to {}, incompatible with {}",
+            sku,
+            provider,
+            self.profile_name
+        );
         self.instance_type = Some(spec.instance_type.clone());
         self.min_watts = spec.min_watts;
         self.max_watts = spec.max_watts;
@@ -729,48 +757,6 @@ impl DeploymentProfile {
     }
 }
 
-/// Pereira et al. (SLE 2017) relative CPU-bound energy ratios vs C = 1.00.
-pub fn language_energy_profile(lang: Language, io_bound_fraction: f64) -> LanguageEnergyProfile {
-    let (tier, energy_ratio, time_ratio): (&str, f64, f64) = match lang {
-        Language::C => ("Compiled (Native C Baseline)", 1.00, 1.00),
-        Language::Rust => ("Compiled (Native/LLVM)", 1.03, 1.04),
-        Language::Cpp => ("Compiled (Native C++)", 1.34, 1.56),
-        Language::Java => ("Managed VM (HotSpot JIT)", 1.98, 1.89),
-        Language::CSharp => ("Managed VM (.NET JIT)", 2.14, 1.56),
-        Language::Kotlin => ("Managed JVM (Estimated)", 2.20, 2.05),
-        Language::Dart => ("Compiled AOT / JIT (Flutter)", 2.10, 2.00),
-        Language::Swift => ("Compiled (Native/ARC)", 2.37, 2.20),
-        Language::Go => ("Compiled (Go GC Runtime)", 2.83, 3.23),
-        Language::JavaScript => ("JIT Scripting (V8)", 6.52, 4.45),
-        Language::TypeScript => ("Transpiled JIT (V8)", 21.50, 20.40),
-        Language::Php => ("Interpreted Scripting", 29.75, 27.60),
-        Language::Ruby => ("Interpreted Scripting (MRI)", 69.91, 59.34),
-        Language::Python => ("Interpreted (CPython)", 75.88, 71.90),
-        Language::Sql | Language::Shell | Language::Terraform => {
-            ("Query / IaC / Orchestration", 1.25, 1.25)
-        }
-        Language::Html
-        | Language::Vue
-        | Language::Css
-        | Language::Xml
-        | Language::Kubernetes
-        | Language::Dockerfile => ("Declarative / Network / IaC", 1.00, 1.00),
-    };
-
-    let io_frac = io_bound_fraction.clamp(0.0, 0.95);
-    // Damped effective compute multiplier accounting for I/O wait time and shared idle power
-    let cpu_component = 1.0 + (energy_ratio.max(1.0) - 1.0).powf(0.35) * 0.25;
-    let effective = round2((1.0 - io_frac) * cpu_component + io_frac * 1.0);
-
-    LanguageEnergyProfile {
-        language: lang.display_name().to_string(),
-        execution_tier: tier.to_string(),
-        energy_ratio_vs_c: energy_ratio,
-        time_ratio_vs_c: time_ratio,
-        effective_workload_multiplier: effective,
-    }
-}
-
 /// Computes CPU power (Watts) with DVFS CMOS scaling:
 /// P(u, f) = P_idle + u * (P_max - P_idle) * f^2.4
 /// (reflecting P_dyn proportional to C * V^2 * f where voltage scales sub-linearly with frequency f).
@@ -781,7 +767,7 @@ pub fn cpu_watts_at(profile: &DeploymentProfile, util_pct: f64, freq_ratio: f64)
     profile.min_watts + u * dynamic_span * f.powf(2.4)
 }
 
-/// Estimates operational + embodied kWh, CO2, ISO 21031 SCI, idle-vs-peak curve, and remediation savings.
+/// Models annual operating energy, emissions and hypothetical savings.
 pub fn estimate_carbon_impact(
     report: &ScanReport,
     profile: &DeploymentProfile,
@@ -825,61 +811,32 @@ pub fn estimate_carbon_impact(
         })
         .collect();
 
-    // Language mix observed in findings (or fallback neutral baseline)
-    let mut lang_counts: HashMap<Language, usize> = HashMap::new();
-    for issue in &report.issues {
-        *lang_counts.entry(issue.language).or_insert(0) += 1;
-    }
-    let mut language_mix: Vec<LanguageEnergyProfile> = lang_counts
-        .keys()
-        .map(|&l| language_energy_profile(l, profile.io_bound_fraction))
+    // Findings establish language presence only. Keep historical multiplier
+    // fields at the identity for consumers of the annual JSON format.
+    let languages: std::collections::BTreeSet<_> = report
+        .issues
+        .iter()
+        .map(|issue| issue.language.display_name().to_string())
         .collect();
-    language_mix.sort_by(|a, b| {
-        b.energy_ratio_vs_c
-            .partial_cmp(&a.energy_ratio_vs_c)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    let language_mix = languages
+        .into_iter()
+        .map(|language| LanguageEnergyProfile {
+            language,
+            effective_workload_multiplier: 1.0,
+            ..Default::default()
+        })
+        .collect();
+    let dominant_language_multiplier = 1.0;
 
-    let dominant_language_multiplier = if lang_counts.is_empty() {
-        1.0
-    } else {
-        let total: usize = lang_counts.values().sum();
-        let weighted: f64 = lang_counts
-            .iter()
-            .map(|(&lang, &cnt)| {
-                language_energy_profile(lang, profile.io_bound_fraction)
-                    .effective_workload_multiplier
-                    * (cnt as f64)
-            })
-            .sum();
-        round2(weighted / (total as f64))
-    };
-
-    // Baseline annual operational & embodied footprint
-    let baseline_compute_kwh_year = round2((active_facility_watts * HOURS_PER_YEAR) / 1000.0);
-    let annual_gb = profile.monthly_payload_gb.max(0.0) * 12.0;
-    let baseline_network_kwh_year = round2(annual_gb * SWDM4_TOTAL_KWH_PER_GB);
-    let baseline_total_kwh_year = round2(baseline_compute_kwh_year + baseline_network_kwh_year);
-
-    let net_op_kwh_year = annual_gb * SWDM4_OP_KWH_PER_GB;
-    let net_emb_co2_kg_year =
-        ((annual_gb * SWDM4_EMBODIED_KWH_PER_GB) * profile.carbon_intensity_g_kwh) / 1000.0;
-
-    let baseline_operational_co2_kg_year =
-        ((baseline_compute_kwh_year + net_op_kwh_year) * profile.carbon_intensity_g_kwh) / 1000.0;
-    let hardware_embodied_yr = if profile.lifespan_years > 0.0 {
-        (profile.embodied_kg_total / profile.lifespan_years)
-            * profile.resource_share.clamp(0.001, 1.0)
-    } else {
-        0.0
-    };
-    let baseline_embodied_co2_kg_year = hardware_embodied_yr + net_emb_co2_kg_year;
-    let baseline_total_co2_kg_year =
-        baseline_operational_co2_kg_year + baseline_embodied_co2_kg_year;
-
-    let annual_requests_k = profile.monthly_requests * 12.0 / 1000.0;
-    let baseline_sci_g_per_1k_req =
-        round2((baseline_total_co2_kg_year * 1000.0) / annual_requests_k);
+    let totals = annual_totals(profile);
+    let baseline_compute_kwh_year = totals.compute;
+    let baseline_network_kwh_year = totals.network;
+    let baseline_total_kwh_year = totals.energy;
+    let baseline_operational_co2_kg_year = totals.operational;
+    let baseline_embodied_co2_kg_year = totals.embodied;
+    let baseline_total_co2_kg_year = totals.kg;
+    let annual_requests_k = profile.monthly_requests * 12. / 1000.;
+    let baseline_sci_g_per_1k_req = totals.sci;
 
     // Estimate reducible waste percentages conservatively per finding category
     let category_savings = compute_category_savings(report);
@@ -899,23 +856,14 @@ pub fn estimate_carbon_impact(
 
     let kwh_saved_compute = baseline_compute_kwh_year * compute_savings_frac;
     let kwh_saved_net = baseline_network_kwh_year * network_savings_frac;
-    let kwh_saved_year = round2(kwh_saved_compute + kwh_saved_net);
-    let optimized_total_kwh_year = round2((baseline_total_kwh_year - kwh_saved_year).max(0.0));
+    let kwh_saved_year = kwh_saved_compute + kwh_saved_net;
+    let optimized_total_kwh_year = (baseline_total_kwh_year - kwh_saved_year).max(0.0);
 
-    let op_co2_saved = (kwh_saved_compute * profile.carbon_intensity_g_kwh) / 1000.0
-        + (annual_gb * network_savings_frac * SWDM4_OP_KWH_PER_GB * profile.carbon_intensity_g_kwh)
-            / 1000.0;
-    let emb_co2_saved = hardware_embodied_yr * (infra_pct * 0.50).min(0.35)
-        + ((annual_gb
-            * network_savings_frac
-            * SWDM4_EMBODIED_KWH_PER_GB
-            * profile.carbon_intensity_g_kwh)
-            / 1000.0);
-    let co2_saved_kg_year = round2((op_co2_saved + emb_co2_saved).min(baseline_total_co2_kg_year));
-    let optimized_total_co2_kg_year =
-        round2((baseline_total_co2_kg_year - co2_saved_kg_year).max(0.0));
-    let optimized_sci_g_per_1k_req =
-        round2((optimized_total_co2_kg_year * 1000.0) / annual_requests_k);
+    let op_co2_saved = (kwh_saved_compute + kwh_saved_net) * profile.carbon_intensity_g_kwh / 1000.;
+    // Findings alone do not release reserved hardware.
+    let co2_saved_kg_year = op_co2_saved.min(baseline_total_co2_kg_year);
+    let optimized_total_co2_kg_year = (baseline_total_co2_kg_year - co2_saved_kg_year).max(0.0);
+    let optimized_sci_g_per_1k_req = (optimized_total_co2_kg_year * 1000.0) / annual_requests_k;
 
     let optimization_potential_pct = if baseline_total_co2_kg_year > 0.0 {
         round2((co2_saved_kg_year / baseline_total_co2_kg_year) * 100.0)
@@ -932,8 +880,8 @@ pub fn estimate_carbon_impact(
             let alt_spec = lookup_instance_spec(alt_sku)?;
             let mut alt_profile = profile.clone();
             alt_profile.apply_instance(&alt_spec.instance_type).ok()?;
-            let alt_est = estimate_carbon_core(report, &alt_profile, false);
-            let saved = round2((baseline_total_co2_kg_year - alt_est.0).max(0.0));
+            let alt_est = annual_totals(&alt_profile);
+            let saved = round2((baseline_total_co2_kg_year - alt_est.kg).max(0.0));
             let red_pct = if baseline_total_co2_kg_year > 0.0 {
                 round2((saved / baseline_total_co2_kg_year) * 100.0)
             } else {
@@ -945,7 +893,7 @@ pub fn estimate_carbon_impact(
                 recommended_instance: alt_spec.instance_type,
                 recommended_arch: alt_spec.arch,
                 current_co2_kg_year: baseline_total_co2_kg_year,
-                recommended_co2_kg_year: alt_est.0,
+                recommended_co2_kg_year: alt_est.kg,
                 co2_saved_kg_year: saved,
                 reduction_pct: red_pct,
             })
@@ -961,12 +909,12 @@ pub fn estimate_carbon_impact(
     .iter()
     .map(|name| {
         let mut rp = profile.clone();
-        let preset = DeploymentProfile::from_preset(name);
+        let preset = DeploymentProfile::from_preset(name).expect("built-in region");
         rp.profile_name = preset.profile_name.clone();
         rp.grid_region = preset.grid_region.clone();
         rp.carbon_intensity_g_kwh = preset.carbon_intensity_g_kwh;
         rp.pue = preset.pue;
-        let (co2, _) = estimate_carbon_core(report, &rp, false);
+        let co2 = annual_totals(&rp).kg;
         let delta_pct = if baseline_total_co2_kg_year > 0.0 {
             round2(((co2 - baseline_total_co2_kg_year) / baseline_total_co2_kg_year) * 100.0)
         } else {
@@ -984,7 +932,7 @@ pub fn estimate_carbon_impact(
     .collect();
 
     CarbonEstimateReport {
-        provenance: serde_json::json!({"methodology":"ecoscan-1","basis":"modeled","period":"8760 hours","functional_unit":"1000 requests","annual_units":annual_requests_k,"boundary":"allocated server, PUE, hardware manufacturing and modeled data transfer","grid_source":profile.grid_source.as_deref().unwrap_or("built-in preset"),"grid_observed_at":null,"calculated_at":chrono::Utc::now().to_rfc3339(),"savings":"hypothetical scenario, no measured reduction"}),
+        provenance: serde_json::json!({"methodology":"ecoscan-annual-2","basis":"modeled","period":"8760 hours","functional_unit":"1000 requests","annual_units":annual_requests_k,"boundary":"allocated server, PUE, host manufacturing and transport electricity only", "limitations":"preset assumptions, constant load and grid, excludes clients and network manufacturing","grid_source":profile.grid_source.as_deref().unwrap_or("built-in preset"),"grid_observed_at":profile.grid_observed_at,"calculated_at":chrono::Utc::now().to_rfc3339(),"savings":"hypothetical scenario, no measured reduction","savings_ci95":null,"ci_unavailable_reason":"no_paired_energy_observations"}),
         profile: profile.clone(),
         ram_watts: round2(ram_watts),
         active_cpu_watts: round2(active_cpu_watts),
@@ -997,7 +945,8 @@ pub fn estimate_carbon_impact(
         baseline_compute_kwh_year,
         baseline_network_kwh_year,
         baseline_total_kwh_year,
-        baseline_operational_kwh_year: baseline_compute_kwh_year + net_op_kwh_year,
+        cpu_load_range_kwh_year: Some(cpu_load_range(profile)),
+        baseline_operational_kwh_year: baseline_total_kwh_year,
         baseline_operational_co2_kg_year,
         baseline_embodied_co2_kg_year,
         baseline_total_co2_kg_year,
@@ -1014,30 +963,59 @@ pub fn estimate_carbon_impact(
     }
 }
 
-fn estimate_carbon_core(
-    _report: &ScanReport,
-    profile: &DeploymentProfile,
-    _dummy: bool,
-) -> (f64, f64) {
-    let ram_watts = profile.ram_gb.max(0.0) * CCF_RAM_WATTS_PER_GB;
-    let active_cpu_watts = cpu_watts_at(profile, profile.cpu_util_pct, profile.freq_ratio);
-    let active_facility_watts = (active_cpu_watts + ram_watts) * profile.pue;
-    let compute_kwh_yr = (active_facility_watts * HOURS_PER_YEAR) / 1000.0;
-    let annual_gb = profile.monthly_payload_gb.max(0.0) * 12.0;
-    let net_op_kwh_yr = annual_gb * SWDM4_OP_KWH_PER_GB;
-    let net_emb_co2 =
-        ((annual_gb * SWDM4_EMBODIED_KWH_PER_GB) * profile.carbon_intensity_g_kwh) / 1000.0;
-    let op_co2 = ((compute_kwh_yr + net_op_kwh_yr) * profile.carbon_intensity_g_kwh) / 1000.0;
-    let hw_emb = if profile.lifespan_years > 0.0 {
-        (profile.embodied_kg_total / profile.lifespan_years)
-            * profile.resource_share.clamp(0.001, 1.0)
-    } else {
-        0.0
-    };
-    (
-        round2(op_co2 + hw_emb + net_emb_co2),
-        round2(compute_kwh_yr),
-    )
+struct Annual {
+    compute: f64,
+    network: f64,
+    energy: f64,
+    operational: f64,
+    embodied: f64,
+    kg: f64,
+    sci: f64,
+}
+
+fn annual_totals(p: &DeploymentProfile) -> Annual {
+    annual_at_load(p, p.cpu_util_pct)
+}
+
+fn cpu_load_range(p: &DeploymentProfile) -> [f64; 2] {
+    [0., 100.].map(|load| annual_at_load(p, load).energy)
+}
+
+fn annual_at_load(p: &DeploymentProfile, load_pct: f64) -> Annual {
+    let cpu = cpu_watts_at(p, load_pct, p.freq_ratio);
+    let compute = (cpu + p.ram_gb * CCF_RAM_WATTS_PER_GB) * p.pue * HOURS_PER_YEAR / 1000.;
+    let network = p.monthly_payload_gb * 12. * NETWORK_KWH_PER_GB;
+    let energy = compute + network;
+    let operational = energy * p.carbon_intensity_g_kwh / 1000.;
+    let embodied = p.embodied_kg_total * p.resource_share / p.lifespan_years;
+    let kg = operational + embodied;
+    let sci = kg * 1000. / (p.monthly_requests * 12. / 1000.);
+    Annual {
+        compute,
+        network,
+        energy,
+        operational,
+        embodied,
+        kg,
+        sci,
+    }
+}
+
+pub(crate) fn check_totals(profile: &DeploymentProfile) -> anyhow::Result<()> {
+    let totals = annual_totals(profile);
+    anyhow::ensure!(
+        [
+            totals.energy,
+            annual_at_load(profile, 100.).energy,
+            totals.kg,
+            totals.sci,
+            profile.monthly_requests * 12.
+        ]
+        .iter()
+        .all(|v| v.is_finite()),
+        "Annual model overflow"
+    );
+    Ok(())
 }
 
 fn severity_weight(sev: Severity) -> f64 {
@@ -1060,9 +1038,8 @@ fn summarize_bucket_savings(report: &ScanReport) -> (f64, f64, f64, f64) {
         match issue.category {
             IssueCategory::AlgorithmCpu | IssueCategory::ErrorHandling => cpu += w,
             IssueCategory::DatabaseSql => sql += w,
-            IssueCategory::NetworkPayload | IssueCategory::WebDomCss | IssueCategory::AiCompute => {
-                net += w
-            }
+            IssueCategory::AiCompute => continue,
+            IssueCategory::NetworkPayload | IssueCategory::WebDomCss => net += w,
             IssueCategory::CloudContainer
             | IssueCategory::MemoryLeak
             | IssueCategory::MobileBattery => infra += w,
@@ -1151,6 +1128,9 @@ pub struct ScenarioMetrics {
     pub annual_compute_kwh: f64,
     pub annual_network_kwh: f64,
     pub annual_total_kwh: f64,
+    /// Annual kWh at 0% and 100% CPU with every other input held fixed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_load_range_kwh_year: Option<[f64; 2]>,
     pub annual_operational_co2_kg: f64,
     pub annual_embodied_co2_kg: f64,
     pub annual_total_co2_kg: f64,
@@ -1177,26 +1157,8 @@ pub fn compare_deployment_scenarios(
     baseline_spec: &ScenarioSpec,
     candidate_spec: &ScenarioSpec,
 ) -> anyhow::Result<ScenarioComparison> {
-    let base_io = DeploymentProfile::from_preset(&baseline_spec.profile).io_bound_fraction;
-    let base_lang_mult = baseline_spec
-        .language
-        .map(|l| language_energy_profile(l, base_io).effective_workload_multiplier)
-        .unwrap_or(1.0);
-    let cand_io = DeploymentProfile::from_preset(&candidate_spec.profile).io_bound_fraction;
-    let cand_lang_mult = candidate_spec
-        .language
-        .map(|l| language_energy_profile(l, cand_io).effective_workload_multiplier)
-        .unwrap_or(1.0);
-
-    let cand_relative_scale =
-        if baseline_spec.language.is_some() || candidate_spec.language.is_some() {
-            (cand_lang_mult / base_lang_mult.max(0.01)).clamp(0.02, 50.0)
-        } else {
-            1.0
-        };
-
-    let baseline = evaluate_scenario_metrics(baseline_spec, base_lang_mult, 1.0)?;
-    let candidate = evaluate_scenario_metrics(candidate_spec, cand_lang_mult, cand_relative_scale)?;
+    let baseline = evaluate_scenario_metrics(baseline_spec)?;
+    let candidate = evaluate_scenario_metrics(candidate_spec)?;
 
     let kwh_saved_year = round2(baseline.annual_total_kwh - candidate.annual_total_kwh);
     let kwh_delta_pct = relative_pct(candidate.annual_total_kwh, baseline.annual_total_kwh);
@@ -1221,78 +1183,54 @@ pub fn compare_deployment_scenarios(
     })
 }
 
-fn evaluate_scenario_metrics(
-    spec: &ScenarioSpec,
-    language_multiplier: f64,
-    compute_scale: f64,
-) -> anyhow::Result<ScenarioMetrics> {
-    let mut profile = DeploymentProfile::from_preset(&spec.profile);
+fn evaluate_scenario_metrics(spec: &ScenarioSpec) -> anyhow::Result<ScenarioMetrics> {
+    let mut profile = DeploymentProfile::from_preset(&spec.profile)?;
     if let Some(ref sku) = spec.instance {
         profile.apply_instance(sku)?;
     }
     if let Some(intensity) = spec.grid_intensity {
-        profile.carbon_intensity_g_kwh = intensity.max(0.0);
+        profile.carbon_intensity_g_kwh = intensity;
     }
     if let Some(pue) = spec.pue {
-        profile.pue = pue.max(1.0);
+        profile.pue = pue;
     }
     if let Some(util) = spec.cpu_util_pct {
-        profile.cpu_util_pct = util.clamp(0.0, 100.0);
+        profile.cpu_util_pct = util;
     }
     if let Some(reqs) = spec.monthly_requests {
-        profile.monthly_requests = reqs.max(1.0);
+        profile.monthly_requests = reqs;
     }
     if let Some(gb) = spec.monthly_payload_gb {
-        profile.monthly_payload_gb = gb.max(0.0);
+        profile.monthly_payload_gb = gb;
     }
 
+    crate::sci::validate(&profile)?;
     let ram_watts = profile.ram_gb.max(0.0) * CCF_RAM_WATTS_PER_GB;
     let idle_cpu_watts = cpu_watts_at(&profile, 0.0, profile.freq_ratio);
     let active_cpu_watts = cpu_watts_at(&profile, profile.cpu_util_pct, profile.freq_ratio);
     let idle_facility_watts = round2((idle_cpu_watts + ram_watts) * profile.pue);
     let active_facility_watts = round2((active_cpu_watts + ram_watts) * profile.pue);
 
-    let annual_compute_kwh =
-        round2(((active_facility_watts * HOURS_PER_YEAR) / 1000.0) * compute_scale);
-    let annual_gb = profile.monthly_payload_gb.max(0.0) * 12.0;
-    let annual_network_kwh = round2(annual_gb * SWDM4_TOTAL_KWH_PER_GB);
-    let annual_total_kwh = round2(annual_compute_kwh + annual_network_kwh);
-
-    let net_op_kwh_yr = annual_gb * SWDM4_OP_KWH_PER_GB;
-    let net_emb_co2 =
-        ((annual_gb * SWDM4_EMBODIED_KWH_PER_GB) * profile.carbon_intensity_g_kwh) / 1000.0;
-    let annual_operational_co2_kg =
-        round2(((annual_compute_kwh + net_op_kwh_yr) * profile.carbon_intensity_g_kwh) / 1000.0);
-    let hw_emb = if profile.lifespan_years > 0.0 {
-        (profile.embodied_kg_total / profile.lifespan_years)
-            * profile.resource_share.clamp(0.001, 1.0)
-            * compute_scale
-    } else {
-        0.0
-    };
-    let annual_embodied_co2_kg = round2(hw_emb + net_emb_co2);
-    let annual_total_co2_kg = round2(annual_operational_co2_kg + annual_embodied_co2_kg);
-    let annual_requests_k = profile.monthly_requests * 12.0 / 1000.0;
-    let sci_g_per_1k_req = round2((annual_total_co2_kg * 1000.0) / annual_requests_k);
-
+    let totals = annual_totals(&profile);
     Ok(ScenarioMetrics {
+        cpu_load_range_kwh_year: Some(cpu_load_range(&profile)),
         label: spec.label.clone(),
         profile_name: profile.profile_name,
         instance_type: profile.instance_type,
         grid_region: profile.grid_region,
         language: spec.language.map(|l| l.display_name().to_string()),
-        language_multiplier: round2(language_multiplier),
+        language_multiplier: 1.0,
         carbon_intensity_g_kwh: profile.carbon_intensity_g_kwh,
         pue: profile.pue,
         idle_facility_watts,
         active_facility_watts,
-        annual_compute_kwh,
-        annual_network_kwh,
-        annual_total_kwh,
-        annual_operational_co2_kg,
-        annual_embodied_co2_kg,
-        annual_total_co2_kg,
-        sci_g_per_1k_req,
+        annual_compute_kwh: totals.compute,
+        annual_network_kwh: totals.network,
+        annual_total_kwh: totals.energy,
+        annual_operational_co2_kg: totals.operational,
+        annual_embodied_co2_kg: totals.embodied,
+        annual_total_co2_kg: totals.kg,
+        sci_g_per_1k_req: totals.sci,
     })
 }
 
@@ -1328,7 +1266,7 @@ mod tests {
             total_remediation_minutes: 0,
             issues: Vec::new(),
         };
-        let profile = DeploymentProfile::from_preset("aws-eu-north-1");
+        let profile = DeploymentProfile::from_preset("aws-eu-north-1").unwrap();
         let est = estimate_carbon_impact(&report, &profile);
         assert_eq!(est.co2_saved_kg_year, 0.0);
         assert!(est.baseline_total_co2_kg_year > 0.0);
@@ -1343,7 +1281,7 @@ mod tests {
 
     #[test]
     fn dvfs_and_idle_power_curve_follow_physics() {
-        let onprem = DeploymentProfile::from_preset("onprem");
+        let onprem = DeploymentProfile::from_preset("onprem").unwrap();
         let nom_peak = cpu_watts_at(&onprem, 100.0, 1.0);
         let eco_peak = cpu_watts_at(&onprem, 100.0, 0.75);
         let idle = cpu_watts_at(&onprem, 0.0, 1.0);
@@ -1388,7 +1326,7 @@ mod tests {
                 source_ref: "https://doc.casthighlight.com/greenpatterns/".to_string(),
             }],
         };
-        let profile = DeploymentProfile::from_preset("onprem");
+        let profile = DeploymentProfile::from_preset("onprem").unwrap();
         let est = estimate_carbon_impact(&report, &profile);
         assert!(est.kwh_saved_year > 0.0);
         assert!(est.co2_saved_kg_year > 0.0);

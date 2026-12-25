@@ -63,7 +63,7 @@ export interface TeamDetailResponse {
   repositories: RepositoryRecord[];
 }
 
-export class EcoScanApiClient {
+export class EcoscanApiClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number | undefined;
   private readonly fetchImpl: typeof fetch;
@@ -316,9 +316,9 @@ export class EcoScanApiClient {
   }
 }
 
-export function createEcoScanApiClient(overrides: Partial<ApiClientConfig> = {}): EcoScanApiClient {
+export function createEcoscanApiClient(overrides: Partial<ApiClientConfig> = {}): EcoscanApiClient {
   const env = getEnvConfig();
-  return new EcoScanApiClient({
+  return new EcoscanApiClient({
     baseUrl: env.apiBaseUrl,
     timeoutMs: env.apiTimeoutMs,
     credentials: 'include',

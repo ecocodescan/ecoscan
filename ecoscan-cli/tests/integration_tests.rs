@@ -610,7 +610,7 @@ fn self_scan_src_has_zero_issues() {
     .unwrap();
     assert!(
         report.issues.is_empty(),
-        "Expected EcoScan's own src/ to be clean, found: {:#?}",
+        "Expected Ecoscan's own src/ to be clean, found: {:#?}",
         report.issues
     );
 }
@@ -966,7 +966,7 @@ fn cli_estimate_models_cloud_onprem_dvfs_and_savings() {
         .unwrap();
     assert!(scan_carbon.status.success());
     let scan_out = String::from_utf8_lossy(&scan_carbon.stdout);
-    assert!(scan_out.contains("EcoScan Energy, CO2 & SCI Model"));
+    assert!(scan_out.contains("Ecoscan Energy, CO2 & SCI Model"));
     assert!(scan_out.contains("aws-eu-west-3"));
 
     let hist = Command::new(bin)
@@ -1260,6 +1260,8 @@ fn cli_topology_monorepo_markdown_svg_trends_and_org_export() {
                 "--env",
                 "prod",
                 "--carbon",
+                "--profile",
+                "onprem",
                 "--max-critical",
                 "0",
                 "--min-score",
@@ -1375,6 +1377,8 @@ fn cli_go_cpp_ruby_terraform_ci_helm_callgraph_and_correlate() {
             "scan",
             root.to_str().unwrap(),
             "--carbon",
+            "--profile",
+            "onprem",
             "--db",
             db_path.to_str().unwrap(),
             "-f",
@@ -1474,6 +1478,8 @@ fn cli_estimate_instance_graviton_grid_json_and_audit_thresholds() {
         .args([
             "estimate",
             "tests/fixtures",
+            "--profile",
+            "aws-us-east-1",
             "--instance",
             "m6i.xlarge",
             "--grid-json",
@@ -1784,6 +1790,8 @@ fn cli_modern_console_ecoscore_methodology_comparison_and_guidance() {
         .args([
             "scan",
             repo.to_str().unwrap(),
+            "--profile",
+            "onprem",
             "--team",
             "platform-green",
             "--org",
@@ -1836,6 +1844,8 @@ fn cli_modern_console_ecoscore_methodology_comparison_and_guidance() {
         .args([
             "scan",
             repo.to_str().unwrap(),
+            "--profile",
+            "onprem",
             "--team",
             "platform-green",
             "--org",
@@ -1993,7 +2003,7 @@ fn cli_otlp_push_web_dashboard_carbon_toml_calibrate_and_multihop_n1() {
     let html = std::fs::read_to_string(&html_out).unwrap();
     for expected in [
         "Eco-Score Methodology",
-        "Energy, Waste &amp; ISO 21031 Carbon Model",
+        "Annual scenario with hypothetical savings",
         "Comparison vs Previous Scan (#1",
     ] {
         assert!(html.contains(expected), "HTML report missing '{expected}'");
@@ -2003,6 +2013,7 @@ fn cli_otlp_push_web_dashboard_carbon_toml_calibrate_and_multihop_n1() {
     use ecoscan::telemetry::{build_otlp_metrics_from_envelope, EnrichedScanEnvelope};
     let parsed_scan: ecoscan::model::ScanReport = serde_json::from_slice(&scan1.stdout).unwrap();
     let sample_env = EnrichedScanEnvelope {
+        measurement: None,
         report: parsed_scan,
         organization: Default::default(),
         project: Default::default(),
@@ -2776,6 +2787,8 @@ fn cli_compare_bench_and_upgrade_subcommands() {
     for expect_prev in [false, true] {
         let mut args = vec![
             "bench",
+            "--profile",
+            "onprem",
             "--iterations",
             "2",
             "--warmup",

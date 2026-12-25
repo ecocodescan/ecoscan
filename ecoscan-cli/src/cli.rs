@@ -5,11 +5,11 @@ use std::path::PathBuf;
 #[command(
     name = "ecoscan",
     disable_version_flag = true,
-    about = "EcoScan (ecoCode Engine) — Multi-language sustainability analyzer, quality gate & SQLite history",
-    long_about = "EcoScan scans source repositories against curated green software rulebooks (Creedengo/ecoCode, CAST Highlight, Green Software Foundation, RGESN 2024, Green Web Foundation / W3C WSG, Green Metrics Tool, and custom rules), enforces CI/CD quality gates and SLOs, provides IDE LSP diagnostics & auto-fixes, and stores company/team scan history in SQLite."
+    about = "Ecoscan (ecoCode Engine) — Multi-language sustainability analyzer, quality gate & SQLite history",
+    long_about = "Ecoscan scans source repositories against curated green software rulebooks (Creedengo/ecoCode, CAST Highlight, Green Software Foundation, RGESN 2024, Green Web Foundation / W3C WSG, Green Metrics Tool, and custom rules), enforces CI/CD quality gates and SLOs, provides IDE LSP diagnostics & auto-fixes, and stores company/team scan history in SQLite."
 )]
 pub struct Cli {
-    /// Print EcoScan and ecoCode engine version information
+    /// Print Ecoscan and ecoCode engine version information
     #[arg(short = 'v', long = "version", global = true, action = ArgAction::SetTrue)]
     pub version: bool,
 
@@ -66,13 +66,34 @@ pub enum Commands {
         #[arg(long, global = true)]
         queue_dir: Option<PathBuf>,
     },
-    /// Rank remediation work by severity, confidence and effort
+    /// Calculate empirical rule precision and held-out energy accuracy from a validation file
+    Evidence {
+        #[arg(long)]
+        input: PathBuf,
+    },
+    /// Rank remediation work by severity and effort, with optional reviewed precision
     Plan {
+        /// Validation records from the same rule version and population
+        #[arg(long)]
+        evidence: Option<PathBuf>,
         #[arg(default_value = ".")]
         path: PathBuf,
     },
     /// Calculate SCI from supplied energy, grid intensity and allocated embodied emissions
     Sci(crate::sci::Inputs),
+    /// Account for time-varying electricity and workload. Ask questions or use --input FILE
+    Measure(crate::measure::Args),
+    /// Compare deployment inventories at equal offered RPS with latency and failure limits
+    Workload {
+        /// Read a study file instead of answering the comparison questions
+        #[arg(long)]
+        input: Option<PathBuf>,
+    },
+    /// Join Kubernetes workloads to scaling policies across rendered YAML files and inspect Compose
+    Capacity {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+    },
     /// Validate configuration, detector examples and TLS. Opt into API health checks.
     Doctor {
         #[arg(default_value = ".")]
@@ -291,7 +312,10 @@ pub struct ScanArgs {
     #[arg(short = 'j', long = "threads")]
     pub threads: Option<usize>,
 
-    /// Include detailed energy/utilization/region carbon breakdown tables alongside scan output
+    /// Read a local time-resolved inventory from measure --save. Use terminal or JSON output
+    #[arg(long,conflicts_with_all=["watch","profile","instance","grid_json","grid_intensity","monthly_requests","metadata_preview"])]
+    pub measurement: Option<PathBuf>,
+    /// Ask for a window inventory, or expand a selected annual --profile scenario
     #[arg(long = "carbon")]
     pub carbon: bool,
 
@@ -327,11 +351,11 @@ pub struct ScanArgs {
     #[arg(long = "otlp-strict")]
     pub otlp_strict: bool,
 
-    /// Upload scan telemetry to EcoScan Enterprise API (`POST /api/v1/scans`, or set ECOSCAN_API_URL)
+    /// Upload scan telemetry to Ecoscan Enterprise API (`POST /api/v1/scans`, or set ECOSCAN_API_URL)
     #[arg(long = "api-url")]
     pub api_url: Option<String>,
 
-    /// Bearer JWT or X-EcoScan-Api-Key for --api-url uploads (or set ECOSCAN_API_TOKEN)
+    /// Bearer JWT or X-Ecoscan-Api-Key for --api-url uploads (or set ECOSCAN_API_TOKEN)
     #[arg(long = "api-token")]
     pub api_token: Option<String>,
 
@@ -367,8 +391,8 @@ pub struct EstimateArgs {
     pub path: PathBuf,
 
     /// Environment preset (onprem, aws-us-east-1, aws-eu-west-3, aws-eu-north-1, aws-ap-south-1, gcp-europe-north1, azure-eastus)
-    #[arg(short = 'p', long = "profile", default_value = "onprem")]
-    pub profile: String,
+    #[arg(short = 'p', long = "profile")]
+    pub profile: Option<String>,
 
     /// Optional cloud VM SKU (triggers CCF/Boavizta hardware profile & ARM Graviton comparison)
     #[arg(long = "instance")]
@@ -406,7 +430,7 @@ pub struct EstimateArgs {
     #[arg(long = "freq-ratio")]
     pub freq_ratio: Option<f64>,
 
-    /// Fraction of runtime spent waiting on DB/network I/O (0.0..0.95)
+    /// I/O wait fraction (0.0..0.95), retained as metadata only
     #[arg(long = "io-bound")]
     pub io_bound: Option<f64>,
 
@@ -414,7 +438,7 @@ pub struct EstimateArgs {
     #[arg(long = "requests")]
     pub monthly_requests: Option<f64>,
 
-    /// Monthly network/web data egress in GB (SWDM v4 0.300 kWh/GB)
+    /// Monthly network/web data egress in GB (SWDM v4 network segment only)
     #[arg(long = "payload-gb")]
     pub monthly_payload_gb: Option<f64>,
 
@@ -473,8 +497,8 @@ pub struct AuditArgs {
     pub path: PathBuf,
 
     /// Grid carbon intensity (gCO2eq/kWh) used for SWDM v4 transfer emissions
-    #[arg(long = "carbon-intensity", default_value_t = 494.0)]
-    pub carbon_intensity: f64,
+    #[arg(long = "carbon-intensity")]
+    pub carbon_intensity: Option<f64>,
 
     /// Fail (exit 1) if estimated JS bundle footprint exceeds threshold (kB)
     #[arg(long = "max-bundle-kb")]
@@ -511,7 +535,7 @@ pub struct CorrelateArgs {
     #[arg(long = "scan-id")]
     pub scan_id: Option<i64>,
 
-    /// Compare live hardware wattage against static predictions & print implied CPU calibration
+    /// Summarize imported power and energy observations, without inferring CPU load
     #[arg(long = "calibrate")]
     pub calibrate: bool,
 
@@ -743,7 +767,7 @@ pub struct BenchArgs {
     pub warmup: usize,
 
     /// Deployment profile preset for power modeling (onprem, aws-us-east-1, aws-eu-north-1, gcp-europe-north1, azure-eastus)
-    #[arg(long = "profile", default_value = "onprem")]
+    #[arg(long = "profile")]
     pub profile: String,
 
     /// Cloud instance SKU override (e.g. m6i.xlarge, m7g.xlarge, c7g.large)
@@ -773,10 +797,10 @@ pub struct BenchArgs {
 
 #[derive(Debug, Clone, Args)]
 pub struct CompareArgs {
-    /// Baseline preset profile (default: onprem)
+    /// Baseline preset profile (required)
     pub from_profile: Option<String>,
 
-    /// Target preset profile (defaults to baseline profile when overriding target instance/lang/grid, otherwise aws-eu-north-1)
+    /// Target preset profile (omit only when varying the same profile)
     pub to_profile: Option<String>,
 
     /// Baseline cloud instance SKU (e.g. m6i.xlarge)
@@ -787,11 +811,11 @@ pub struct CompareArgs {
     #[arg(long = "to-instance")]
     pub to_instance: Option<String>,
 
-    /// Baseline implementation language for Pereira et al. runtime comparison (e.g. python)
+    /// Baseline language label only. Use workload for energy comparisons (e.g. python)
     #[arg(long = "from-lang")]
     pub from_lang: Option<String>,
 
-    /// Target implementation language for Pereira et al. runtime comparison (e.g. rust)
+    /// Target language label only. Use workload for energy comparisons (e.g. rust)
     #[arg(long = "to-lang")]
     pub to_lang: Option<String>,
 
@@ -907,6 +931,14 @@ pub struct UpgradeArgs {
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum RuleAction {
+    /// Show proposed input sizes and observed paired ranges per rule and language (JSON)
+    Ranges {
+        /// Optional rule ID, defaults to all entries
+        rule_id: Option<String>,
+        /// JSON study containing repeated baseline and candidate samples per unit
+        #[arg(long)]
+        samples: Option<PathBuf>,
+    },
     Verify,
     Coverage,
     Explain(ExplainArgs),

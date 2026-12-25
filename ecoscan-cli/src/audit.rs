@@ -35,8 +35,8 @@ pub struct DependencyAuditReport {
     pub heavy_dependencies: Vec<HeavyDependencyFinding>,
     pub estimated_js_bundle_kb: f64,
     /// SWDM v4 operational+embodied gCO2eq per 1,000 cold page loads at given grid intensity.
-    pub estimated_g_co2_per_1k_loads: f64,
-    pub grid_carbon_intensity_g_kwh: f64,
+    pub estimated_g_co2_per_1k_loads: Option<f64>,
+    pub grid_carbon_intensity_g_kwh: Option<f64>,
 }
 
 mod walkdir_like {
@@ -122,7 +122,7 @@ fn read_text_file(path: &Path) -> Option<String> {
 
 pub fn audit_project_dependencies(
     root: &Path,
-    carbon_intensity_g_kwh: f64,
+    carbon_intensity_g_kwh: impl Into<Option<f64>>,
 ) -> Result<DependencyAuditReport> {
     if !root.exists() {
         anyhow::bail!("Audit target does not exist: {}", root.display());
@@ -388,9 +388,13 @@ pub fn audit_project_dependencies(
 
     // SWDM v4 transfer energy: (bundle KB -> GB) * 1000 loads * 0.300 kWh/GB * grid_intensity g/kWh
     let gb_per_1k_loads = (estimated_js_bundle_kb / (1024.0 * 1024.0)) * 1000.0;
-    let g_co2_per_1k =
-        ((gb_per_1k_loads * SWDM4_TOTAL_KWH_PER_GB * carbon_intensity_g_kwh) * 100.0).round()
-            / 100.0;
+    let carbon_intensity_g_kwh = carbon_intensity_g_kwh.into();
+    anyhow::ensure!(
+        carbon_intensity_g_kwh.is_none_or(|v| v.is_finite() && v >= 0.),
+        "Invalid grid intensity"
+    );
+    let g_co2_per_1k = carbon_intensity_g_kwh
+        .map(|i| (gb_per_1k_loads * SWDM4_TOTAL_KWH_PER_GB * i * 100.).round() / 100.);
 
     Ok(DependencyAuditReport {
         root: root.display().to_string(),
@@ -496,7 +500,7 @@ mod tests {
         assert_eq!(rep.duplicate_packages.len(), 1);
         assert_eq!(rep.duplicate_packages[0].package, "chalk");
         assert!(rep.estimated_js_bundle_kb > 400.0);
-        assert!(rep.estimated_g_co2_per_1k_loads > 0.0);
+        assert!(rep.estimated_g_co2_per_1k_loads.unwrap() > 0.0);
     }
 
     #[test]

@@ -150,7 +150,7 @@ pub struct NewSessionInput {
     pub expires_at: OffsetDateTime,
 }
 
-/// API key record resolved for `X-EcoScan-Api-Key`.
+/// API key record resolved for `X-Ecoscan-Api-Key`.
 #[derive(Debug, Clone)]
 pub struct StoredApiKeyCaller {
     pub key_id: Uuid,

@@ -26,11 +26,11 @@ withDefaults(
       <circle cx="18" cy="18" r="2.5" fill="#004526" />
     </svg>
     <span
-      class="font-headline text-headline-lg tracking-tight lowercase"
+      class="font-headline text-headline-lg tracking-tight"
       :class="wordmarkTone === 'inverse' ? 'text-light-on-primary' : 'text-light-primary'"
       data-design-text-token="headline-lg"
     >
-      ecoscan
+      Ecoscan
     </span>
   </span>
 </template>

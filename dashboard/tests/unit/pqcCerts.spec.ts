@@ -25,7 +25,7 @@ describe('Post-Quantum Self-Certified Root CA & TLS 1.3 certificates', () => {
       const leafCert = new crypto.X509Certificate(leafPem);
 
       expect(caCert.ca).toBe(true);
-      expect(caCert.subject).toContain('EcoScan Post-Quantum Root CA');
+      expect(caCert.subject).toContain('Ecoscan Post-Quantum Root CA');
       expect(leafCert.ca).toBe(false);
       expect(leafCert.checkIssued(caCert)).toBe(true);
       expect(leafCert.verify(caCert.publicKey)).toBe(true);

@@ -1125,7 +1125,10 @@ fn analyze_python_extensions(ctx: &mut AnalysisContext<'_>, lex: &PyLexed) {
 
 fn detect_ai_and_web_rules(ctx: &mut AnalysisContext<'_>, lex: &PyLexed) {
     let lower_src = ctx.source.to_ascii_lowercase();
-    let has_gzip = lower_src.contains("gzipmiddleware") || lower_src.contains("compress(");
+    let has_gzip = lex
+        .code_lines
+        .iter()
+        .any(|l| l.contains("GZipMiddleware") || l.contains("Compress("));
     let has_gql_guard = lower_src.contains("depth")
         || lower_src.contains("complexity")
         || lower_src.contains("max_depth");

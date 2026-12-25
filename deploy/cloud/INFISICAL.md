@@ -1,4 +1,4 @@
-# EcoScan credentials and secret synchronization
+# Ecoscan credentials and secret synchronization
 
 [Deployment security review](SECURITY.md) · [Release and recovery](../../DEPLOYMENT_INSTRUCTIONS.md) · [Infisical](https://app.infisical.com/)
 

@@ -1,4 +1,4 @@
-# Root EcoScan Workspace Git Exclusions (safe to commit to Git)
+# Root Ecoscan Workspace Git Exclusions (safe to commit to Git)
 
 # Generated TLS CA keys, leaf certificates & PQC keypairs
 .ecoscan-certs/

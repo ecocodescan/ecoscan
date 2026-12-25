@@ -517,7 +517,7 @@ mod tests {
             ],
             iterations: 2,
             warmup: 1,
-            profile: DeploymentProfile::from_preset("onprem"),
+            profile: DeploymentProfile::from_preset("onprem").unwrap(),
             save_history: true,
             compare_last: true,
         };

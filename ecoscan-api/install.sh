@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 # ==============================================================================
-# EcoScan Enterprise API Standalone Installer (Isolated Blank DB + TLS + Liquibase)
+# Ecoscan Enterprise API Standalone Installer (Isolated Blank DB + TLS + Liquibase)
 # Cross-platform (macOS Apple Silicon/Intel, Linux, Windows WSL2/Git Bash/MSYS2)
 #
 # - Checks prerequisites (Podman, compose, openssl, curl)
@@ -143,7 +143,7 @@ distinguished_name = dn
 
 [dn]
 CN = ${cn}
-O = EcoScan Enterprise Security
+O = Ecoscan Enterprise Security
 
 [v3_ext]
 basicConstraints = critical, CA:FALSE
@@ -188,8 +188,8 @@ distinguished_name = dn
 x509_extensions = v3_ca
 
 [dn]
-CN = EcoScan Post-Quantum Root CA
-O = EcoScan Sustainability Security
+CN = Ecoscan Post-Quantum Root CA
+O = Ecoscan Sustainability Security
 
 [v3_ca]
 basicConstraints = critical, CA:TRUE, pathlen:1
@@ -309,7 +309,7 @@ case "${CMD}" in
 
   help|-h|--help)
     cat <<'EOF'
-EcoScan API Standalone Installer (Isolated Blank TLS DB + Liquibase + Rust HTTPS API)
+Ecoscan API Standalone Installer (Isolated Blank TLS DB + Liquibase + Rust HTTPS API)
 
 Usage: ./install.sh [up|down|logs|help]
   up    Check prerequisites, start fresh blank TLS Postgres 19 + Liquibase, compile & run Dockerfile

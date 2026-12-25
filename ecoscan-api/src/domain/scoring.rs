@@ -1,4 +1,4 @@
-//! EcoScan sustainability scoring, SQALE Effort Debt Ratio, Quality Gate evaluation,
+//! Ecoscan sustainability scoring, SQALE Effort Debt Ratio, Quality Gate evaluation,
 //! and EPA/CCF real-world equivalencies aligned 1:1 with `ecoscan-cli` and `dashboard`.
 
 use crate::domain::models::{

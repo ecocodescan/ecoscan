@@ -1,7 +1,7 @@
 //! Centralized typed error definitions mapped cleanly to JSON responses.
 //!
 //! Error bodies expose `{ code, message, status, requestId }` so both the
-//! frontend `EcoScanApiClient` (`ApiError`) and Schemathesis contract checks
+//! frontend `EcoscanApiClient` (`ApiError`) and Schemathesis contract checks
 //! receive consistent, non-leaking `application/json` payloads.
 
 use axum::http::StatusCode;

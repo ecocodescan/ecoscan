@@ -1,4 +1,4 @@
-# EcoScan Custom Sustainability Rules Example (ecoCode Engine v0.0.1)
+# Ecoscan Custom Sustainability Rules Example (ecoCode Engine v0.0.1)
 # Usage:
 #   ecoscan scan . -r rules/custom-rules.example.toml
 # Or embed [[custom_rules]] directly inside your project's .ecoscan.toml

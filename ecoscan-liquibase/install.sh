@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 # ==============================================================================
-# EcoScan Liquibase + TLS PostgreSQL 19 Installer
+# Ecoscan Liquibase + TLS PostgreSQL 19 Installer
 # Cross-platform (macOS, Linux, Windows WSL2/Git Bash/MSYS2)
 #
 # Checks prerequisites, generates ephemeral runtime PQC/TLS certs & secrets,
@@ -125,8 +125,8 @@ distinguished_name = dn
 x509_extensions = v3_ca
 
 [dn]
-CN = EcoScan Post-Quantum Root CA
-O = EcoScan Sustainability Security
+CN = Ecoscan Post-Quantum Root CA
+O = Ecoscan Sustainability Security
 
 [v3_ca]
 basicConstraints = critical, CA:TRUE, pathlen:1
@@ -151,7 +151,7 @@ distinguished_name = dn
 
 [dn]
 CN = ecoscan-db
-O = EcoScan Enterprise Security
+O = Ecoscan Enterprise Security
 
 [v3_ext]
 basicConstraints = critical, CA:FALSE
@@ -231,7 +231,7 @@ case "${CMD}" in
 
   help|-h|--help)
     cat <<'EOF'
-EcoScan Liquibase + TLS PostgreSQL 19 Installer
+Ecoscan Liquibase + TLS PostgreSQL 19 Installer
 
 Usage: ./install.sh [up|down|logs|help]
   up    Check prerequisites, start fresh blank TLS Postgres 19, build Dockerfile, apply Liquibase DDL

@@ -1,4 +1,4 @@
-# EcoScan operations
+# Ecoscan operations
 
 Run the Node scripts with Node 26 from the repository root. Only the pull request summary runs automatically on a pull request. Configure each optional job separately in [the operations workflow](../.github/workflows/operations.yml).
 
@@ -30,7 +30,7 @@ The [report implementation](report.mjs) compares negative remaining budget amoun
 
 Authenticate the GitHub CLI for the selected organization. Run `node operations/github.mjs ORG TENANT TEAM_ID` to preview accessible, active repositories, excluding forks. Results can include private repository names. Inspect the target PostgreSQL connection and team. Configure psql through a trusted service profile with certificate verification. Append `--apply` to import into that database. The operator needs temporary table, inventory, rollup and audit permissions. Each new row carries the GitHub default branch, remains unscanned, and queues a rollup. Existing repositories keep their owners and metadata. Reruns only add missing names. Organization membership changes, renames and removals need separate review.
 
-For example, `node operations/github.mjs example-org acme 42` previews repositories visible in the GitHub organization `example-org`. The destination is team 42 in the EcoScan tenant `acme`. Preview does not verify that database mapping. The [import transaction](inventory.sql) checks the team against the tenant before inserting. Check **Scans → unscanned** after the import and confirm that existing owners are unchanged.
+For example, `node operations/github.mjs example-org acme 42` previews repositories visible in the GitHub organization `example-org`. The destination is team 42 in the Ecoscan tenant `acme`. Preview does not verify that database mapping. The [import transaction](inventory.sql) checks the team against the tenant before inserting. Check **Scans → unscanned** after the import and confirm that existing owners are unchanged.
 
 ## Flexible workload planning
 

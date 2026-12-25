@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 
 # ==============================================================================
-# EcoScan Enterprise Main Installer & E2E Container Orchestrator
+# Ecoscan Enterprise Main Installer & E2E Container Orchestrator
 # Cross-platform (macOS, Linux, Windows WSL2/Git Bash/MSYS2)
 #
 # Purpose:
@@ -146,7 +146,7 @@ distinguished_name = dn
 
 [dn]
 CN = ${cn}
-O = EcoScan Enterprise Security
+O = Ecoscan Enterprise Security
 
 [v3_ext]
 basicConstraints = critical, CA:FALSE
@@ -191,8 +191,8 @@ distinguished_name = dn
 x509_extensions = v3_ca
 
 [dn]
-CN = EcoScan Post-Quantum Root CA
-O = EcoScan Sustainability Security
+CN = Ecoscan Post-Quantum Root CA
+O = Ecoscan Sustainability Security
 
 [v3_ca]
 basicConstraints = critical, CA:TRUE, pathlen:1
@@ -484,7 +484,7 @@ case "${CMD}" in
 
   help|-h|--help)
     cat <<'EOF'
-EcoScan Main Installer & E2E Stack Orchestrator
+Ecoscan Main Installer & E2E Stack Orchestrator
 
 Usage: ./install.sh <command> [args]
 

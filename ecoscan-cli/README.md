@@ -1,10 +1,10 @@
-# EcoScan CLI
+# Ecoscan CLI
 
-The Rust scanner analyzes a working tree, a Git selection or staged files. It can report findings locally, estimate annual resource use and publish scan metadata to EcoScan. Build from the checked-out source when a matching release is unavailable.
+The Rust scanner analyzes a working tree, a Git selection or staged files. It can report findings locally, estimate annual resource use and publish scan metadata to Ecoscan. Build from the checked-out source when a matching release is unavailable.
 
 ![Discover files, analyze code and evaluate policy locally. Preview the envelope before a separate publication.](../docs/images/scanner.svg)
 
-[Installation](#installation) · [Review a repository](#review-a-repository) · [Rules](RULEBOOK.md) · [Architecture](ARCHITECTURE.md) · [Local API](../LOCAL_SETUP.md)
+[Installation](#installation) · [Docker](#docker) · [Per-rule benchmark ranges](benchmarks/README.md) · [Research and measurement protocol](METHODOLOGY.md) · [Measure a deployment](MEASUREMENT.md) · [Compare workloads and idle energy](WORKLOAD.md) · [Sustainability gap analysis](SUSTAINABILITY.md) · [Review a repository](#review-a-repository) · [Rules](RULEBOOK.md) · [Architecture](ARCHITECTURE.md) · [Local API](../LOCAL_SETUP.md)
 
 ## First scan from source
 
@@ -33,11 +33,29 @@ The [original allocation checks](RULEBOOK.md#original-allocation-checks) flag re
 4. [Supported Languages & Frameworks](#supported-languages--frameworks)
 5. [Custom Rules & Ignores](#custom-rules--ignores)
 6. [Architecture & Computation Formulas (`ARCHITECTURE.md`)](#architecture--engineering-standards)
-7. [Verified References](#verified-references)
+7. [Methodology references](#methodology-references)
 
 ---
 
 ## Installation
+
+### Docker
+
+From the **repository root**, build the standalone CLI and scan the fixtures without network access or writes to the source tree.
+
+```sh
+docker build -t localhost/ecoscan-cli:local ecoscan-cli
+docker run --rm --network none localhost/ecoscan-cli:local rules verify
+docker run --rm --network none --read-only \
+  -v "$PWD/ecoscan-cli/tests/fixtures:/workspace:ro" \
+  localhost/ecoscan-cli:local scan . --no-history --profile aws-us-east-1 -f json
+```
+
+Replace the fixture directory with the absolute path to your repository. The image runs as UID/GID 10001 in `/workspace`. It includes Git, CA certificates and GNU time. Pass CLI arguments directly after the image tag. Podman accepts the same commands with `podman` in place of `docker`.
+
+- For Git selections, mount the whole checkout including `.git`. If Git rejects different ownership, run with `--user "$(id -u):$(id -g)"` and `--no-history` on Linux.
+- For persistent SQLite history, omit `--read-only` and `--no-history` and add `-v ecoscan-home:/home/ecoscan` before the image name. Use a separate volume for each project mounted at the same path.
+- For a saved image, run `docker load -i ecoscan-cli/dist/ecoscan-cli-linux-arm64.docker.tar.gz` in place of the build step on ARM64. Build from source above for other architectures. Rebuild the image to upgrade.
 
 ### Install a published binary or build from source
 
@@ -73,7 +91,7 @@ cargo build --release --locked
 target/release/ecoscan scan tests/fixtures --no-history --carbon \
   --profile gcp-europe-west2 --requests 500000 --metadata-out /tmp/scan.json
 # Supply ECOSCAN_INGEST_API_KEY from your secret manager before publishing.
-target/release/ecoscan scan . --carbon --requests 500000 \
+target/release/ecoscan scan . --carbon --profile gcp-europe-west2 --requests 500000 \
   --org acme --team Platform --service payments --api-strict \
   --api-url https://localhost:8444 --api-ca-cert ../.ecoscan-certs/ca/ecoscan-root-ca.crt
 ```
@@ -188,7 +206,30 @@ Delivery attempts use the original scan ID and bytes. A permanent HTTP error suc
 
 ### Interpreting measurements
 
-`scan` and `estimate` report model assumptions in JSON. The baseline SCI uses the annual operating energy and allocated embodied emissions. Finding-based savings are hypothetical. `plan` groups findings by rule and sorts by severity, detection confidence and effort. Benchmark a representative workload before and after a change. `bench` JSON includes the Git commit when available. Timing and estimated power have different sources.
+[Confidence and electricity reporting](CONFIDENCE.md) describes measured best and worst savings, paired 95% intervals, meter error and held-out prediction accuracy.
+
+For [language comparisons, CPU and RAM counters, idle time and scale-down](WORKLOAD.md), use one time-aligned inventory per deployment run. The following commands inspect local evidence.
+
+```sh
+ecoscan capacity ../deploy/kubernetes/api.yaml ../deploy/kubernetes/dashboard.yaml ../deploy/kubernetes/scaling.yaml ../compose.yaml
+ecoscan measure --operations --save period.json
+ecoscan measure --input examples/quiet.json
+ecoscan workload
+```
+
+For a time-varying deployment, use the [measurement guide](MEASUREMENT.md). Run these examples from the CLI directory. The included JSON uses synthetic solar and grid factors.
+
+```sh
+target/release/ecoscan measure --input examples/solar-grid.json
+target/release/ecoscan measure --save deployment.json
+target/release/ecoscan scan . --measurement deployment.json --no-history -f json
+```
+
+A plain scan omits carbon unless a deployment profile is configured. Without a profile, `scan --carbon` prompts for a time window, physical electricity sources, workload and component energy. Supply a saved inventory for CI. The inventory contains operational metadata. Protect it and any SQLite history that stores it.
+
+Explicit annual profiles use illustrative assumptions. Check the resolved profile, grid source, workload and boundary. Unknown profiles including `azure-uk` are rejected. Finding-based savings are hypothetical. Eco-Score uses static findings and estimated remediation effort. See the [gap analysis](SUSTAINABILITY.md) for limits.
+
+`plan` groups findings by rule and language and sorts by severity, effort and count. Supply `--evidence FILE` for detection precision. Benchmark a representative workload before and after a change. `bench` JSON includes the Git commit when available. Timing and estimated power have different sources.
 
 For externally supplied quantities in one window, use the separate `sci` command. This example allocates 1,000 g of embodied emissions to 5,000 units of 1,000 requests. The result is 1 g CO₂e per 1,000 requests. The optional ±1 kWh energy uncertainty produces a range of 0.96 to 1.04 g CO₂e per 1,000 requests. It leaves intensity and embodied allocation fixed.
 
@@ -205,12 +246,13 @@ See the [rule inventory](RULEBOOK.md) and [architecture](ARCHITECTURE.md) for im
 
 | Command / Flag | Behavior |
 |---|---|
-| `ecoscan` | Displays what EcoScan is, what frameworks it enforces, and usage examples |
+| `ecoscan` | Displays what Ecoscan is, what frameworks it enforces, and usage examples |
 | `ecoscan -v` / `ecoscan --version` | Shows tool and `ecoCode` rules engine version (`ecoscan 0.0.1 (ecoCode rules engine v0.0.1)`) |
 | `ecoscan -h` / `ecoscan --help` | Prints full CLI help and flag documentation |
 | `ecoscan doctor [--online]` | Check local configuration and optionally probe the API |
 | `ecoscan rules verify` / `rules coverage` / `rules explain ID` | Check detector examples, list coverage gaps and inspect advice |
-| `ecoscan plan <path>` | Group findings into a JSON remediation plan |
+| `ecoscan evidence --input FILE` | Evaluate labeled detections and held-out meter predictions |
+| `ecoscan plan <path> [--evidence FILE]` | Group findings into a JSON remediation plan |
 | `ecoscan sci --help` | Show required parameters for SCI calculations from external measurements |
 | `ecoscan scan --coverage --min-coverage N` | Show skipped-file counts and enforce an analysis threshold |
 | `ecoscan scan --changed --affected` | Include changed components and their dependents |
@@ -241,9 +283,9 @@ See the [rule inventory](RULEBOOK.md) and [architecture](ARCHITECTURE.md) for im
 | `ecoscan suppress <file> -l N -r ID [--reason R]` | Insert language-appropriate inline `ecoscan-ignore` comment (idempotent, `--dry-run`) or add ignores to `.ecoscan.toml` via `--config` |
 | `ecoscan lsp` | Start IDE Language Server Protocol (JSON-RPC 2.0 over stdio) with ancestor `.ecoscan.toml` filtering, Quick Fixes & `source.fixAll.ecoscan` |
 | `ecoscan audit [<path>]` | Audit manifests & lockfiles (`package-lock.json` v1/v2+, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `pubspec.yaml`, `pubspec.lock`), duplicate deps, & SWDM v4 bundle CO2 (`--max-bundle-kb`, `--max-dupes`) |
-| `ecoscan correlate --source S --file F` | Ingest Kepler/Scaphandre/PowerJoular Prometheus metrics or CodeCarbon `emissions.csv` into SQLite & compare/calibrate (`--calibrate`) vs static predictions |
-| `ecoscan bench [-n N] [--compare-last] -- <CMD>` | Benchmark wall latency, CPU %, peak RSS, DVFS energy (`mWh`/`J`), & `mgCO2eq` of any command and persist/compare runs in SQLite |
-| `ecoscan compare [FROM] [TO]` | Side-by-side what-if comparison across cloud regions, VM SKUs (`--from-instance`/`--to-instance`), grids, and Pereira et al. languages (`--from-lang`/`--to-lang`) |
+| `ecoscan correlate --source S --file F` | Ingest Kepler/Scaphandre/PowerJoular Prometheus metrics or CodeCarbon `emissions.csv` into SQLite & summarize observations (`--calibrate`) |
+| `ecoscan bench --profile NAME [-n N] [--compare-last] -- <CMD>` | Benchmark wall latency, CPU %, peak RSS, DVFS energy (`mWh`/`J`), & `mgCO2eq` of any command and persist/compare runs in SQLite |
+| `ecoscan compare FROM TO` | Side-by-side what-if comparison across cloud regions, VM SKUs (`--from-instance`/`--to-instance`), grids, and descriptive language benchmarks (`--from-lang`/`--to-lang`) |
 | `ecoscan upgrade [--check] [--archive PATH]` | Self-upgrade from GitHub Releases or verified offline `.tar.gz`/binary + `.sha256` with atomic replacement |
 | `ecoscan completions <shell>` | Generate shell tab-completions for `bash`, `zsh`, `fish`, `powershell`, `elvish` (also auto-installed by `install.sh` when supported) |
 | `ecoscan export [--org O] [--team T] [-f json\|otlp] [--otlp URL] [--out FILE]` | Export company/team sustainability metrics as dashboard JSON or OpenTelemetry OTLP/HTTP payload (and optionally push directly) |
@@ -255,8 +297,10 @@ See the [rule inventory](RULEBOOK.md) and [architecture](ARCHITECTURE.md) for im
 | `ecoscan cache stats \| prune \| clear` | Inspect incremental SHA-256 cache entries/disk footprint, prune deleted/expired cache rows, or clear cache per project/globally |
 | `ecoscan stats` | Shows longitudinal Eco-Score sparklines, resolution velocity, top rules, and hotspot files from SQLite |
 | `ecoscan diff [<idA> <idB>]` | Compares two scans (or the latest two scans) showing Eco-Score delta, newly introduced, and resolved issues |
-| `ecoscan estimate [path]` | Models server/cloud energy (kWh), CO2eq, idle-vs-peak curve, DVFS scaling, ISO 21031 SCI, ARM Graviton comparison (`--instance`), carbon-aware regions, & Electricity Maps `--grid-json` |
-| `ecoscan scan --carbon` | Attaches CO2, kWh, and SCI estimation (`--profile`, `--instance`, `--grid-intensity`, `--grid-json`) to `scan` & saves to SQLite |
+| `ecoscan estimate [path] --profile NAME` | Models server/cloud energy (kWh), CO2eq, idle-vs-peak curve, DVFS scaling, ISO 21031 SCI, ARM Graviton comparison (`--instance`), carbon-aware regions, & Electricity Maps `--grid-json` |
+| `ecoscan measure [--input FILE]` | Calculate interval energy and SCI from an inventory or interactive answers |
+| `ecoscan scan --measurement FILE` | Include a window report and evaluate an optional request SCI gate |
+| `ecoscan scan --carbon` | Ask for an inventory or expand a configured annual scenario |
 | `--db <PATH>` / `ECOSCAN_DB` | Override SQLite history database path (defaults to `~/.ecoscan/history.db`) |
 | `--no-history` | Run `ecoscan scan` without recording to SQLite |
 
@@ -266,8 +310,8 @@ See the [rule inventory](RULEBOOK.md) and [architecture](ARCHITECTURE.md) for im
 
 ### Terminal Console Dashboard (`ecoCode v0.0.1`)
 
-When running `ecoscan scan` or `ecoscan scan <path>`, EcoScan renders a modern multi-panel sustainability console featuring:
-1. **Header & Project Info Panel** (`ecoCode v0.0.1` / `EcoScan v0.0.1`, project name, repository & git revision, team/org/service attribution, repository topology, scanned files/LoC, languages, build systems, and frameworks)
+When running `ecoscan scan` or `ecoscan scan <path>`, Ecoscan renders a modern multi-panel sustainability console featuring:
+1. **Header & Project Info Panel** (`ecoCode v0.0.1` / `Ecoscan v0.0.1`, project name, repository & git revision, team/org/service attribution, repository topology, scanned files/LoC, languages, build systems, and frameworks)
 2. **Eco-Score Spotlight, Footprint KPIs & Methodology Panel** (`0–100` visual Eco-Score gauge & Grade `A+`–`F`, Total Energy `kWh/yr`, Energy Waste `kWh/yr` & `-%`, CO2 emissions & savable `kgCO2eq/yr`, ISO/IEC 21031 SCI, live mathematical breakdown of `0.70 * S_density + 0.30 * S_debt` & 4 domain pillars)
 3. **Findings Table** (`Severity`, `Rule ID`, `Rule Name`, `Issue Type`, `Issues`, `Suggested Fix`, `File Name`, `Row`, `Col`)
 4. **Severity Distributions & Breakdown** (progress bars, percentage share, penalty weight, effort per severity, top rules & hotspot files)
@@ -275,7 +319,7 @@ When running `ecoscan scan` or `ecoscan scan <path>`, EcoScan renders a modern m
 6. **Developer Guidance & Next Steps** (tailored celebration banner for spotless `100.0/100` runs or prioritized triage/auto-fix actions when waste is found)
 
 ```text
-╭─ EcoScan Sustainability Analyzer ──────────────────────────── ecoCode v0.0.1 · EcoScan v0.0.1 ─╮
+╭─ Ecoscan Sustainability Analyzer ──────────────────────────── ecoCode v0.0.1 · Ecoscan v0.0.1 ─╮
 │ Project  : my-service                            Repo     : acme/my-service                    │
 │ Team     : green-platform (Org: acme)            Git Rev  : main @ a1b2c3d4                    │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -359,16 +403,16 @@ ecoscan scan . -i GCI74,Dockerfile,vendor_scripts
 
 ## Architecture & Engineering Standards
 
-See **[`ARCHITECTURE.md`](ARCHITECTURE.md)** for full system diagrams, lexer/engine design, exact ISO/IEC 25010 SQALE + Density Eco-Score formulas, DVFS CMOS power, CCF/Boavizta embodied emissions, SWDM v4, ISO/IEC 21031 SCI, Pereira et al. language multipliers, Quality Gate & SLO evaluation, LSP & Auto-Fix pipelines, Project Topology detection, and the SQLite v4 + Telemetry schema.
+See **[`ARCHITECTURE.md`](ARCHITECTURE.md)** for full system diagrams, lexer/engine design, the Ecoscan scoring formula, DVFS CMOS power, CCF/Boavizta embodied emissions, SWDM v4, ISO/IEC 21031 SCI, language labels, Quality Gate & SLO evaluation, LSP & Auto-Fix pipelines, Project Topology detection, and the SQLite and telemetry schema.
 
 Built following Google Rust and standard Rust community idioms (`rustfmt` formatted, `clippy --all-targets -D warnings` clean):
 
 - `src/model.rs` — Domain types (`Language`, `RuleSource`, `IssueCategory`, `Severity` + enterprise labels, `OrgMetadata`, `RepoTopology`, `ProjectProfile`, `QualityGatePolicy`, `evaluate_quality_gate`) + unit tests
 - `src/project.rs` — Multi-language, multi-build-system (`Cargo`, `npm`/`pnpm`/`yarn`/`bun`, `Maven`, `Gradle`, `Poetry`/`uv`/`pip`, `Go`, `Composer`, `.NET`, `Flutter`/`Pub`, `Docker`, `Compose`, `Helm`, `Terraform`), framework, and Monorepo vs Single Repo classifier + unit tests
 - `src/audit.rs` — Multi-ecosystem SBOM manifest/lockfile auditor (`package.json`, `package-lock.json` v1/v2+, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.toml`, `Cargo.lock`, `requirements.txt`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `pubspec.yaml`, `pubspec.lock`), duplicate dependency finder, and SWDM v4 JS bundle CO2 estimator
-- `src/carbon.rs` — Energy, server idle-vs-active power curve, DVFS CMOS scaling, CCF RAM & PUE, Boavizta embodied amortization, 20 Cloud VM SKUs (`--instance`) + ARM64 Graviton migration comparison, carbon-aware region table (with `aws-us`/`gcp-eu`/`azure-uk`/`azure-east` aliases), side-by-side scenario modeling (`ecoscan compare`), Electricity Maps JSON loader (`--grid-json`), SWDM v4 egress, ISO/IEC 21031 SCI, Pereira et al. language multipliers, and optimization savings + unit tests
+- `src/carbon.rs` — Energy, server idle-vs-active power curve, DVFS CMOS scaling, CCF RAM & PUE, Boavizta embodied amortization, 20 Cloud VM SKUs (`--instance`) + ARM64 Graviton migration comparison, carbon-aware region table (with region presets), side-by-side scenario modeling (`ecoscan compare`), Electricity Maps JSON loader (`--grid-json`), SWDM v4 egress, ISO/IEC 21031 SCI, language labels, and optimization savings + unit tests
 - `src/config.rs` — `.ecoscan.toml` ancestor-walking loader (`[carbon]`, `[organization]`, `[quality_gate]`), custom rule compiler, glob/token `IgnoreMatcher`, `ScanFilter` + unit tests
-- `src/registry.rs` — Authoritative 334-entry catalog across all 7 standards and 23 languages/targets + consistency invariants tests
+- `src/registry.rs` — 334-entry catalog across seven reference families, custom checks and 23 languages/targets + consistency invariants tests
 - `src/cache.rs` — Pure-Rust FIPS 180-4 SHA-256 digester, `ScanCacheBackend` trait, `InMemoryScanCache`, and incremental cache telemetry
 - `src/engine/` — Single-responsibility modular analyzers (`common.rs` with shared `brace_depths` scope-bounded reassignment tracking, `java.rs`, `python.rs`, `javascript.rs`, `php.rs`, `csharp.rs`, `go_lang.rs`, `c_cpp.rs`, `ruby.rs`, `html_css.rs`, `swift.rs`, `xml_android.rs`, `kotlin.rs`, `dart.rs`, `kubernetes.rs`, `terraform.rs`, `rust_lang.rs`, `sql.rs`, `dockerfile.rs`, `shell.rs`, 4-hop cycle-safe `call_graph.rs`, and `dead_code.rs` for `GSF-09`/`GMT-04`/`WSG-3.9` pruning)
 - `src/scanner.rs` — Parallel Rayon walker + SHA-256 incremental cache (`run_scan_with_cache`) + git diff scoping (`--staged`, `--changed`, `--since`) + baseline snapshots + two-pass call-graph & dead-code merges
@@ -377,9 +421,9 @@ Built following Google Rust and standard Rust community idioms (`rustfmt` format
 - `src/bench.rs` — Runtime command micro-benchmarker (`ecoscan bench`) measuring wall latency, `/usr/bin/time` CPU/RSS, DVFS + RAM energy (`mWh`/`J`), and `mgCO2eq` with SQLite history comparison + unit tests
 - `src/upgrade.rs` — Safe binary self-upgrader (`ecoscan upgrade`) with `.sha256` verification, GitHub Releases lookup, offline `--archive` support, and atomic swap + unit tests
 - `src/lsp.rs` — JSON-RPC 2.0 IDE Language Server (`publishDiagnostics`, `codeAction` Quick Fixes, & `source.fixAll.ecoscan`) honoring ancestor `.ecoscan.toml` + `ScanFilter` over stdio + unit tests
-- `src/telemetry.rs` — Multi-tenant dashboard payload schema, `EnrichedScanEnvelope`, OpenTelemetry OTLP/HTTP JSON serializer & pusher (`--otlp`, `export -f otlp`), runtime calibration (`correlate --calibrate`), `TelemetryIngestor` extension trait, and Kepler/Scaphandre Prometheus + CodeCarbon CSV parsers + unit tests
+- `src/telemetry.rs` — Multi-tenant dashboard payload schema, `EnrichedScanEnvelope`, OpenTelemetry OTLP/HTTP JSON serializer & pusher (`--otlp`, `export -f otlp`), snapshot summaries (`correlate --calibrate`), `TelemetryIngestor` extension trait, and Kepler/Scaphandre Prometheus + CodeCarbon CSV parsers + unit tests
 - `src/server.rs` — Built-in zero-dependency HTTP/1.1 local web dashboard server (`ecoscan serve`) exposing interactive SPA (`/`), `/api/dashboard`, and `/api/health` backed by SQLite + unit tests
-- `src/storage.rs` — Versioned WAL-mode SQLite v7 persistence (`projects`, `scans` with org/team/service/env/topology/gate/energy columns, `scan_findings`, `telemetry_samples`, `file_scan_cache`, `benchmark_runs`, `cache stats/prune`, `history --clear-history --prune` + `VACUUM`, FNV-1a fingerprinting) + unit tests
+- `src/storage.rs` — Versioned WAL-mode SQLite v8 persistence (`projects`, `scans` with org/team/service/env/topology/gate/energy columns, `scan_findings`, `telemetry_samples`, `file_scan_cache`, `benchmark_runs`, `cache stats/prune`, `history --clear-history --prune` + `VACUUM`, FNV-1a fingerprinting) + unit tests
 - `src/output/` — Word-wrapped `ecoCode` terminal table (adaptive `COLUMNS >= 180` layout & `--top N`), Project Topology & Quality Gate printers, Markdown PR Bot reporter, HTML5 generator with Carbon/SCI cards, Eco-Score methodology, Previous-Scan comparison & inline SVG trend charts, JSON, and SARIF 2.1.0 reporters
 - `action.yml`, `LICENSE` (GPL-3.0-or-later), `.pre-commit-hooks.yaml`, `.github/workflows/ci.yml`, `.github/workflows/ecoscan-pr.yml` — Turnkey GitHub Action, CI quality gates, PR bot workflow, and pre-commit hooks
 - `tests/` — Integration tests, fixture suite across all ecosystems, and self-scan dogfooding gate (`self_scan_src_has_zero_issues`)
@@ -394,9 +438,9 @@ cargo test
 
 ---
 
-## Verified References
+## Methodology references
 
-All built-in sustainability rules and rulebooks trace directly to the following verified specifications and standards:
+These references inform the catalog and models. Ecoscan also includes original checks and assumptions. Rule status describes catalog metadata. See the [evidence review](SUSTAINABILITY.md) for verified examples and limits.
 
 1. **Creedengo / ecoCode Rules Specifications**
    - Repository: https://github.com/green-code-initiative/creedengo-rules-specifications
@@ -421,20 +465,20 @@ All built-in sustainability rules and rulebooks trace directly to the following 
    - Scope: System-first CSS fonts & `prefers-color-scheme` (`GWF-01`), `@import` elimination & lazy `<iframe>` (`GWF-02`), bloated legacy JS dependencies (`GWF-03`), autoplay media disabling (`WSG-2.9`), sync `document.write`/hot-loop logging (`WSG-3.2`), third-party script loading (`WSG-3.5`), unreferenced static asset pruning (`WSG-3.9`), Brotli/Gzip HTTP compression (`WSG-4.3`), and GraphQL depth/introspection limits (`GR491-API`) (`9` rules).
 7. **AWS Well-Architected Framework — Sustainability Pillar & Checkov IaC**
    - Official Pillar Guide: https://docs.aws.amazon.com/wellarchitected/latest/sustainability-pillar/sustainability-pillar.html
-   - Scope: `AWS-SUS02-K8S` (Kubernetes HPA/KEDA & ARM64 scheduling), `AWS-SUS03-ARM` (Graviton/ARM64 Lambda & EKS node sizing), `AWS-SUS04-LOGS` (finite CloudWatch log retention / Checkov `CKV_AWS_338`), and `AWS-SUS04-NET` (S3/DynamoDB VPC Gateway Endpoints alongside NAT Gateways) (`4` rules).
+   - Scope: `AWS-SUS02-K8S` (Kubernetes HPA/KEDA review), `AWS-SUS03-ARM` (Graviton/ARM64 Lambda & EKS node sizing), `AWS-SUS04-LOGS` (finite CloudWatch log retention / Checkov `CKV_AWS_338`), and `AWS-SUS04-NET` (S3/DynamoDB VPC Gateway Endpoints alongside NAT Gateways) (`4` rules).
 8. **Sustainable Development Code (*sustainablecitycode.org*)**
    - Reference URL: https://sustainablecitycode.org
    - Scope Note: Verified online as the *Sustainable Development Code* — a municipal land-use, urban zoning, and local government sustainability ordinance framework rather than a software source-code lint catalog. Documented here for traceability; no synthetic source-code lint rules are fabricated from municipal zoning codes.
 9. **Software Carbon Intensity (SCI — ISO/IEC 21031:2024) & GSF Impact Framework**
    - Specification & Framework: https://sci.greensoftware.foundation and https://if.greensoftware.foundation
-   - Scope: Standardized formula $\text{SCI} = ((E \times I) + M) / R$, non-linear Teads/CPU TDP utilization curves, and pipeline manifest modeling.
+   - Scope: SCI formula $\text{SCI} = ((E \times I) + M) / R$. Ecoscan uses its own CPU power curve and annual assumptions.
 10. **Cloud Carbon Footprint (CCF) & Boavizta**
    - Cloud Carbon Footprint: https://www.cloudcarbonfootprint.org/docs/methodology
    - Boavizta / BoaviztAPI: https://boavizta.org and https://github.com/Boavizta/boaviztapi
    - Scope: `minWatts` / `maxWatts` compute power curves, `0.392 W/GB` DDR4/DDR5 memory coefficient, hyperscaler PUEs (AWS `~1.14`, GCP `~1.09`), Uptime Institute industry PUE (`~1.52`), EPA/EEA grid intensity factors, and `1000 kgCO2eq / 4 yr` amortized embodied server hardware emissions.
-11. **Pereira et al. — Energy Efficiency Across Programming Languages (SLE 2017)**
+11. **Language benchmarking research**
     - Paper / Repo: https://greensoftwarelab.github.io/Energy-Languages/
-    - Scope: Hardware RAPL-measured energy/time/memory ratios normalized to `C = 1.00` (`C = 1.00`, `Rust = 1.03`, `C++ = 1.34`, `Java = 1.98`, `C# = 2.14`, `Swift = 2.37`, `Go = 2.83`, `JavaScript = 6.52`, `TypeScript = 21.50`, `PHP = 29.75`, `Ruby = 69.91`, `Python = 75.88`).
+    - [Controlled comparisons](https://arxiv.org/abs/2410.05460) identify runtime, implementation and hardware confounders. Ecoscan uses supplied run inventories for [workload comparisons](WORKLOAD.md).
 12. **Runtime Hardware Telemetry & Measurement Companions**
     - **CNCF Kepler** (Kubernetes eBPF + RAPL + GPU NVML): https://sustainable-computing.io
     - **Scaphandre** (Rust Linux bare-metal/VM RAPL agent): https://github.com/hubblo-org/scaphandre

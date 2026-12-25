@@ -1,4 +1,4 @@
-# E2E multi-stage Alpine Dockerfile for EcoScan Enterprise API
+# E2E multi-stage Alpine Dockerfile for Ecoscan Enterprise API
 # Expects PostgreSQL 19 TLS migrated beforehand by ecoscan-liquibase and unified Root CA certs mounted at /etc/ecoscan-certs
 
 FROM docker.io/library/rust:1-alpine AS builder
@@ -18,7 +18,7 @@ RUN cargo build --release --locked && \
 FROM docker.io/library/alpine:3.25 AS runtime
 
 LABEL org.opencontainers.image.title="ecoscan-api-e2e" \
-      org.opencontainers.image.description="EcoScan Enterprise Rust API for E2E Full-Stack TLS 1.3 + PQC X25519MLKEM768 + JWT Auth" \
+      org.opencontainers.image.description="Ecoscan Enterprise Rust API for E2E Full-Stack TLS 1.3 + PQC X25519MLKEM768 + JWT Auth" \
       org.opencontainers.image.source="local/ecoscan-api"
 
 RUN apk add --no-cache ca-certificates curl tzdata && \

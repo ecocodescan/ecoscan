@@ -1,0 +1,49 @@
+{
+  "boundary": "Synthetic API server including idle and cooling",
+  "exclusions": "External network, clients and load generator. No database in this test.",
+  "start": "2026-06-01T11:00:00Z",
+  "end": "2026-06-01T11:10:00Z",
+  "unit": "requests",
+  "completed": 60000,
+  "count_source": "Synthetic correct responses from test client",
+  "components": [
+    {
+      "name": "api",
+      "hosting": "On-premises lab",
+      "deployment": "Bare metal",
+      "region": "Synthetic grid A",
+      "hardware": "Example x86-64 server, 8 cores, 32 GB DDR5, no accelerator",
+      "os": "Linux",
+      "runtime": "Java 21",
+      "autoscaling": "Disabled",
+      "coverage": "Dedicated AC input including RAM, disks, fans and PSU losses. Site PUE applied once.",
+      "intervals": [
+        {
+          "end": "2026-06-01T11:10:00Z",
+          "replicas": 1,
+          "energy_source": "Synthetic server input meter delta and site PUE",
+          "energy": {
+            "kind": "it",
+            "kwh": 0.025,
+            "pue": 1.2
+          },
+          "supplies": [
+            {
+              "source": "Grid A",
+              "evidence": "Synthetic hourly consumption-based lifecycle factor",
+              "percent": 100,
+              "g_per_kwh": 400
+            }
+          ],
+          "embodied_source": "Synthetic host manufacturing and disposal footprint",
+          "embodied": {
+            "kind": "hardware",
+            "host_kg": 480,
+            "lifetime_hours": 40000,
+            "share_per_replica": 1
+          }
+        }
+      ]
+    }
+  ]
+}

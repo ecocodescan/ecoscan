@@ -1,4 +1,4 @@
--- Run after Liquibase as the owning role in a dedicated EcoScan database.
+-- Run after Liquibase as the owning role in a dedicated Ecoscan database.
 -- Create the non-owner ecoscan_runtime role with SQL before the first migration.
 BEGIN;
 SET LOCAL search_path = public, pg_catalog;

@@ -77,7 +77,7 @@ struct GitHubRelease {
     tag_name: String,
 }
 
-/// Maps the current OS and CPU architecture to EcoScan's release target triple.
+/// Maps the current OS and CPU architecture to Ecoscan's release target triple.
 pub fn detect_target_triple() -> Result<&'static str> {
     if let Ok(over) = std::env::var("ECOSCAN_TARGET") {
         let trimmed = over.trim();

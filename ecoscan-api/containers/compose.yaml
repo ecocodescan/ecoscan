@@ -1,4 +1,4 @@
-# Isolated Docker / Podman Compose stack for EcoScan Enterprise API
+# Isolated Docker / Podman Compose stack for Ecoscan Enterprise API
 # Starts a fresh blank PostgreSQL 19 DB with TLS 1.3, applies Liquibase schema DDL,
 # and starts ecoscan-api over Strict TLS 1.3 + Post-Quantum X25519MLKEM768 + JWT auth.
 

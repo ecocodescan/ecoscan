@@ -13,7 +13,7 @@ function openMethodology() {
     <div
       class="max-w-7xl mx-auto px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm text-body-sm text-light-on-surface-variant"
     >
-      <span>© 2026 ecoscan</span>
+      <span>© 2026 Ecoscan</span>
       <div class="flex flex-wrap items-center gap-gutter-md font-label text-label-sm">
         <RouterLink v-if="$route.name === 'methodology'" to="/" class="text-light-primary hover:underline font-semibold">
           Back to Overview

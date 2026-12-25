@@ -1,8 +1,8 @@
-# EcoScan
+# Ecoscan
 
-![EcoScan. Review code locally and compare findings and carbon intensity across repositories.](docs/images/ecoscan.svg)
+![Ecoscan. Review code locally and compare findings and carbon intensity across repositories.](docs/images/ecoscan.svg)
 
-EcoScan scans source code for patterns that can waste compute, memory or network resources. A Rust CLI points to the relevant lines and suggests changes. Publish a scan to keep its evidence, assign work in the Vue dashboard and see whether a later scan still finds the problem.
+Ecoscan scans source code for patterns that can waste compute, memory or network resources. A Rust CLI points to the relevant lines and suggests changes. Publish a scan to keep its evidence, assign work in the Vue dashboard and see whether a later scan still finds the problem.
 
 **A finding is a lead to investigate.** The scanner estimates annual energy and emissions from workload assumptions. Use comparable measurements to check whether a change actually saved energy.
 

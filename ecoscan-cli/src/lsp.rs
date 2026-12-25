@@ -19,7 +19,7 @@ struct DocState {
     issues: Vec<Issue>,
 }
 
-/// Runs the EcoScan LSP server over standard input/output.
+/// Runs the Ecoscan LSP server over standard input/output.
 pub fn run_lsp_stdio() -> Result<()> {
     let stdin = io::stdin();
     let stdout = io::stdout();
@@ -206,7 +206,7 @@ fn build_code_actions(
                 if line_no >= start_line && line_no <= end_line && working == orig_line {
                     let line_chars = orig_line.encode_utf16().count();
                     actions.push(json!({
-                        "title": format!("EcoScan [{}]: {}", edit.rule_id, edit.title),
+                        "title": format!("Ecoscan [{}]: {}", edit.rule_id, edit.title),
                         "kind": "quickfix",
                         "isPreferred": true,
                         "edit": {
@@ -245,7 +245,7 @@ fn build_code_actions(
             })
             .collect();
         actions.push(json!({
-            "title": format!("EcoScan: Fix all ({}) auto-fixable issues in file", edits_json.len()),
+            "title": format!("Ecoscan: Fix all ({}) auto-fixable issues in file", edits_json.len()),
             "kind": "source.fixAll.ecoscan",
             "edit": {
                 "changes": {

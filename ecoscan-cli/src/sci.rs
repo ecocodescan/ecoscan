@@ -88,12 +88,28 @@ impl Inputs {
         let rate = |e: f64| (e * self.grid_g_kwh + self.embodied_g) / self.units;
         ensure!(rate(self.energy_kwh + error).is_finite(), "SCI overflow");
         Ok(
-            serde_json::json!({"methodology":"ecoscan-1","basis":"operator-supplied","inputs":self,"sci_g_per_unit":rate(self.energy_kwh),"energy_only_bounds_g_per_unit":self.energy_error_kwh.map(|e|[rate(self.energy_kwh-e),rate(self.energy_kwh+e)])}),
+            serde_json::json!({"methodology":"ecoscan-1","basis":"operator-supplied","inputs":self,"sci_g_per_unit":rate(self.energy_kwh),"energy_bounds_kwh":self.energy_error_kwh.map(|e|[self.energy_kwh-e,self.energy_kwh+e]),"energy_only_bounds_g_per_unit":self.energy_error_kwh.map(|e|[rate(self.energy_kwh-e),rate(self.energy_kwh+e)])}),
         )
     }
 }
 
 pub fn validate(p: &crate::carbon::DeploymentProfile) -> Result<()> {
-    ensure!([p.min_watts,p.max_watts,p.ram_gb,p.monthly_payload_gb,p.carbon_intensity_g_kwh,p.embodied_kg_total,p.pue,p.monthly_requests,p.lifespan_years,p.freq_ratio].iter().all(|x|x.is_finite()&&*x>=0.)&&p.pue>=1.&&p.min_watts<=p.max_watts&&p.monthly_requests>0.&&p.lifespan_years>0.&&p.freq_ratio>0.&&(0.0..=100.0).contains(&p.cpu_util_pct)&&(0.0..=1.0).contains(&p.io_bound_fraction)&&(0.0..=1.0).contains(&p.resource_share)&&p.resource_share>0.,"Invalid carbon profile. Check PUE, utilization, power, requests, payload and grid intensity");
-    Ok(())
+    let inputs = [
+        p.min_watts,
+        p.max_watts,
+        p.ram_gb,
+        p.monthly_payload_gb,
+        p.carbon_intensity_g_kwh,
+        p.embodied_kg_total,
+        p.pue,
+        p.monthly_requests,
+        p.lifespan_years,
+        p.freq_ratio,
+    ];
+    ensure!(inputs.iter().all(|x| x.is_finite() && *x >= 0.)
+        && p.pue>=1. && p.min_watts<=p.max_watts && p.monthly_requests>0. && p.lifespan_years>0.
+        && (0.3..=1.3).contains(&p.freq_ratio) && (0.0..=100.0).contains(&p.cpu_util_pct)
+        && (0.0..=0.95).contains(&p.io_bound_fraction) && p.resource_share>0. && p.resource_share<=1.,
+        "Invalid profile. Check PUE, CPU, requests, watts, payload, intensity, frequency (0.3..1.3) and I/O fraction (0..0.95)");
+    crate::carbon::check_totals(p)
 }

@@ -16,7 +16,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::Json;
 use uuid::Uuid;
 
-/// Authenticate an EcoScan workspace user and create a persistent session (`POST /api/v1/auth/login`).
+/// Authenticate an Ecoscan workspace user and create a persistent session (`POST /api/v1/auth/login`).
 #[utoipa::path(
     post,
     path = "/api/v1/auth/login",
@@ -48,7 +48,7 @@ pub async fn login(
     Ok((resp_headers, Json(session)))
 }
 
-/// Register a new EcoScan enterprise user account (`POST /api/v1/auth/register`).
+/// Register a new Ecoscan enterprise user account (`POST /api/v1/auth/register`).
 #[utoipa::path(
     post,
     path = "/api/v1/auth/register",

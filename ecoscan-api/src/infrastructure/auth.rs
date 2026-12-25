@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
-/// Hardened JWT claims embedded in EcoScan enterprise access tokens.
+/// Hardened JWT claims embedded in Ecoscan enterprise access tokens.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JwtClaims {
     pub sub: String,
@@ -186,7 +186,7 @@ impl PasswordAndJwtManager {
         sha256_hex(raw.trim())
     }
 
-    /// Constant-time verification of the static bootstrap CI ingestion API key (`X-EcoScan-Api-Key`).
+    /// Constant-time verification of the static bootstrap CI ingestion API key (`X-Ecoscan-Api-Key`).
     pub fn verify_ingest_api_key(&self, candidate: &str) -> bool {
         let Some(expected) = self.ingest_api_key_sha256 else {
             return false;
@@ -250,8 +250,8 @@ mod tests {
         let cfg = AppConfig::test_default();
         let mgr = PasswordAndJwtManager::from_config(&cfg);
 
-        let hash = mgr.hash_password("EcoScanSecure2026").unwrap();
-        assert!(mgr.verify_password("EcoScanSecure2026", &hash).unwrap());
+        let hash = mgr.hash_password("EcoscanSecure2026").unwrap();
+        assert!(mgr.verify_password("EcoscanSecure2026", &hash).unwrap());
         assert!(!mgr.verify_password("wrong-password", &hash).unwrap());
 
         let uid = Uuid::new_v4();

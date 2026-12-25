@@ -55,7 +55,7 @@ pub fn write_html_report_enriched(
     if report.files_scanned == 0 {
         fs::write(
             output_path,
-            "<!doctype html><title>EcoScan</title><h1>Not analyzed</h1><p>No eligible files</p>",
+            "<!doctype html><title>Ecoscan</title><h1>Not analyzed</h1><p>No eligible files</p>",
         )?;
         return Ok(());
     }
@@ -169,7 +169,7 @@ pub fn render_html_report_enriched(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EcoScan Sustainability Report — ecoCode v{version}</title>
+<title>Ecoscan Sustainability Report — ecoCode v{version}</title>
 <style>
   :root {{
     color-scheme: light dark;
@@ -249,7 +249,7 @@ pub fn render_html_report_enriched(
 <div class="container">
   <header>
     <div>
-      <h1>EcoScan · ecoCode Engine v{version}</h1>
+      <h1>Ecoscan · ecoCode Engine v{version}</h1>
       <div class="subtitle">Target: <code>{root}</code> · {files} files · {lines} lines · {duration} ms</div>
     </div>
     <div class="card" style="min-width:190px;text-align:center;">
@@ -484,17 +484,22 @@ fn render_carbon_section(carbon: Option<&CarbonEstimateReport>) -> String {
     let Some(c) = carbon else {
         return String::new();
     };
+    let range = c
+        .cpu_load_range_kwh_year
+        .map_or_else(String::new, |[low, high]| {
+            format!("<div>CPU 0–100%, other inputs fixed · {low:.1}–{high:.1} kWh/yr</div>")
+        });
     let waste_pct = if c.baseline_total_kwh_year > 0.0 {
         (c.kwh_saved_year / c.baseline_total_kwh_year) * 100.0
     } else {
         0.0
     };
     format!(
-        "<div class=\"card\"><h2>Energy, Waste &amp; ISO 21031 Carbon Model</h2>\
+        "<div class=\"card\"><h2>Annual scenario with hypothetical savings</h2>\
          <div><strong>Total Energy:</strong> {:.1} kWh/yr ({:.1}W avg, idle {:.1}W)</div>\
-         <div><strong>Energy Waste:</strong> {:.1} kWh/yr (-{:.1}% avoidable)</div>\
-         <div><strong>CO2 Emissions:</strong> {:.2} kgCO2eq/yr ({:.2} kg savable)</div>\
-         <div><strong>ISO 21031 SCI:</strong> {:.3} gCO2eq / 1k requests</div>\
+         {range}<div><strong>Hypothetical reduction</strong> {:.1} kWh/yr (-{:.1}% avoidable)</div>\
+         <div><strong>CO2 Emissions:</strong> {:.2} kgCO2eq/yr ({:.2} kg hypothetical reduction)</div>\
+         <div><strong>Modeled SCI:</strong> {:.3} gCO2eq / 1k requests</div>\
          <div class=\"muted\" style=\"margin-top:6px;\">Profile: {} · {:.0} gCO2/kWh · PUE {:.2}</div></div>",
         c.baseline_total_kwh_year,
         c.active_facility_watts,

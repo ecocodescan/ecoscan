@@ -1,4 +1,4 @@
-# EcoScan verification record
+# Ecoscan verification record
 
 Use the dates to match an observation to its workload. The [test guide](README.md) contains reproduction commands. This record preserves previous runs, including counts from older rule catalogs and API schemas.
 

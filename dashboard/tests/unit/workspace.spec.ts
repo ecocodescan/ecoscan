@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { dataset, profiles, type Profile } from '@/data/profiles';
 import { compare, estimate } from '@/features/impact/sci';
 import { csv, csvCell } from '@/features/reports/export';
-import { EcoScanApiClient } from '@/api/client';
+import { EcoscanApiClient } from '@/api/client';
 import { operations } from '@/api/operations';
 import catalog from '@/data/catalog.json';
 import meta from '@/data/ruleMetadata.json';
@@ -58,7 +58,7 @@ describe('workspace', () => {
     const fetchImpl = vi.fn(async (_url: string, _init?: RequestInit) =>
       Response.json({ id: 2, revision: 4 })
     );
-    const api = new EcoScanApiClient({
+    const api = new EcoscanApiClient({
       baseUrl: '/gateway',
       getToken: () => 'example',
       fetchImpl: fetchImpl as unknown as typeof fetch

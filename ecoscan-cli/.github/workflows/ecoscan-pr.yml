@@ -1,4 +1,4 @@
-name: EcoScan Sustainability & Carbon Gate
+name: Ecoscan Sustainability & Carbon Gate
 
 on:
   pull_request:
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   ecoscan-gate:
-    name: EcoScan Sustainability Gate & PR Bot
+    name: Ecoscan Sustainability Gate & PR Bot
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,7 +29,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run EcoScan Sustainability & Carbon Gate
+      - name: Run Ecoscan Sustainability & Carbon Gate
         id: ecoscan
         continue-on-error: true
         uses: ./
@@ -61,7 +61,7 @@ jobs:
           name: ecoscan-html-report
           path: ${{ steps.ecoscan.outputs.html-file }}
 
-      - name: Post or Update Sticky EcoScan PR Comment
+      - name: Post or Update Sticky Ecoscan PR Comment
         if: github.event_name == 'pull_request' && always()
         uses: actions/github-script@v7
         with:

@@ -5,7 +5,7 @@ import { generateAllCerts } from './pqcCertGenerator.mjs';
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const result = generateAllCerts(projectRoot);
 
-console.log('Generated EcoScan Self-Certified Root CA & Post-Quantum TLS 1.3 certificates:');
+console.log('Generated Ecoscan Self-Certified Root CA & Post-Quantum TLS 1.3 certificates:');
 console.log(`- Root CA:     ${result.caCertPath}`);
 console.log(`- Server Cert: ${result.leafCertPath}`);
 console.log(`- Full Chain:  ${result.fullChainPath}`);

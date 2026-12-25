@@ -54,7 +54,7 @@ pub struct TelemetrySample {
     pub metadata_json: String,
 }
 
-/// Extension trait for plugging external live hardware/cloud telemetry collectors into EcoScan later.
+/// Extension trait for plugging external live hardware/cloud telemetry collectors into Ecoscan later.
 pub trait TelemetryIngestor: Send + Sync {
     fn kind(&self) -> TelemetrySourceKind;
     fn parse_payload(&self, raw_payload: &str) -> Result<Vec<TelemetrySample>>;
@@ -82,6 +82,8 @@ pub struct EnrichedScanEnvelope {
     pub quality_gate: QualityGateResult,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub carbon: Option<CarbonEstimateReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measurement: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub history: Option<RecordedScanOutcome>,
 }
@@ -93,114 +95,88 @@ pub fn parse_prometheus_watt_lines(
     recorded_at: &str,
 ) -> Vec<TelemetrySample> {
     let mut samples = Vec::new();
-    for line in raw.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.starts_with('#') {
-            continue;
-        }
-        if !trimmed.contains("watts") && !trimmed.contains("joules") {
-            continue;
-        }
-        let mut parts = trimmed.split_whitespace();
-        let metric_part = parts.next().unwrap_or("");
-        let value_part = parts.next().and_then(|v| v.parse::<f64>().ok());
-        let Some(val) = value_part else {
+    for line in raw.lines().map(str::trim).filter(|s| !s.starts_with('#')) {
+        let (metric, rest) = if let Some((labels, tail)) = line.rsplit_once('}') {
+            (&line[..=labels.len()], tail)
+        } else if let Some(pair) = line.split_once(char::is_whitespace) {
+            pair
+        } else {
             continue;
         };
+        let name = metric.split('{').next().unwrap_or("");
+        let scale = if name.ends_with("_microwatts") {
+            1e-6
+        } else if name.ends_with("_milliwatts") {
+            1e-3
+        } else if name.ends_with("_watts") || name.ends_with("_watts_total") {
+            1.
+        } else {
+            continue;
+        };
+        let mut fields = rest.split_whitespace();
+        let Some(w) = fields
+            .next()
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v >= 0.)
+        else {
+            continue;
+        };
+        let time = fields
+            .next()
+            .and_then(|v| v.parse().ok())
+            .and_then(chrono::DateTime::from_timestamp_millis)
+            .map(|t| t.to_rfc3339())
+            .unwrap_or_else(|| recorded_at.to_string());
+        let gpu = name.contains("_gpu_");
+        let ram = name.contains("_ram_");
         samples.push(TelemetrySample {
             scan_id: None,
             project_id: None,
             provider,
-            recorded_at: recorded_at.to_string(),
-            node_or_host: "prometheus-target".to_string(),
-            workload_name: Some(
-                metric_part
-                    .split('{')
-                    .next()
-                    .unwrap_or("metric")
-                    .to_string(),
-            ),
-            cpu_watts: Some(val),
-            ram_watts: None,
-            gpu_watts: None,
+            recorded_at: time,
+            node_or_host: "prometheus-target".into(),
+            workload_name: Some(name.into()),
+            cpu_watts: (!gpu && !ram).then_some(w * scale),
+            gpu_watts: gpu.then_some(w * scale),
+            ram_watts: ram.then_some(w * scale),
             total_kwh: None,
             carbon_intensity_g_kwh: None,
             measured_co2_g: None,
-            metadata_json: format!("{{\"raw_metric\":\"{}\"}}", metric_part.replace('"', "'")),
+            metadata_json: json!({"raw_metric":metric}).to_string(),
         });
     }
     samples
 }
 
-/// Comparison & CPU utilization calibration metrics computed from measured wattage vs static model.
+/// A snapshot cannot establish annual consumption, CPU load or comparable boundaries.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TelemetryCalibrationReport {
     pub sample_count: usize,
-    pub mean_measured_watts: f64,
-    pub extrapolated_kwh_year: f64,
+    pub measured_watts: Option<f64>,
     pub predicted_kwh_year: Option<f64>,
-    pub variance_ratio: Option<f64>,
-    pub implied_cpu_util_pct: f64,
     pub recommendation: String,
 }
 
-/// Back-calculates implied host utilization and prediction variance against measured telemetry.
 pub fn compute_calibration_report(
     samples: &[TelemetrySample],
-    latest_predicted_kwh_yr: Option<f64>,
+    predicted_kwh_year: Option<f64>,
 ) -> Option<TelemetryCalibrationReport> {
-    let powers: Vec<f64> = samples
-        .iter()
-        .filter_map(|s| {
-            let sum = s.cpu_watts.unwrap_or(0.0)
-                + s.ram_watts.unwrap_or(0.0)
-                + s.gpu_watts.unwrap_or(0.0);
-            if sum > 0.0 {
-                Some(sum)
-            } else {
-                None
-            }
-        })
-        .collect();
-    if powers.is_empty() {
-        return None;
-    }
-
-    let mean_measured_watts =
-        ((powers.iter().sum::<f64>() / (powers.len() as f64)) * 100.0).round() / 100.0;
-    let extrapolated_kwh_year = ((mean_measured_watts * 8760.0 / 1000.0) * 10.0).round() / 10.0;
-    let variance_ratio = latest_predicted_kwh_yr
-        .filter(|&p| p > 0.0)
-        .map(|p| ((extrapolated_kwh_year / p) * 100.0).round() / 100.0);
-
-    // Reference nominal 1U host baseline: P_min=95W, P_max=220W, RAM ~12.5W (32GB*0.392) -> ~107.5..232.5W
-    let implied_util = (((mean_measured_watts - 107.5) / 125.0) * 100.0).clamp(1.0, 100.0);
-    let implied_cpu_util_pct = (implied_util * 10.0).round() / 10.0;
-
-    let recommendation = match variance_ratio {
-        Some(vr) if vr > 1.25 => format!(
-            "Measured draw is {:.2}x higher than static forecast — raise `cpu_util` (~{:.0}%) or rightsize heavy workloads.",
-            vr, implied_cpu_util_pct
-        ),
-        Some(vr) if vr < 0.75 => format!(
-            "Measured draw is {:.2}x lower than static forecast — actual host utilization aligns around {:.0}%.",
-            vr, implied_cpu_util_pct
-        ),
-        _ => format!(
-            "Measured wattage tracks nominal load (~{:.0}% CPU util implied); continue monitoring in Kepler/CodeCarbon.",
-            implied_cpu_util_pct
-        ),
+    let sample = samples.first()?;
+    let measured_watts = if samples.len() == 1 {
+        let mut powers = [sample.cpu_watts, sample.ram_watts, sample.gpu_watts]
+            .into_iter()
+            .flatten()
+            .peekable();
+        powers
+            .peek()
+            .is_some()
+            .then(|| powers.sum::<f64>())
+            .filter(|v| v.is_finite())
+    } else {
+        None
     };
-
-    Some(TelemetryCalibrationReport {
-        sample_count: powers.len(),
-        mean_measured_watts,
-        extrapolated_kwh_year,
-        predicted_kwh_year: latest_predicted_kwh_yr,
-        variance_ratio,
-        implied_cpu_util_pct,
-        recommendation,
-    })
+    Some(TelemetryCalibrationReport{sample_count:samples.len(),measured_watts,predicted_kwh_year,
+        recommendation:"Snapshot only. Use measure with aligned time series and the same boundary for comparison.".into()})
 }
 
 /// Resolves an OpenTelemetry OTLP/HTTP metrics endpoint URL from CLI arg or standard OTEL env vars.
@@ -593,58 +569,74 @@ pub fn push_otlp_metrics(
 }
 
 /// Parses CodeCarbon `emissions.csv` rows into normalized `TelemetrySample` entries.
-pub fn parse_codecarbon_csv(raw: &str, recorded_at: &str) -> Vec<TelemetrySample> {
-    let mut lines = raw.lines();
-    let Some(header_line) = lines.next() else {
-        return Vec::new();
-    };
-    let headers: Vec<&str> = header_line.split(',').map(|h| h.trim()).collect();
-    let col_idx = |name: &str| headers.iter().position(|&h| h.eq_ignore_ascii_case(name));
-
-    let project_col = col_idx("project_name");
-    let ts_col = col_idx("timestamp");
-    let energy_col = col_idx("energy_consumed");
-    let co2_col = col_idx("emissions");
-    let cpu_power_col = col_idx("cpu_power");
-    let ram_power_col = col_idx("ram_power");
-    let gpu_power_col = col_idx("gpu_power");
-    let region_col = col_idx("region");
-
-    let mut samples = Vec::new();
-    for line in lines {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
+pub fn parse_codecarbon_csv(raw: &str, recorded_at: &str) -> Result<Vec<TelemetrySample>> {
+    #[derive(Deserialize)]
+    struct Reading {
+        timestamp: Option<String>,
+        project_name: Option<String>,
+        region: Option<String>,
+        run_id: Option<String>,
+        duration: Option<f64>,
+        energy_consumed: f64,
+        emissions: Option<f64>,
+        cpu_power: Option<f64>,
+        ram_power: Option<f64>,
+        gpu_power: Option<f64>,
+    }
+    let mut rows: Vec<Reading> = Vec::new();
+    let mut runs = std::collections::HashMap::<String, usize>::new();
+    // ecoscan-ignore GCI99: CodeCarbon exports CSV. Stream its rows without converting formats.
+    for record in csv::Reader::from_reader(raw.as_bytes()).deserialize() {
+        let r: Reading = record?;
+        anyhow::ensure!(
+            [
+                r.duration,
+                Some(r.energy_consumed),
+                r.emissions.map(|kg| kg * 1000.),
+                r.cpu_power,
+                r.ram_power,
+                r.gpu_power
+            ]
+            .into_iter()
+            .flatten()
+            .all(|v| v.is_finite() && v >= 0.),
+            "Invalid CodeCarbon quantities"
+        );
+        if let Some(id) = &r.run_id {
+            if let Some(&index) = runs.get(id) {
+                let prev = &rows[index];
+                anyhow::ensure!(
+                    r.duration.zip(prev.duration).is_some_and(|(d, p)| d > p)
+                        && r.energy_consumed >= prev.energy_consumed,
+                    "Ambiguous CodeCarbon cumulative readings"
+                );
+                rows[index] = r;
+                continue;
+            }
+            runs.insert(id.clone(), rows.len());
         }
-        let cols: Vec<&str> = trimmed.split(',').map(|c| c.trim()).collect();
-        let get_f64 = |idx: Option<usize>| -> Option<f64> {
-            idx.and_then(|i| cols.get(i))
-                .and_then(|s| s.parse::<f64>().ok())
-        };
-        let get_str = |idx: Option<usize>| -> Option<String> {
-            idx.and_then(|i| cols.get(i))
-                .map(|s| s.trim_matches('"').to_string())
-                .filter(|s| !s.is_empty())
-        };
-
-        let co2_kg = get_f64(co2_col);
-        samples.push(TelemetrySample {
+        rows.push(r);
+    }
+    Ok(rows
+        .into_iter()
+        .map(|r| TelemetrySample {
             scan_id: None,
             project_id: None,
             provider: TelemetrySourceKind::CodeCarbon,
-            recorded_at: get_str(ts_col).unwrap_or_else(|| recorded_at.to_string()),
-            node_or_host: get_str(region_col).unwrap_or_else(|| "codecarbon-host".to_string()),
-            workload_name: get_str(project_col),
-            cpu_watts: get_f64(cpu_power_col),
-            ram_watts: get_f64(ram_power_col),
-            gpu_watts: get_f64(gpu_power_col),
-            total_kwh: get_f64(energy_col),
+            recorded_at: r.timestamp.unwrap_or_else(|| recorded_at.to_string()),
+            node_or_host: r.region.unwrap_or_else(|| "codecarbon-host".into()),
+            workload_name: r.project_name,
+            cpu_watts: r.cpu_power,
+            ram_watts: r.ram_power,
+            gpu_watts: r.gpu_power,
+            total_kwh: Some(r.energy_consumed),
             carbon_intensity_g_kwh: None,
-            measured_co2_g: co2_kg.map(|kg| kg * 1000.0),
-            metadata_json: "{\"source\":\"codecarbon-csv\"}".to_string(),
-        });
-    }
-    samples
+            measured_co2_g: r.emissions.map(|kg| kg * 1000.),
+            metadata_json:
+                json!({"source":"codecarbon-csv","run_id":r.run_id,"duration":r.duration})
+                    .to_string(),
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -664,7 +656,7 @@ mod tests {
         assert_eq!(samples[0].provider, TelemetrySourceKind::Scaphandre);
 
         let csv = "timestamp,project_name,duration,emissions,cpu_power,gpu_power,ram_power,energy_consumed,region\n2026-12-12T18:40:00Z,train-llm,120.0,0.015,45.2,120.0,6.1,0.042,eu-west-3\n";
-        let cc_samples = parse_codecarbon_csv(csv, "2026-12-12T18:40:00Z");
+        let cc_samples = parse_codecarbon_csv(csv, "2026-12-12T18:40:00Z").unwrap();
         assert_eq!(cc_samples.len(), 1);
         assert_eq!(cc_samples[0].provider, TelemetrySourceKind::CodeCarbon);
         assert_eq!(cc_samples[0].workload_name.as_deref(), Some("train-llm"));
@@ -674,10 +666,11 @@ mod tests {
 
         let cal = compute_calibration_report(&cc_samples, Some(2000.0)).unwrap();
         assert_eq!(cal.sample_count, 1);
-        assert!(cal.mean_measured_watts > 150.0);
-        assert!(cal.variance_ratio.is_some());
+        assert_eq!(cal.measured_watts, Some(171.3));
+        assert_eq!(cal.predicted_kwh_year, Some(2000.));
 
         let env = EnrichedScanEnvelope {
+            measurement: None,
             report: ScanReport {
                 coverage: Default::default(),
                 version: "0.0.1".to_string(),

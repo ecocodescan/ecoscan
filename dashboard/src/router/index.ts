@@ -6,43 +6,43 @@ const routes: RouteRecordRaw[] = [
     path: '/reports',
     name: 'reports',
     component: () => import('@/views/ReportsView.vue'),
-    meta: { workspace: true, title: 'EcoScan — Reports', nav: 'reports' }
+    meta: { workspace: true, title: 'Ecoscan — Reports', nav: 'reports' }
   },
   {
     path: '/administration',
     name: 'administration',
     component: () => import('@/views/AdministrationView.vue'),
-    meta: { workspace: true, title: 'EcoScan — Administration', nav: 'administration' }
+    meta: { workspace: true, title: 'Ecoscan — Administration', nav: 'administration' }
   },
   {
     path: '/governance',
     name: 'governance',
     component: () => import('@/views/GovernanceView.vue'),
-    meta: { workspace: true, title: 'EcoScan — Governance', nav: 'governance' }
+    meta: { workspace: true, title: 'Ecoscan — Governance', nav: 'governance' }
   },
   {
     path: '/sustainability',
     name: 'sustainability',
     component: () => import('@/views/SustainabilityView.vue'),
-    meta: { workspace: true, title: 'EcoScan — Sustainability', nav: 'sustainability' }
+    meta: { workspace: true, title: 'Ecoscan — Sustainability', nav: 'sustainability' }
   },
   {
     path: '/scans',
     name: 'scans',
     component: () => import('@/views/ScansView.vue'),
-    meta: { workspace: true, title: 'EcoScan — Scans', nav: 'scans' }
+    meta: { workspace: true, title: 'Ecoscan — Scans', nav: 'scans' }
   },
   {
     path: '/findings',
     name: 'findings',
     component: () => import('@/views/FindingsView.vue'),
-    meta: { workspace: true, title: 'EcoScan — Findings', nav: 'findings' }
+    meta: { workspace: true, title: 'Ecoscan — Findings', nav: 'findings' }
   },
   {
     path: '/',
     name: 'overview',
     component: () => import('@/views/OverviewView.vue'),
-    meta: { title: 'EcoScan — Home Overview', nav: 'overview' }
+    meta: { title: 'Ecoscan — Home Overview', nav: 'overview' }
   },
   {
     path: '/overview',
@@ -52,73 +52,73 @@ const routes: RouteRecordRaw[] = [
     path: '/leaderboard',
     name: 'leaderboard',
     component: () => import('@/views/LeaderboardView.vue'),
-    meta: { title: 'EcoScan — Leaderboard', nav: 'leaderboard' }
+    meta: { title: 'Ecoscan — Leaderboard', nav: 'leaderboard' }
   },
   {
     path: '/teams',
     name: 'teams',
     component: () => import('@/views/TeamsView.vue'),
-    meta: { title: 'EcoScan — Teams', nav: 'teams' }
+    meta: { title: 'Ecoscan — Teams', nav: 'teams' }
   },
   {
     path: '/teams/manage',
     name: 'team-form',
     component: () => import('@/views/TeamFormView.vue'),
-    meta: { title: 'EcoScan — Register / Update Team', nav: 'teams' }
+    meta: { title: 'Ecoscan — Register / Update Team', nav: 'teams' }
   },
   {
     path: '/teams/:teamName',
     name: 'team-detail',
     component: () => import('@/views/TeamDetailView.vue'),
-    meta: { title: 'EcoScan — Team Detail', nav: 'teams' }
+    meta: { title: 'Ecoscan — Team Detail', nav: 'teams' }
   },
   {
     path: '/repositories',
     name: 'repositories',
     component: () => import('@/views/RepositoriesView.vue'),
-    meta: { title: 'EcoScan — Repositories', nav: 'repositories' }
+    meta: { title: 'Ecoscan — Repositories', nav: 'repositories' }
   },
   {
     path: '/repositories/detail',
     name: 'repository-detail',
     component: () => import('@/views/RepositoryDetailView.vue'),
-    meta: { title: 'EcoScan — Repository Detail', nav: 'repositories' }
+    meta: { title: 'Ecoscan — Repository Detail', nav: 'repositories' }
   },
   {
     path: '/repositories/offending-files',
     name: 'offending-files',
     component: () => import('@/views/AllOffendingFilesView.vue'),
-    meta: { title: 'EcoScan — All Top Offending Files', nav: 'repositories' }
+    meta: { title: 'Ecoscan — All Top Offending Files', nav: 'repositories' }
   },
   {
     path: '/repositories/offending-rules',
     name: 'offending-rules',
     component: () => import('@/views/AllOffendingRulesView.vue'),
-    meta: { title: 'EcoScan — All Top Offending Rules', nav: 'repositories' }
+    meta: { title: 'Ecoscan — All Top Offending Rules', nav: 'repositories' }
   },
   {
     path: '/carbon-challenge',
     name: 'carbon-challenge',
     component: () => import('@/views/CarbonChallengeView.vue'),
-    meta: { title: 'EcoScan — Carbon Challenge Baseline', nav: 'leaderboard' }
+    meta: { title: 'Ecoscan — Carbon Challenge Baseline', nav: 'leaderboard' }
   },
   {
     path: '/methodology',
     name: 'methodology',
     component: () => import('@/views/MethodologyView.vue'),
-    meta: { title: 'EcoScan — Energy Calculation Methodology', nav: 'overview' }
+    meta: { title: 'Ecoscan — Energy Calculation Methodology', nav: 'overview' }
   },
   {
     path: '/login',
     name: 'login',
     component: () => import('@/views/SignInView.vue'),
-    meta: { title: 'EcoScan — Sign In', layout: 'auth' }
+    meta: { title: 'Ecoscan — Sign In', layout: 'auth' }
   },
   {
     path: '/register',
     name: 'register',
     component: () => import('@/views/RegisterView.vue'),
-    meta: { title: 'EcoScan — Register', layout: 'auth' }
+    meta: { title: 'Ecoscan — Register', layout: 'auth' }
   },
   {
     path: '/:pathMatch(.*)*',

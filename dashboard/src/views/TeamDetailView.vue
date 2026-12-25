@@ -601,7 +601,7 @@ watch(
       <h1 class="font-headline text-headline-lg text-light-on-surface">No team telemetry found</h1>
       <p class="font-body text-body-md text-light-on-surface-variant max-w-lg">
         No engineering teams are registered in this workspace yet. Register your first team or run the
-        EcoScan CLI scanner to ingest real repository telemetry.
+        Ecoscan CLI scanner to ingest real repository telemetry.
       </p>
       <div class="flex items-center gap-gutter-sm">
         <RouterLink

@@ -9,7 +9,7 @@ const examples = issues.filter((i) =>
     i.file,
   ),
 );
-console.log("## EcoScan changed files\n");
+console.log("## Ecoscan changed files\n");
 console.log(
   files +
     " files analyzed · " +

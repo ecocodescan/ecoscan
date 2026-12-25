@@ -1,4 +1,4 @@
-# Individual / Standalone multi-stage Alpine Dockerfile for EcoScan Frontend Dashboard
+# Individual / Standalone multi-stage Alpine Dockerfile for Ecoscan Frontend Dashboard
 # Serves realistic mock telemetry ONLY via Nginx TLS 1.3 + Post-Quantum X25519MLKEM768 (no backend required).
 # No certificates or private keys are baked into the image; runtime certs are mounted or generated on boot.
 
@@ -11,7 +11,7 @@ RUN npm ci
 
 COPY . .
 
-ARG VITE_APP_NAME="EcoScan Telemetry"
+ARG VITE_APP_NAME="Ecoscan Telemetry"
 ARG VITE_DATA_MODE="mock"
 ARG VITE_ENFORCE_HTTPS="true"
 ARG VITE_API_BASE_URL="/"
@@ -32,7 +32,7 @@ RUN npm run build
 FROM docker.io/library/nginx:alpine AS runtime
 
 LABEL org.opencontainers.image.title="ecoscan-dashboard" \
-      org.opencontainers.image.description="EcoScan Botanical Telemetry standalone Vue 3 frontend serving realistic mock data over Nginx TLS 1.3 + PQC" \
+      org.opencontainers.image.description="Ecoscan Botanical Telemetry standalone Vue 3 frontend serving realistic mock data over Nginx TLS 1.3 + PQC" \
       org.opencontainers.image.source="local/ecoscan-dashboard"
 
 RUN apk add --no-cache ca-certificates curl openssl && \

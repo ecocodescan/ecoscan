@@ -1,4 +1,4 @@
-# Run EcoScan locally
+# Run Ecoscan locally
 
 ![Local services and integration paths](docs/images/local.svg)
 

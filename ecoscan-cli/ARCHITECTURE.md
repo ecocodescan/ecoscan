@@ -1,4 +1,4 @@
-# EcoScan CLI architecture and computations
+# Ecoscan CLI architecture and computations
 
 The scanner runs on the developer machine or CI runner. File analysis, scoring and report generation can finish entirely on that machine. The API receives a separate metadata envelope when publication is configured. Keep deployment and database credentials out of scanner configuration.
 
@@ -29,8 +29,8 @@ The original checks comprise ten allocation heuristics and 78 additional rules w
 1. `scanner.rs` selects files and records coverage before scoring. Git staged content comes from `git cat-file`. Diff and affected scans read working-tree files. Empty and Git-scoped runs cannot replace repository telemetry. Conditional file exclusions and unsupported files affect coverage differently. Coverage is a file count, independent of detector precision.
 2. `engine/vue.rs` uses the HTML grammar to split direct children into template, script and style blocks. Embedded findings retain their language and original source positions. `engine/native` uses Tree-sitter nodes for Rust, Python, TypeScript/JavaScript, Bash, SQL, HTML and Vue. Text predicates narrow structural candidates. Nodes above 64 KiB are skipped as individual candidates while their children are visited. Container, workflow and infrastructure patterns use text checks. The scanner does not resolve arbitrary types, execute build scripts or query a database for SQL plans.
 3. `rules/native.inc` binds metadata, selectors, confidence and example pairs. `rules verify` checks registry consistency and examples for all declared target languages. `rules coverage` distinguishes reference entries from the paired test suite. Existing language-specific and cross-file analyzers remain active. The detector set is versioned in the cache signature alongside policy and, when required, the current UTC date.
-4. `components.rs` assigns files to the deepest matching path. Configured edges and local npm/Cargo names drive a cycle-safe reverse dependency traversal. Each repository score is computed directly from its own findings. SQLite v7 writes component scores in the scan transaction and stores optional benchmark commit hashes. Component gates apply to full and affected scans. The previous full scan provides comparison scores. Partial analysis omits project-wide dead-code resolution.
-5. `carbon.rs` labels modeled annual inputs and savings scenarios. `sci.rs` handles operator-supplied energy, grid provenance, embodied allocation and functional units for a single boundary. It propagates only explicit energy bounds. Presets have no observed grid timestamp. `review.rs` ranks review work without assigning measured carbon savings to individual findings.
+4. `components.rs` assigns files to the deepest matching path. Configured edges and local npm/Cargo names drive a cycle-safe reverse dependency traversal. Each repository score is computed directly from its own findings. SQLite v8 writes component scores in the scan transaction and stores optional benchmark commit hashes. Component gates apply to full and affected scans. The previous full scan provides comparison scores. Partial analysis omits project-wide dead-code resolution.
+5. [`measure`](src/measure/mod.rs) integrates timed inventory data, CodeCarbon CSV and Kepler series. The [measurement guide](MEASUREMENT.md) describes boundaries and formulas. `carbon.rs` labels modeled annual inputs and savings scenarios. `sci.rs` handles operator-supplied energy, grid provenance, embodied allocation and functional units for a single boundary. It propagates only explicit energy bounds. Presets have no observed grid timestamp. `review.rs` ranks review work without assigning measured carbon savings to individual findings.
 6. `outbox.rs` stores an opt-in queue independently of history. Each row holds the destination digest, ID, original request bytes, integrity digest and queue time. Retries use TLS 1.3, fresh credentials, bounded exponential delays and jitter. The queue is local plaintext. The digest catches corruption and provides no protection against a malicious writer. Successful replay removes the row. The API deduplicates an acknowledged request if a client crashes before deletion. Replay is manual. New envelopes use the recorded history timestamp or UTC publication time and retain it on replay. Optional fields allow pre-upgrade queue entries to decode unchanged.
 
 ## 1. High-Level System Architecture
@@ -65,7 +65,7 @@ flowchart LR
     Eligible -->|Yes| API["Metadata ingestion"]
     API -->|Transient error and queue enabled| Queue["Private local SQLite queue"]
     Eligible -->|Yes| OTLP["OpenTelemetry OTLP/HTTP Push (src/telemetry.rs)"]
-    Score --> DB["SQLite v7 Store & SHA-256 Cache (src/storage.rs)"]
+    Score --> DB["SQLite v8 Store & SHA-256 Cache (src/storage.rs)"]
     Tel["Runtime Telemetry Ingestor & Calibrator (Kepler/Scaphandre/CodeCarbon)"] --> DB
 
     Dispatch -->|"history / stats / diff / export"| DB
@@ -96,10 +96,10 @@ flowchart LR
 | [`src/bench.rs`](src/bench.rs) | Command micro-benchmark runner (`ecoscan bench`) measuring wall latency, kernel CPU/RSS via `/usr/bin/time`, DVFS/RAM energy (`mWh`), `mgCO2eq`, & SQLite history deltas |
 | [`src/upgrade.rs`](src/upgrade.rs) | Verified release binary self-upgrader (`ecoscan upgrade`) with `.sha256` validation, offline `--archive` support, and atomic swap |
 | [`src/lsp.rs`](src/lsp.rs) | JSON-RPC 2.0 over stdio Language Server (`initialize`, `didOpen`/`didChange`/`didSave`/`didClose`, `publishDiagnostics`, `codeAction` Quick Fixes & `source.fixAll.ecoscan`) with ancestor `.ecoscan.toml` & full `ScanFilter` enforcement |
-| [`src/telemetry.rs`](src/telemetry.rs) | Multi-tenant `DashboardExportPayload`, `EnrichedScanEnvelope`, OpenTelemetry OTLP/HTTP JSON metrics exporter & pusher (`--otlp`, `export -f otlp`), runtime calibration variance estimator (`correlate --calibrate`), `TelemetryIngestor` trait, Kepler/Scaphandre Prometheus & CodeCarbon CSV parsers |
+| [`src/telemetry.rs`](src/telemetry.rs) | Multi-tenant `DashboardExportPayload`, `EnrichedScanEnvelope`, OpenTelemetry OTLP/HTTP JSON metrics exporter & pusher (`--otlp`, `export -f otlp`), snapshot summary (`correlate --calibrate`), `TelemetryIngestor` trait, Kepler/Scaphandre Prometheus & CodeCarbon CSV parsers |
 | [`src/server.rs`](src/server.rs) | Zero-dependency HTTP/1.1 dashboard server (`ecoscan serve`) exposing interactive SPA (`/`), filtered JSON fleet telemetry (`/api/dashboard`), and `/api/health` over SQLite |
-| [`src/carbon.rs`](src/carbon.rs) | Cloud/On-Prem presets (with `aws-us`/`gcp-eu`/`azure-uk`/`azure-east` aliases), 20 Cloud VM SKUs (`--instance`) + ARM Graviton migration comparison, carbon-aware region table, side-by-side scenario comparator (`ecoscan compare`), Electricity Maps `--grid-json`, idle-vs-peak power curve, CMOS DVFS scaling, CCF RAM & PUE, Boavizta embodied amortization, SWDM v4 egress, ISO 21031 SCI, Pereira weights |
-| [`src/storage.rs`](src/storage.rs) | Bundled `rusqlite` SQLite persistence (WAL mode, schema `v7` migration with `file_scan_cache`, `benchmark_runs`, cache stats/prune, `history --clear-history --prune` + `VACUUM`, `org`/`team`/`service`/`env`/`topology`/`est_savings_kwh_year` + `telemetry_samples`, batched inserts, FNV-1a fingerprinting, `export_dashboard_payload`) |
+| [`src/carbon.rs`](src/carbon.rs) | Cloud/On-Prem presets (with `aws-us`/`gcp-eu`/`azure-east` aliases), 20 Cloud VM SKUs (`--instance`) + ARM Graviton migration comparison, carbon-aware region table, side-by-side scenario comparator (`ecoscan compare`), Electricity Maps `--grid-json`, idle-vs-peak power curve, CMOS DVFS scaling, CCF RAM & PUE, Boavizta embodied amortization, SWDM v4 egress, ISO 21031 SCI, language labels |
+| [`src/storage.rs`](src/storage.rs) | Bundled `rusqlite` SQLite persistence (WAL mode, schema `v8` migration with `file_scan_cache`, `benchmark_runs`, cache stats/prune, `history --clear-history --prune` + `VACUUM`, `org`/`team`/`service`/`env`/`topology`/`est_savings_kwh_year` + `telemetry_samples`, batched inserts, FNV-1a fingerprinting, `export_dashboard_payload`) |
 | [`src/output/*.rs`](src/output/mod.rs) | Word-wrapped `ecoCode` terminal table (adaptive `COLUMNS >= 180` layout & `--top N`), Project Topology & Quality Gate printers, Telemetry Calibration panel, Markdown PR Bot reporter, HTML5 (with Carbon/SCI cards, Eco-Score methodology, Previous-Scan comparison & inline SVG trend charts), JSON, and SARIF 2.1.0 |
 
 ---
@@ -132,7 +132,7 @@ flowchart LR
 
 ### 3.1 Normalized Eco-Health Score (`ScanReport::compute_eco_score_with_lines`, `src/model.rs`)
 
-EcoScan computes a **0–100 composite Eco-Score** grounded in **ISO/IEC 25010** software maintainability/efficiency norms and the **SonarQube SQALE Technical Debt Model**, paired with exponential asymptotic decay so scores remain scale-invariant across small microservices and large monorepos while distinguishing severity concentration from engineering remediation burden.
+Ecoscan defines its own **0–100 static review score**. The weights, decay functions and grades below are local choices. Compare runs with consistent rule sets, file scope and coverage. See the [sustainability gap analysis](SUSTAINABILITY.md) for the separate carbon model and its limits.
 
 #### Severity Penalty Weights ($w_i$)
 
@@ -145,7 +145,7 @@ EcoScan computes a **0–100 composite Eco-Score** grounded in **ISO/IEC 25010**
 
 #### 1. Surface-Normalized Weighted Penalty Density ($S_{\text{density}}$)
 
-Let $F = \text{files\_scanned}$ and $L = \text{lines\_scanned}$ (using $50 \cdot F$ as effective LoC if only file count is provided). If $F = 0$ or $N = 0$ findings, EcoScan assigns $(100.0, \text{"A+"})$ with all pillar sub-scores equal to `100.0`.
+Let $F$ be the number of files scanned and $L$ the line count. A zero line count uses $50 \cdot F$. Empty scans receive 0 and “Not analyzed”. A nonempty scan without findings receives 100 and A+.
 
 $$\text{SurfaceNorm}(F, L) = \max\!\left(0.6 \cdot F + 0.4 \cdot \frac{L}{100.0},\; 1.0\right)$$
 
@@ -155,7 +155,7 @@ $$S_{\text{density}} = 100.0 \cdot \exp(-0.115 \cdot D_{\text{pen}})$$
 
 #### 2. SQALE Technical Debt Effort Ratio ($S_{\text{debt}}$)
 
-Following the industry **SQALE convention** ($30\text{ min}$ development baseline per LoC, floored cleanly for minimal configurations):
+Ecoscan uses a SQALE-style debt ratio with a development baseline of 30 minutes per line and minimums for small scans.
 
 $$T_{\text{rem}} = \sum_{i=1}^{N} \text{remediation\_minutes}_i \qquad T_{\text{dev}} = \max(30.0 \cdot L,\; 120.0 \cdot F,\; 300.0)$$
 
@@ -187,7 +187,7 @@ $$\text{EcoScore} = \text{round}_1\!\left(\operatorname{clamp}\!\big(0.70 \cdot 
 Each scan also computes independent **domain pillar scores** ($S_{\text{pillar},k} = 100.0 \cdot \exp(-0.18 \cdot P_k / \text{SurfaceNorm})$) across four sustainability buckets (`Compute & AI`, `Data & Memory`, `Web & Network`, and `Cloud & Mobile`).
 
 > [!NOTE]
-> Each nonempty `ecoscan scan` report includes a model of the energy/CO2 footprint (`estimate_carbon_impact`, defaulting to `--profile onprem` unless overridden) so Total Energy Used (`kWh/yr`), Avoidable Energy Waste (`kWh/yr`), CO2 Emissions (`kgCO2eq/yr`), and ISO/IEC 21031 SCI are always surfaced on screen and persisted into SQLite for scan-to-scan comparisons (`--carbon` additionally expands the full utilization curve, Pereira language table, ARM64 migration advisor, and cloud region matrix).
+> Annual estimates require an explicit profile. A scan without one can use an inventory or run as a static analysis. The measurement report and annual scenario occupy separate fields. SQLite stores the original inputs and results. Old rows missing inputs are never re-created from presets.
 
 ---
 
@@ -213,7 +213,9 @@ $$\text{IdleOverhead\%} = \frac{P_{\text{min}} + P_{\text{ram}}}{P_{\text{max}} 
 
 ---
 
-### 3.3 Built-in Deployment Profiles (`DeploymentProfile::from_preset`, `src/carbon.rs`)
+### 3.3 Selected deployment presets (`DeploymentProfile::from_preset`, `src/carbon.rs`)
+
+The source labels below describe model assumptions. See the [factor review](SUSTAINABILITY.md) for differences from published data.
 
 | Preset Key | Environment | PUE | Grid Intensity $I$ ($\text{gCO}_2\text{eq/kWh}$) | $P_{\text{min}}$ (W) | $P_{\text{max}}$ (W) | RAM (GB) | CPU Util (%) | Resource Share | Source Basis |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -231,41 +233,24 @@ Default hardware lifecycle parameters: `embodied_kg_total = 1000.0 kgCO2eq`, `li
 
 ### 3.4 Annual energy and software carbon intensity
 
-The [GSF SCI specification](https://sci.greensoftware.foundation/) defines the rate as operational plus allocated embodied emissions per functional unit. EcoScan uses 1,000 application requests. For monthly modeled traffic `N`, use `R = 12 × N / 1,000` even for workloads below 1,000 annual requests. An empty workload has no defined intensity.
+The [GSF SCI specification](https://sci.greensoftware.foundation/) defines the rate as operational plus allocated embodied emissions per functional unit. Ecoscan uses 1,000 application requests. For monthly modeled traffic `N`, use `R = 12 × N / 1,000` even for workloads below 1,000 annual requests. An empty workload has no defined intensity.
 
 - Compute kWh derives from modeled facility watts × 8,760 hours / 1,000. The profile includes PUE.
-- Operational energy `E` adds the operational network term to compute electricity. `O = E × I` in grams for a grid intensity `I` in g CO₂e/kWh.
-- Embodied grams `M` allocate the server lifetime footprint by reporting period and reserved resource share, plus the profile's network embodied term. Never count the latter a second time as operating electricity.
+- Operating kWh adds network transport at 0.059 kWh/GB to compute kWh. The annual scenario uses one grid intensity across both. The broader 0.300 kWh/GB SWDM model is reserved for a separate bundle audit.
+- Embodied grams allocate host manufacturing by period and resource share. This annual boundary excludes network manufacturing and client devices. Use the inventory to include them.
 - `SCI = (O + M) / R`. The wire model carries `operationalKwh`, `operationalKg`, `embodiedKg`, `gridGPerKwh`, `annualRequests`, profile, PUE and the energy scenario. The provider checks units and recomputes the rate.
 - The implemented network factors are assumptions from `src/carbon.rs`. Treat them as scenarios. Defaults cannot establish energy use, actual carbon savings or ISO conformance for an unmeasured deployment.
 
-### 3.5 Cross-Language Energy Benchmarks (`Pereira et al.`, SLE 2017)
+### 3.5 Workload efficiency and idle capacity
 
-`language_energy_profile` maps scanned languages to peer-reviewed hardware-RAPL ratios relative to `C = 1.00`, damped by `io_bound_fraction` ($\alpha_{\text{IO}} \in [0, 0.95]$) so I/O-waiting apps do not over-predict pure CPU micro-benchmark differences:
+[The time-resolved inventory](MEASUREMENT.md) in `src/measure/mod.rs` unifies manual allocations, calibrated power, [Kepler and CodeCarbon imports](src/measure/imports.rs), interval supplies and hardware allocation. [Activity observations](src/measure/activity.rs) keep idle energy, actual replicas, powered hosts and eligible alternatives separate. A zero-completion operations window has no SCI.
 
-$$\text{CPU}_{\text{component}} = 1.0 + (\max(\text{EnergyRatio}, 1.0) - 1.0)^{0.35} \times 0.25$$
+[Workload comparisons](src/measure/workload.rs) reuse those inventories. At matched offered load and duration, compare joules per correct completion subject to service-level constraints. [Static capacity inspection](src/capacity.rs) matches scale targets across supplied YAML files. It cannot observe a scale event. See the [methodology and evidence requirements](WORKLOAD.md).
 
-$$\text{EffectiveMultiplier} = (1 - \alpha_{\text{IO}}) \cdot \text{CPU}_{\text{component}} + \alpha_{\text{IO}} \cdot 1.0$$
-
-Built-in ratios (`energy_ratio_vs_c` / `time_ratio_vs_c`):
-- **C (Baseline):** `1.00x` / `1.00x`
-- **Rust:** `1.03x` / `1.04x`
-- **C++:** `1.34x` / `1.56x`
-- **Java:** `1.98x` / `1.89x`
-- **C#:** `2.14x` / `1.56x`
-- **Kotlin (JVM est.):** `2.20x` / `2.05x`
-- **Swift:** `2.37x` / `2.20x`
-- **Dart / Flutter:** `2.10x` / `2.00x`
-- **Go:** `2.83x` / `3.23x`
-- **JavaScript (Node V8):** `6.52x` / `4.45x`
-- **TypeScript (V8):** `21.50x` / `20.40x`
-- **PHP:** `29.75x` / `27.60x`
-- **Ruby (MRI):** `69.91x` / `59.34x`
-- **Python (CPython):** `75.88x` / `71.90x`
-- **SQL / Shell / Terraform:** `1.25x` / `1.25x` | **HTML / CSS / Vue / XML / K8s / Dockerfile:** `1.00x`
+New annual results keep language names and neutral multiplier fields of 1 for compatibility. The previous benchmark ratios and finding-weighted damping formula are retired. Historical snapshots can retain the old fields. The annual I/O fraction is metadata only.
 
 ### 3.5b Instance SKUs (`--instance`), ARM Graviton Comparison & Carbon-Aware Regions
-`DeploymentProfile::apply_instance` resolves 20 cloud VM SKUs (`t3`, `t4g`, `m5`, `m6i`, `m7g`, `c6i`, `c7g`, `r6i`, `n2-standard-4`, `t2a-standard-4`, `Standard_D4s_v5`, `g5.xlarge`) grounded in CCF/Boavizta vCPU/RAM/embodied curves, automatically computing:
+`DeploymentProfile::apply_instance` resolves 20 cloud VM SKUs (`t3`, `t4g`, `m5`, `m6i`, `m7g`, `c6i`, `c7g`, `n2-standard-4`, `t2a-standard-4`, `Standard_D4s_v5`, `g5.xlarge`) using built-in assumptions for power, RAM and manufacturing emissions. The model also produces these comparisons.
 - **ARM64 / Graviton Migration Savings (`InstanceMigrationAdvice`):** Re-evaluates identical workload CO2eq using `t4g`/`m7g`/`c7g`/`t2a-standard` TDP + embodied profiles.
 - **Carbon-Aware Cloud Region Table (`RegionCarbonAlternative`):** Evaluates annual CO2eq delta across `aws-eu-north-1` (`8 g`), `gcp-europe-north1` (`26 g`), `aws-eu-west-3` (`52 g`), `aws-us-east-1` (`415.76 g`), and `aws-ap-south-1` (`708 g`), plus optional Electricity Maps `--grid-json` input.
 
@@ -277,11 +262,11 @@ $$\text{gCO}_2\text{eq}_{1\text{k}} = \left(\frac{\text{Bundle}_{\text{kB}}}{102
 
 ### 3.6 Code Optimization Savings Estimation Model (`estimate_carbon_impact`)
 
-Findings are grouped into four orthogonal, bounded waste buckets weighted by severity (`Critical = 0.08`, `Major = 0.045`, `Minor = 0.02`, `Info = 0.008`):
+Ecoscan groups findings into four categories and assigns hypothetical reduction weights by severity (`Critical = 0.08`, `Major = 0.045`, `Minor = 0.02`, `Info = 0.008`):
 
 1. `cpu_pct`: `AlgorithmCpu`, `ErrorHandling` (capped at `0.45`)
 2. `sql_pct`: `DatabaseSql` (capped at `0.45`)
-3. `net_pct`: `NetworkPayload`, `WebDomCss`, `AiCompute` (capped at `0.55`)
+3. `net_pct`: `NetworkPayload`, `WebDomCss` (capped at `0.55`)
 4. `infra_pct`: `CloudContainer`, `MemoryLeak`, `MobileBattery` (capped at `0.40`)
 
 Let $s_{\text{dyn}} = \frac{\max(P_{\text{cpu}} - P_{\text{min}}, 0)}{\max(P_{\text{IT}}, 1)}$ and $s_{\text{idle}} = 1 - s_{\text{dyn}}$:
@@ -292,15 +277,17 @@ $$\text{NetworkSavingsFrac} = \min(\text{net\_pct},\; 0.60)$$
 
 $$\text{kWhSaved} = E_{\text{compute}} \cdot \text{ComputeSavingsFrac} + E_{\text{net}} \cdot \text{NetworkSavingsFrac}$$
 
-$$\text{CO2Saved} = \min\!\left(\frac{\Delta E_{\text{compute}} \cdot I}{1000} + \frac{\Delta E_{\text{net}} \cdot I}{1000} + M_{\text{hw}} \cdot \min(0.50 \cdot \text{infra\_pct},\; 0.35),\; C_{\text{total}}\right)$$
+$$\text{CO2Saved}_{kg} = \frac{\text{kWhSaved} \cdot I}{1000}$$
+
+This advisory scenario cannot release reserved hardware or infer GPU savings from AI findings. The wire format remains `ecoscan-1`. The boundary identifies annual calculation revision `ecoscan-annual-2`. Window reports use `ecoscan-window-1` locally.
 
 ---
 
-## 4. SQLite Persistent Storage & Incremental Cache Schema (`v7`, `src/storage.rs`)
+## 4. SQLite Persistent Storage & Incremental Cache Schema (`v8`, `src/storage.rs`)
 
 The incremental scan key includes a SHA-256 digest of the serialized built-in rule catalog, computed once per process, plus the package version and filter settings. Catalog changes invalidate old findings even during local development. For an analyzer change that leaves metadata unchanged, bump the version or run `scan --no-cache`.
 
-EcoScan embeds **SQLite** statically via `rusqlite = { version = "0.41", features = ["bundled"] }` configured with `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 5000`, `PRAGMA journal_mode = WAL`, and `PRAGMA synchronous = NORMAL`. Default DB path resolution: `--db <PATH>` -> `.ecoscan.toml` `history_db` -> `$ECOSCAN_DB` -> `$XDG_DATA_HOME/ecoscan/history.db` -> `$HOME/.ecoscan/history.db`. Schema migrations automatically upgrade v1 -> v2 -> v3 (`telemetry_samples` + multi-tenant columns) -> v4 (`est_savings_kwh_year`) -> v5 (`file_scan_cache` keyed by `(canonical_root, rel_path, filter_hash)`, inspected/pruned via `ecoscan cache stats|prune|clear`) -> v6 (`benchmark_runs` for `ecoscan bench --compare-last`, plus `ecoscan history --clear-history --prune` lifecycle compaction with `VACUUM`) -> v7 (component scores and benchmark Git commits).
+Ecoscan embeds **SQLite** statically via `rusqlite = { version = "0.41", features = ["bundled"] }` configured with `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 5000`, `PRAGMA journal_mode = WAL`, and `PRAGMA synchronous = NORMAL`. Default DB path resolution: `--db <PATH>` -> `.ecoscan.toml` `history_db` -> `$ECOSCAN_DB` -> `$XDG_DATA_HOME/ecoscan/history.db` -> `$HOME/.ecoscan/history.db`. Schema migrations automatically upgrade v1 -> v2 -> v3 (`telemetry_samples` + multi-tenant columns) -> v4 (`est_savings_kwh_year`) -> v5 (`file_scan_cache` keyed by `(canonical_root, rel_path, filter_hash)`, inspected/pruned via `ecoscan cache stats|prune|clear`) -> v6 (`benchmark_runs` for `ecoscan bench --compare-last`, plus `ecoscan history --clear-history --prune` lifecycle compaction with `VACUUM`) -> v7 (component scores and benchmark Git commits) -> v8 (annual model and measurement snapshots).
 
 ```mermaid
 erDiagram
@@ -388,7 +375,7 @@ erDiagram
 ## 5. Distribution, Developer Experience & Enterprise CI/CD Gates
 
 - The [CLI installer](install.sh) checks release archives against SHA-256 sidecars. Missing or unverifiable checksums stop a downloaded install. The [release workflow](../.github/workflows/cli-release.yml) targets macOS ARM64 and Intel, Linux x86_64 musl and ARM64 GNU, and Windows x86_64. The [root workflow](../.github/workflows/ci.yml) checks pull requests on Linux. Nested CLI workflows are standalone examples. See the [license](LICENSE) for distribution terms.
-- **IDE Integration (`ecoscan lsp`), Auto-Fix (`ecoscan fix`), Local Dashboard (`ecoscan serve`), OTLP Push (`--otlp`), & Shell Completions (`ecoscan completions`):** Stdio JSON-RPC 2.0 server respects ancestor `.ecoscan.toml` ignores and provides Quick Fixes + `source.fixAll.ecoscan` backed by `crate::fixer`. Teams can browse multi-repo fleet trends via `ecoscan serve` (`127.0.0.1:8787`), push live OpenTelemetry OTLP/HTTP JSON metrics (`ecoscan.eco_score`, `ecoscan.sqale.debt_ratio`, `ecoscan.issues.count`, `ecoscan.remediation.effort`, `ecoscan.quality_gate.passed`, `ecoscan.energy.*`, `ecoscan.carbon.*`) via `--otlp` or `export -f otlp --otlp`, calibrate predictions with `correlate --calibrate`, and emit native completions via `clap_complete`.
+- **IDE Integration (`ecoscan lsp`), Auto-Fix (`ecoscan fix`), Local Dashboard (`ecoscan serve`), OTLP Push (`--otlp`), & Shell Completions (`ecoscan completions`):** Stdio JSON-RPC 2.0 server respects ancestor `.ecoscan.toml` ignores and provides Quick Fixes + `source.fixAll.ecoscan` backed by `crate::fixer`. Teams can browse multi-repo fleet trends via `ecoscan serve` (`127.0.0.1:8787`), push live OpenTelemetry OTLP/HTTP JSON metrics (`ecoscan.eco_score`, `ecoscan.sqale.debt_ratio`, `ecoscan.issues.count`, `ecoscan.remediation.effort`, `ecoscan.quality_gate.passed`, `ecoscan.energy.*`, `ecoscan.carbon.*`) via `--otlp` or `export -f otlp --otlp`, inspect snapshots with `correlate --calibrate`, and emit native completions via `clap_complete`.
 - **Turnkey CI/CD & Pre-Commit ([`action.yml`](action.yml), [`.github/workflows/ecoscan-pr.yml`](.github/workflows/ecoscan-pr.yml), [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml)):** Supports git-diff PR scanning (`--staged`, `--changed`, `--since <REF>`), enterprise Quality Gates & SLOs (`--max-critical`, `--max-high`, `--max-medium`, `--max-low`, `--max-total`, `--max-per-rule`, `--max-rule ID=N`, `--min-score`, `--max-sci`, `--fail-on-regression`, `--baseline`), sticky Markdown PR comments, SARIF Code Scanning upload, and HTML reports with inline SVG score trend charts.
 - **Self-Scan Gate (`self_scan_src_has_zero_issues` in [`tests/integration_tests.rs`](tests/integration_tests.rs)):** Runs `ecoscan` against its own `src/` directory on every `cargo test` run and enforces `0` sustainability findings alongside `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`.
 

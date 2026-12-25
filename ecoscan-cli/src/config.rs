@@ -1,4 +1,4 @@
-//! Configuration, ignore matching, and custom rule parsing for EcoScan.
+//! Configuration, ignore matching, and custom rule parsing for Ecoscan.
 
 use crate::model::{
     CustomRuleSpec, IssueCategory, Language, OrgMetadata, QualityGatePolicy, RuleMetadata,
@@ -476,7 +476,7 @@ impl ConfigFile {
     }
 
     pub fn starter_toml() -> &'static str {
-        r#"# EcoScan Sustainability Configuration (.ecoscan.toml)
+        r#"# Ecoscan Sustainability Configuration (.ecoscan.toml)
 # Rules span Creedengo / ecoCode, CAST Highlight, GSF, RGESN 2024, Green Web Foundation, and Green Metrics Tool.
 
 # Leave empty to scan all supported languages

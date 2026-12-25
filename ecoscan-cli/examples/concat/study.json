@@ -1,0 +1,55 @@
+{
+  "protocol": "Synthetic comparison only. Replay the same 600 s trace at 100 RPS after warm-up. Each response joins 10, 100 or 1000 8-byte fragments in a 70/25/5 mix. Verify identical bytes. Dedicated server, same runtime, cache policy and AC meter. Exclude the load generator.",
+  "target_rps": 100,
+  "max_failure_percent": 0.1,
+  "max_p99_ms": 100,
+  "baseline": "concat",
+  "runs": [
+    {
+      "name": "concat",
+      "inventory": "concat.json",
+      "evidence": "Synthetic paired run for arithmetic checks only",
+      "offered": 60000,
+      "p99_ms": 75,
+      "equivalent_results": true,
+      "counters": {
+        "scope": "Dedicated API host, same 600 seconds",
+        "source": "Synthetic CPU and memory controller counters",
+        "cpu": {
+          "cycles": 2250000000000,
+          "instructions": 2700000000000,
+          "busy_core_seconds": 900
+        },
+        "memory": {
+          "ram_type": "DDR5-4800 dual channel",
+          "read_bytes": 90000000000,
+          "write_bytes": 60000000000,
+          "peak_resident_bytes": 400000000
+        }
+      }
+    },
+    {
+      "name": "join",
+      "inventory": "join.json",
+      "evidence": "Synthetic paired run for arithmetic checks only",
+      "offered": 60000,
+      "p99_ms": 65,
+      "equivalent_results": true,
+      "counters": {
+        "scope": "Dedicated API host, same 600 seconds",
+        "source": "Synthetic CPU and memory controller counters",
+        "cpu": {
+          "cycles": 1500000000000,
+          "instructions": 1800000000000,
+          "busy_core_seconds": 600
+        },
+        "memory": {
+          "ram_type": "DDR5-4800 dual channel",
+          "read_bytes": 60000000000,
+          "write_bytes": 30000000000,
+          "peak_resident_bytes": 300000000
+        }
+      }
+    }
+  ]
+}

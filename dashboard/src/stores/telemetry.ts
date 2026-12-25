@@ -1,7 +1,7 @@
 import { queries } from '@/api/cache';
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { type Coverage, createEcoScanApiClient } from '@/api/client';
+import { type Coverage, createEcoscanApiClient } from '@/api/client';
 import { getEnvConfig } from '@/config/env';
 import { dataset, mockProfile } from '@/data/profiles';
 import { buildDemoRepository, deriveOverviewFromState, summarizeDemoTeam } from '@/data/mockTelemetry';
@@ -120,7 +120,7 @@ export const useTelemetryStore = defineStore('telemetry', () => {
   });
 
   function buildAuthenticatedClient() {
-    return createEcoScanApiClient({
+    return createEcoscanApiClient({
       getToken: () => userSession.value.accessToken,
       onUnauthorized: async () => {
         const refreshed = await refreshSessionTokens();
@@ -151,7 +151,7 @@ export const useTelemetryStore = defineStore('telemetry', () => {
     if (dataMode.value !== 'api') return false;
     const expected = generation;
     try {
-      const bareClient = createEcoScanApiClient();
+      const bareClient = createEcoscanApiClient();
       const refreshed = await bareClient.refreshSession(userSession.value.refreshToken);
       if (expected !== generation) return false;
       applySession(refreshed);
@@ -318,7 +318,7 @@ export const useTelemetryStore = defineStore('telemetry', () => {
       signIn(credentials);
       return userSession.value;
     }
-    const client = createEcoScanApiClient();
+    const client = createEcoscanApiClient();
     const session = await client.login(credentials);
     applySession(session);
     queries.clear();
@@ -327,9 +327,9 @@ export const useTelemetryStore = defineStore('telemetry', () => {
 
   async function registerAccountAsync(payload: RegisterPayload): Promise<UserSession> {
     if (dataMode.value !== 'api') {
-      throw new Error('Account registration requires the EcoScan API.');
+      throw new Error('Account registration requires the Ecoscan API.');
     }
-    const client = createEcoScanApiClient();
+    const client = createEcoscanApiClient();
     const session = await client.register(payload);
     applySession(session);
     queries.clear();

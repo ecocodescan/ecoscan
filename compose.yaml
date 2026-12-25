@@ -1,4 +1,4 @@
-# EcoScan Full-Stack Enterprise E2E SSL Compose Stack (Podman Compose)
+# Ecoscan Full-Stack Enterprise E2E SSL Compose Stack (Podman Compose)
 #
 # Services (using each repo's Dockerfile.e2e):
 # - ecoscan-db        : PostgreSQL 19 Alpine enforcing TLS 1.3 + hostssl scram-sha-256 (blank state)
@@ -141,7 +141,7 @@ services:
       ecoscan-api:
         condition: service_healthy
     environment:
-      VITE_APP_NAME: ${VITE_APP_NAME:-EcoScan Telemetry}
+      VITE_APP_NAME: ${VITE_APP_NAME:-Ecoscan Telemetry}
       VITE_DATA_MODE: api
       VITE_ENFORCE_HTTPS: "true"
       VITE_API_BASE_URL: /

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# EcoScan (ecoCode Rules Engine) Cross-Platform Installer
+# Ecoscan (ecoCode Rules Engine) Cross-Platform Installer
 # Supports macOS (Apple Silicon / Intel), Linux (Debian/Ubuntu/Fedora/RHEL/Arch/Alpine),
 # and Windows (WSL2 / Git Bash / MSYS2).
 #
@@ -28,7 +28,7 @@ die()  { printf '[ecoscan-install] ERROR: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<EOF
-EcoScan Installer (v${ECOSCAN_VERSION})
+Ecoscan Installer (v${ECOSCAN_VERSION})
 
 Installs a pre-built machine-native \`ecoscan\` executable when available (no Rust
 toolchain required). Falls back to compiling from source with Cargo only when
@@ -48,7 +48,7 @@ Options:
   --yes                Non-interactive mode (accept prompts)
   --uninstall          Remove installed ecoscan binary
   -h, --help           Show this help message
-  -V                   Show installer & target EcoScan version
+  -V                   Show installer & target Ecoscan version
 EOF
 }
 
@@ -337,7 +337,7 @@ main() {
     exit 0
   fi
 
-  log "Installing EcoScan v${ECOSCAN_VERSION} (${os}/${arch}) into ${ECOSCAN_INSTALL_DIR}..."
+  log "Installing Ecoscan v${ECOSCAN_VERSION} (${os}/${arch}) into ${ECOSCAN_INSTALL_DIR}..."
 
   tmp_dir=""
   cleanup() {
@@ -389,7 +389,7 @@ main() {
 
     if [[ -z "$src_dir" ]]; then
       tmp_dir="$(mktemp -d)"
-      log "Fetching EcoScan source from ${ECOSCAN_REPO_URL} (${ECOSCAN_REF})..."
+      log "Fetching Ecoscan source from ${ECOSCAN_REPO_URL} (${ECOSCAN_REF})..."
       git clone --depth 1 --branch "$ECOSCAN_REF" "$ECOSCAN_REPO_URL" "$tmp_dir/ecoscan"
       src_dir="$tmp_dir/ecoscan/ecoscan-cli"
       is_local_ecoscan_repo "$src_dir" || die "CLI sources missing from remote checkout"
@@ -411,7 +411,7 @@ main() {
     chmod +x "$target_bin"
   fi
 
-  log "Successfully installed EcoScan to $target_bin"
+  log "Successfully installed Ecoscan to $target_bin"
   "$target_bin" -v
 
   install_shell_completions "$target_bin"

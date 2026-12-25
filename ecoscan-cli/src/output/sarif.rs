@@ -67,7 +67,7 @@ pub fn print_sarif_report(report: &ScanReport) -> Result<()> {
         "runs": [{
             "tool": {
                 "driver": {
-                    "name": "EcoScan",
+                    "name": "Ecoscan",
                     "version": env!("CARGO_PKG_VERSION"),
                     "informationUri": "https://github.com/green-code-initiative/creedengo-rules-specifications",
                     "rules": rules

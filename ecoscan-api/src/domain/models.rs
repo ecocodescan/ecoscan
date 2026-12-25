@@ -1,4 +1,4 @@
-//! Core domain entities and OpenAPI DTO contracts matching EcoScan Web Pact contracts
+//! Core domain entities and OpenAPI DTO contracts matching Ecoscan Web Pact contracts
 //! and enterprise banking telemetry schemas.
 
 use serde::{Deserialize, Serialize};

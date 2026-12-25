@@ -1,4 +1,4 @@
-//! Core domain types for EcoScan sustainability static analysis.
+//! Core domain types for Ecoscan sustainability static analysis.
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -473,7 +473,7 @@ impl Severity {
         }
     }
 
-    /// Maps EcoScan severities onto enterprise Quality Gate tiers (Critical / High / Medium / Low).
+    /// Maps Ecoscan severities onto enterprise Quality Gate tiers (Critical / High / Medium / Low).
     pub fn enterprise_label(self) -> &'static str {
         match self {
             Severity::Critical => "CRITICAL",
@@ -1103,7 +1103,12 @@ pub fn evaluate_quality_gate(
             } else {
                 "unavailable".into()
             },
-            passed: sci_g_per_1k_req.is_some() && actual_sci <= max_sci,
+            // Allow only floating-point noise at an inclusive boundary.
+            passed: sci_g_per_1k_req.is_some()
+                && actual_sci.is_finite()
+                && max_sci.is_finite()
+                && max_sci >= 0.
+                && actual_sci - max_sci <= 8. * f64::EPSILON * max_sci,
         });
     }
 

@@ -5,7 +5,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PROJECT_ROOT=$(CDPATH= cd -- "${SCRIPT_DIR}/../.." && pwd)
 CA_CERT="${PROJECT_ROOT}/certs/ca/ecoscan-root-ca.crt"
 KEYCHAIN="${HOME}/Library/Keychains/login.keychain-db"
-CA_CN="EcoScan Post-Quantum Root CA"
+CA_CN="Ecoscan Post-Quantum Root CA"
 
 if [ ! -f "${CA_CERT}" ]; then
   echo "Root CA not found at ${CA_CERT}. Generating now..." >&2

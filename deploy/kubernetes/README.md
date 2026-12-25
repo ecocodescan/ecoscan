@@ -1,4 +1,4 @@
-# Deploy EcoScan on Kubernetes
+# Deploy Ecoscan on Kubernetes
 
 This profile is for operators controlling the cluster, ingress, certificates and PostgreSQL endpoint. It has a different operational cost from a managed pilot.
 

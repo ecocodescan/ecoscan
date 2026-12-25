@@ -29,7 +29,7 @@ pub fn render_pr_markdown(env: &EnrichedScanEnvelope) -> String {
 
     let mut out = String::new();
     out.push_str(&format!(
-        "## EcoScan Sustainability Report (`ecoCode v{}`)\n\n",
+        "## Ecoscan Sustainability Report (`ecoCode v{}`)\n\n",
         report.version
     ));
     out.push_str(&format!(
@@ -62,13 +62,18 @@ pub fn render_pr_markdown(env: &EnrichedScanEnvelope) -> String {
 
     if let Some(ref c) = env.carbon {
         out.push_str(&format!(
-            "| **Est. Energy & CO2 (`{}`)** | `{:.1} kWh/yr` · `{:.2} kgCO2eq/yr` · SCI `{:.2} g/1k req` (potential save: `-{:.2} kgCO2eq/yr`) |\n",
+            "| **Est. Energy & CO2 (`{}`)** | `{:.1} kWh/yr` · `{:.2} kgCO2eq/yr` · SCI `{:.2} g/1k req` (hypothetical savings: `-{:.2} kgCO2eq/yr`) |\n",
             c.profile.profile_name,
             c.baseline_total_kwh_year,
             c.baseline_total_co2_kg_year,
             c.baseline_sci_g_per_1k_req,
             c.co2_saved_kg_year
         ));
+        if let Some([low, high]) = c.cpu_load_range_kwh_year {
+            out.push_str(&format!(
+                "| **CPU 0–100%, other inputs fixed** | {low:.1}–{high:.1} kWh/yr |\n"
+            ));
+        }
         if let Some(ref arm) = c.arm_comparison {
             out.push_str(&format!(
                 "| **ARM64 Graviton Advice** | `{}` -> `{}` (`-{:.2} kgCO2eq/yr`, `-{:.1}%`) |\n",
@@ -122,6 +127,7 @@ mod tests {
     #[test]
     fn renders_pr_markdown_with_quality_gate_and_severity() {
         let env = EnrichedScanEnvelope {
+            measurement: None,
             report: ScanReport {
                 coverage: Default::default(),
                 version: "0.0.1".to_string(),
@@ -153,7 +159,7 @@ mod tests {
             history: None,
         };
         let md = render_pr_markdown(&env);
-        assert!(md.contains("EcoScan Sustainability Report"));
+        assert!(md.contains("Ecoscan Sustainability Report"));
         assert!(md.contains("PASSED"));
         assert!(md.contains("acme"));
     }

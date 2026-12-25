@@ -11,9 +11,9 @@ podman build -q -t "$image" -f "$here/contract.Containerfile" "$here"
 args=(--rm --network "$network" --read-only --tmpfs /tmp:rw,exec -e HOME=/tmp -e HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hypothesis
       -v "$api/openapi/ecoscan-api.yaml:/contracts/openapi.yaml:ro"
       -v "$ca:/contracts/ca.crt:ro")
-if [[ -f "$root/dashboard/pacts/EcoScanWeb-EcoScanAPI.json" ]]; then
+if [[ -f "$root/dashboard/pacts/EcoscanDashboard-EcoscanAPI.json" ]]; then
   podman run "${args[@]}" --entrypoint python \
-    -v "$root/dashboard/pacts/EcoScanWeb-EcoScanAPI.json:/contracts/pact.json:ro" \
+    -v "$root/dashboard/pacts/EcoscanDashboard-EcoscanAPI.json:/contracts/pact.json:ro" \
     -v "$here/check-pact.py:/contracts/check-pact.py:ro" "$image" check-pact.py
 fi
 # Issue a single-use invitation to a unique test tenant. Only random hex enters SQL.

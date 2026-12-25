@@ -1,6 +1,6 @@
-# EcoScan architecture
+# Ecoscan architecture
 
-EcoScan splits analysis and shared reporting at the scan envelope. The CLI reads the checkout and produces a bounded JSON description. The API stores evidence in PostgreSQL, decides which observations can update the current repository and refreshes aggregate views in the background.
+Ecoscan splits analysis and shared reporting at the scan envelope. The CLI reads the checkout and produces a bounded JSON description. The API stores evidence in PostgreSQL, decides which observations can update the current repository and refreshes aggregate views in the background.
 
 ![System map. The CLI writes through Axum, the browser reads through authorized handlers and API workers process PostgreSQL jobs.](docs/images/system.svg)
 
@@ -110,7 +110,7 @@ The image uses a single measurement window. For an annual model, keep every inpu
 
 For example, 20 kWh at 200 g/kWh plus 1 kg embodied over 5 million requests yields 1 g CO₂e per 1,000 requests. Hardware allocation uses embodied mass × reporting time / lifetime × resource share. The CLI reports operational electricity separately from a modeled total that also contains a network embodied-energy equivalent. Only the operational quantity enters O. The API verifies this product and recalculates the model's total and SCI. It weights fleet SCI by request volume using the latest modeled repository per workload. Legacy scalar-only scans lack that denominator and are excluded from the weighted rate. A zero aggregate without modeled coverage is unavailable, not evidence of carbon-free operation. Compare only matching boundaries, units, methodology and equivalent workloads. Avoid double-counting shared services or requests.
 
-Eco-Score and the quality gate are EcoScan policy. The CLI supplies the score or the API calculates a fallback. Grade thresholds are A+ at 95, A at 85, B at 75, C at 60, D at 40 and F below 40. Unscanned repositories have grade N/A. The default dashboard gate checks score ≥ 80, SCI ≤ 1.5, zero critical issues and remediation debt ≤ 5%. Missing SCI leaves the gate pending. Configurable CLI gates can be stricter. Avoidable energy and electricity costs are estimates. The sample UI's savings equivalents and historical changes are illustrative.
+Eco-Score and the quality gate are Ecoscan policy. The CLI supplies the score or the API calculates a fallback. Grade thresholds are A+ at 95, A at 85, B at 75, C at 60, D at 40 and F below 40. Unscanned repositories have grade N/A. The default dashboard gate checks score ≥ 80, SCI ≤ 1.5, zero critical issues and remediation debt ≤ 5%. Missing SCI leaves the gate pending. Configurable CLI gates can be stricter. Avoidable energy and electricity costs are estimates. The sample UI's savings equivalents and historical changes are illustrative.
 
 ## Capacity and operations
 
